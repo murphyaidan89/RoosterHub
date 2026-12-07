@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { TableBlock } from "@/components/data/table-block";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
+import { isoInDays } from "@/lib/dates";
 import { f, inForm } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
 
@@ -12,7 +13,7 @@ export default async function FootagePage({ searchParams }: { searchParams: Prom
   const { tab = "clips" } = await searchParams;
   const names = await lookups(hub);
   const [clips, licences] = await Promise.all([hub.load("footageClips"), hub.load("licences")]);
-  const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+  const soon = isoInDays(60);
 
   return (
     <PageBody wide>

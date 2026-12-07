@@ -123,7 +123,6 @@ export const OPTIONS = {
     ["draft", "Draft", "muted"],
     ["issued", "Issued", "info"],
     ["paid", "Paid", "good"],
-    ["overdue", "Overdue", "bad"],
   ]),
   invoiceKind: opts([
     ["deposit", "Deposit"],

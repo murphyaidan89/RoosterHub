@@ -73,8 +73,8 @@ export function Cell({ field, value }: { field: FieldDef; value: unknown }) {
     case "tags":
       return (
         <span className="flex flex-wrap gap-1">
-          {(value as string[]).map((tag) => (
-            <span key={tag} className="rounded bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground">
+          {(value as string[]).map((tag, index) => (
+            <span key={`${tag}-${index}`} className="rounded bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground">
               {tag}
             </span>
           ))}

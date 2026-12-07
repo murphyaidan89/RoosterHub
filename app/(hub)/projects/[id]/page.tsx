@@ -13,7 +13,7 @@ import { DeckView } from "@/components/deck/deck-view";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { loadSearches } from "@/lib/crew/searches";
-import { formatDate, formatDateTime } from "@/lib/dates";
+import { formatDate, formatDateTime, isoInDays } from "@/lib/dates";
 import { loadDeck } from "@/lib/deck/load";
 import { bookingFields, deliverableFields, shootDayFields, taskFields } from "@/lib/field-sets";
 import { f, inForm } from "@/lib/fields";
@@ -166,7 +166,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <Panel title="Late and due this week" href={`${base}?tab=tasks`}>
               <List>
                 {openTasks
-                  .filter((row) => row.due && row.due <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
+                  .filter((row) => row.due && row.due <= isoInDays(7))
                   .slice(0, 6)
                   .map((row) => (
                     <ListRow key={row.id} title={row.title} meta={`${names.people[row.assigneeId ?? ""] ?? "Unassigned"} · due ${formatDate(row.due!)}`} aside={<StatusPill set="taskStatus" value={row.status} />} />

@@ -34,3 +34,8 @@ export function greeting(date: Date | string | number = new Date()): string {
 export function formatDayDate(date: Date | string | number): string {
   return format(inDublin(date), "EEE dd/MM/yyyy");
 }
+
+/** Today plus `days`, as YYYY-MM-DD (Dublin calendar is close enough for due dates). */
+export function isoInDays(days = 0): string {
+  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+}

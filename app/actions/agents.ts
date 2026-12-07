@@ -397,9 +397,8 @@ export async function draftEstimate(leadId: string): Promise<Result> {
     const store = getStore();
     const lead = await store.get(actor.viewer, "leads", leadId);
     if (!lead) throw new Error("Lead not found.");
-    const [packages, prices, rateCard, estimates, clients] = await Promise.all([
+    const [packages, rateCard, estimates, clients] = await Promise.all([
       store.list(actor.viewer, "packages"),
-      store.list(actor.viewer, "packagePrices"),
       store.list(actor.viewer, "rateCard"),
       store.list(actor.viewer, "estimates"),
       store.list(actor.viewer, "clients"),
