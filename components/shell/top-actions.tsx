@@ -183,7 +183,7 @@ export function AskTheHub({ compact = false, suggestions = SUGGESTIONS }: { comp
             </div>
           )}
           {messages.map((message, index) => (
-            <div key={index} className={cn("max-w-[90%] rounded-lg px-3 py-2 text-sm", message.role === "user" ? "self-end bg-secondary" : "self-start border")}>
+            <div key={index} data-testid={message.role === "assistant" ? "hub-answer" : undefined} className={cn("max-w-[90%] rounded-lg px-3 py-2 text-sm", message.role === "user" ? "self-end bg-secondary" : "self-start border")}>
               {message.role === "assistant" && <AiLabel className="mb-1" />}
               <p className="whitespace-pre-line">{message.text}</p>
               {message.sources && message.sources.length > 0 && (

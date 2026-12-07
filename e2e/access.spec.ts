@@ -49,9 +49,8 @@ test.describe("what each role can reach", () => {
     for (const section of SECTIONS) {
       await page.goto(section.href);
       await expect(page.getByRole("heading", { level: 1, name: section.title })).toBeVisible();
-      // Home is built (the role dashboards); every other section is still a roadmap page.
+      await expect(page.getByTestId("no-access")).toHaveCount(0);
       if (section.id === "home") await expect(page.getByTestId("leadership-dashboard")).toBeVisible();
-      else await expect(page.getByTestId("coming-in")).toContainText("Coming in Phase");
     }
   });
 
@@ -68,14 +67,13 @@ test.describe("what each role can reach", () => {
     for (const path of ["/admin", "/sales", "/finance", "/reports", "/people"]) {
       await page.goto(path);
       await expect(page.getByTestId("no-access"), path).toBeVisible();
-      await expect(page.getByTestId("coming-soon"), path).toHaveCount(0);
     }
 
     // ⌘K doesn't offer them either.
     await page.goto("/home");
     await page.keyboard.press("ControlOrMeta+k");
-    await page.getByPlaceholder("Jump to a section").fill("finance");
-    await expect(page.getByRole("option", { name: "Finance" })).toHaveCount(0);
+    await page.getByPlaceholder(/jump to a section/).fill("finance");
+    await expect(page.getByRole("option", { name: "Finance", exact: true })).toHaveCount(0);
   });
 
   test("freelancers stay in the crew portal", async ({ page }) => {
@@ -89,12 +87,12 @@ test.describe("what each role can reach", () => {
 
   test("clients stay in the client portal", async ({ page }) => {
     await signInAs(page, "client");
-    for (const path of ["/home", "/finance", "/admin", "/projects", "/portal/crew", "/roadmap"]) {
+    for (const path of ["/home", "/finance", "/admin", "/projects", "/portal/crew"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/portal\/client$/);
     }
-    // Portals never show the internal build plan.
-    await expect(page.getByText(/M\d+ ·/)).toHaveCount(0);
+    // No build-plan or practice wording anywhere a client looks.
+    await expect(page.getByText(/M\d+ ·|sample data|demo/i)).toHaveCount(0);
   });
 });
 
@@ -113,8 +111,8 @@ test.describe("shell", () => {
   test("⌘K jumps to a section", async ({ page }) => {
     await signInAs(page, "leadership");
     await page.keyboard.press("ControlOrMeta+k");
-    await page.getByPlaceholder("Jump to a section").fill("crew");
-    await page.keyboard.press("Enter");
+    await page.getByPlaceholder(/jump to a section/).fill("crew");
+    await page.getByRole("option", { name: "Crew & talent", exact: true }).click();
     await expect(page).toHaveURL(/\/crew$/);
   });
 
