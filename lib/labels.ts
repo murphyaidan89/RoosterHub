@@ -1,0 +1,327 @@
+import type { ProjectTemplate, Tier } from "@/lib/db/types";
+
+/**
+ * Display labels and status tones for every enum in the hub, in one place so
+ * every page says the same thing the same way (Irish/UK English).
+ */
+export type Tone = "neutral" | "good" | "warn" | "bad" | "muted" | "info" | "accent";
+export type Option = { value: string; label: string; tone?: Tone };
+
+const opts = (pairs: [string, string, Tone?][]): Option[] => pairs.map(([value, label, tone]) => ({ value, label, tone }));
+
+export const OPTIONS = {
+  projectStage: opts([
+    ["lead", "Lead", "muted"],
+    ["estimate_sent", "Estimate sent", "info"],
+    ["pre_production", "Pre-production", "accent"],
+    ["shoot_week", "Shoot week", "warn"],
+    ["post", "Post", "info"],
+    ["delivered", "Delivered", "good"],
+    ["wrapped", "Wrapped", "muted"],
+  ]),
+  health: opts([
+    ["on_track", "On track", "good"],
+    ["at_risk", "At risk", "warn"],
+    ["off_track", "Off track", "bad"],
+  ]),
+  template: opts([
+    ["golf", "Golf course"],
+    ["sports_event", "Sports event"],
+    ["hospitality", "Hospitality"],
+    ["other", "Other"],
+  ]),
+  tier: opts([
+    ["birdie", "Birdie"],
+    ["eagle", "Eagle"],
+    ["albatross", "Albatross"],
+  ]),
+  phase: opts([
+    ["pre_production", "Pre-production", "accent"],
+    ["production", "Production", "warn"],
+    ["post", "Post", "info"],
+    ["delivery", "Delivery & wrap", "good"],
+  ]),
+  taskStatus: opts([
+    ["todo", "To do", "muted"],
+    ["in_progress", "In progress", "info"],
+    ["blocked", "Blocked", "bad"],
+    ["done", "Done", "good"],
+  ]),
+  priority: opts([
+    ["low", "Low", "muted"],
+    ["normal", "Normal", "neutral"],
+    ["high", "High", "warn"],
+  ]),
+  leadStage: opts([
+    ["new", "New", "muted"],
+    ["qualified", "Qualified", "neutral"],
+    ["brief_received", "Brief received", "accent"],
+    ["estimate_sent", "Estimate sent", "info"],
+    ["negotiating", "Negotiating", "warn"],
+    ["won", "Won", "good"],
+    ["lost", "Lost", "bad"],
+  ]),
+  estimateStatus: opts([
+    ["draft", "Draft", "muted"],
+    ["sent", "Sent", "info"],
+    ["approved", "Approved", "good"],
+    ["rejected", "Rejected", "bad"],
+  ]),
+  rateCategory: opts([
+    ["crew", "Crew"],
+    ["kit", "Kit"],
+    ["post", "Post"],
+    ["licence", "Licence"],
+    ["travel", "Travel"],
+  ]),
+  weatherRisk: opts([
+    ["clear", "Fair", "good"],
+    ["watch", "Keep an eye", "warn"],
+    ["poor", "Poor", "bad"],
+  ]),
+  callSheet: opts([
+    ["not_started", "Not started", "muted"],
+    ["draft", "Draft", "warn"],
+    ["sent", "Sent", "good"],
+  ]),
+  shootStatus: opts([
+    ["planned", "Planned", "muted"],
+    ["confirmed", "Confirmed", "good"],
+    ["moved", "Moved", "warn"],
+    ["wrapped", "Wrapped", "neutral"],
+  ]),
+  bookingStatus: opts([
+    ["pencil", "Pencilled", "warn"],
+    ["confirmed", "Confirmed", "good"],
+    ["released", "Released", "muted"],
+    ["declined", "Declined", "bad"],
+  ]),
+  deliverableStatus: opts([
+    ["in_edit", "In edit", "info"],
+    ["internal_review", "Internal review", "accent"],
+    ["client_review", "With client", "warn"],
+    ["changes", "Changes", "bad"],
+    ["approved", "Approved", "good"],
+    ["delivered", "Delivered", "good"],
+  ]),
+  editStage: opts([
+    ["ingest", "Ingest", "muted"],
+    ["assembly", "Assembly", "neutral"],
+    ["rough_cut", "Rough cut", "info"],
+    ["fine_cut", "Fine cut", "accent"],
+    ["grade_sound", "Grade & sound", "warn"],
+    ["final", "Final", "good"],
+    ["delivered", "Delivered", "good"],
+  ]),
+  reviewStatus: opts([
+    ["internal_review", "Internal review", "accent"],
+    ["awaiting_client", "Awaiting client", "warn"],
+    ["changes_requested", "Changes requested", "bad"],
+    ["approved", "Approved", "good"],
+  ]),
+  invoiceStatus: opts([
+    ["draft", "Draft", "muted"],
+    ["issued", "Issued", "info"],
+    ["paid", "Paid", "good"],
+    ["overdue", "Overdue", "bad"],
+  ]),
+  invoiceKind: opts([
+    ["deposit", "Deposit"],
+    ["milestone", "Milestone"],
+    ["final", "Final"],
+  ]),
+  freelancerInvoiceStatus: opts([
+    ["submitted", "Submitted", "info"],
+    ["approved", "Approved", "accent"],
+    ["paid", "Paid", "good"],
+    ["queried", "Queried", "warn"],
+  ]),
+  poStatus: opts([
+    ["draft", "Draft", "muted"],
+    ["approved", "Approved", "info"],
+    ["invoiced", "Invoiced", "accent"],
+    ["paid", "Paid", "good"],
+  ]),
+  expenseStatus: opts([
+    ["submitted", "Submitted", "info"],
+    ["approved", "Approved", "accent"],
+    ["rejected", "Rejected", "bad"],
+    ["paid", "Paid", "good"],
+  ]),
+  leaveStatus: opts([
+    ["requested", "Requested", "warn"],
+    ["approved", "Approved", "good"],
+    ["declined", "Declined", "bad"],
+  ]),
+  leaveKind: opts([
+    ["annual", "Annual leave"],
+    ["sick", "Sick leave"],
+    ["training", "Training"],
+    ["other", "Other"],
+  ]),
+  approvalStatus: opts([
+    ["pending", "Waiting", "warn"],
+    ["approved", "Approved", "good"],
+    ["rejected", "Rejected", "bad"],
+  ]),
+  deckSectionStatus: opts([
+    ["ai_draft", "AI draft", "accent"],
+    ["in_progress", "In progress", "info"],
+    ["client_approved", "Client approved", "good"],
+    ["locked", "Locked", "neutral"],
+  ]),
+  deckStatus: opts([
+    ["ai_draft", "AI draft", "accent"],
+    ["in_progress", "In progress", "info"],
+    ["shared", "Shared with client", "warn"],
+    ["client_approved", "Client approved", "good"],
+    ["locked", "Locked", "neutral"],
+  ]),
+  role: opts([
+    ["leadership", "Leadership & Ops", "accent"],
+    ["employee", "Employee", "info"],
+    ["freelance", "Freelance", "warn"],
+    ["client", "Client", "neutral"],
+  ]),
+  clientKind: opts([
+    ["golf", "Golf"],
+    ["hospitality", "Hospitality"],
+    ["sports", "Sports"],
+  ]),
+  contactKind: opts([
+    ["client", "Client"],
+    ["venue", "Venue"],
+    ["supplier", "Supplier"],
+    ["agency", "Agency"],
+  ]),
+  docsStatus: opts([
+    ["complete", "Complete", "good"],
+    ["missing", "Missing", "bad"],
+    ["expiring", "Expiring", "warn"],
+  ]),
+  availability: opts([
+    ["free", "Free", "good"],
+    ["pencilled", "Pencilled", "warn"],
+    ["booked", "Booked", "bad"],
+    ["unknown", "Unknown", "muted"],
+  ]),
+  clipOwner: opts([
+    ["rooster", "We own it", "good"],
+    ["shared", "Shared", "info"],
+    ["client", "Client owns", "warn"],
+  ]),
+  caseStudyStatus: opts([
+    ["draft", "Draft", "muted"],
+    ["with_client", "With client", "warn"],
+    ["approved", "Approved", "info"],
+    ["published", "Published", "good"],
+  ]),
+  equipmentStatus: opts([
+    ["available", "Available", "good"],
+    ["booked", "Booked", "warn"],
+    ["maintenance", "Maintenance", "bad"],
+  ]),
+  equipmentCategory: opts([
+    ["camera", "Camera"],
+    ["lens", "Lens"],
+    ["drone", "Drone"],
+    ["sound", "Sound"],
+    ["grip", "Grip"],
+    ["lighting", "Lighting"],
+  ]),
+  incidentKind: opts([
+    ["accident", "Accident", "bad"],
+    ["near_miss", "Near miss", "warn"],
+    ["damage", "Damage", "warn"],
+    ["other", "Other", "neutral"],
+  ]),
+  briefStatus: opts([
+    ["new", "New", "warn"],
+    ["in_review", "In review", "info"],
+    ["converted", "Converted", "good"],
+  ]),
+  supplierKind: opts([
+    ["rental", "Rental house"],
+    ["studio", "Studio"],
+    ["catering", "Catering"],
+    ["transport", "Transport"],
+    ["other", "Other"],
+  ]),
+  knowledgeKind: opts([
+    ["sop", "SOP"],
+    ["template", "Template"],
+    ["retro", "Retro"],
+    ["brief", "Brief"],
+    ["spec", "Spec"],
+    ["trend", "Trend"],
+  ]),
+  buyoutStatus: opts([
+    ["active", "Active", "good"],
+    ["expiring", "Expiring", "warn"],
+    ["expired", "Expired", "bad"],
+    ["renewed", "Renewed", "info"],
+  ]),
+  contractKind: opts([
+    ["msa", "Master agreement"],
+    ["sow", "Statement of work"],
+    ["freelancer", "Freelancer contract"],
+    ["nda", "NDA"],
+  ]),
+  pitchStatus: opts([
+    ["drafting", "Drafting", "info"],
+    ["submitted", "Submitted", "warn"],
+    ["won", "Won", "good"],
+    ["lost", "Lost", "bad"],
+  ]),
+  billingStatus: opts([
+    ["planned", "Planned", "muted"],
+    ["raised", "Raised", "good"],
+  ]),
+  mailbox: opts([
+    ["personal", "My inbox"],
+    ["hello", "hello@"],
+    ["accounts", "accounts@"],
+    ["crew", "crew@"],
+  ]),
+  agentRunStatus: opts([
+    ["running", "Running", "info"],
+    ["succeeded", "Succeeded", "good"],
+    ["failed", "Failed", "bad"],
+    ["awaiting_approval", "Awaiting approval", "warn"],
+  ]),
+  backupStatus: opts([
+    ["succeeded", "Succeeded", "good"],
+    ["failed", "Failed", "bad"],
+    ["running", "Running", "info"],
+  ]),
+  integrationStatus: opts([
+    ["connected", "Connected", "good"],
+    ["not_connected", "Using built-in data", "muted"],
+    ["error", "Error", "bad"],
+    ["paused", "Paused", "warn"],
+  ]),
+} satisfies Record<string, Option[]>;
+
+export type OptionSet = keyof typeof OPTIONS;
+
+export function optionLabel(set: OptionSet, value: string | null | undefined): string {
+  if (!value) return "—";
+  return OPTIONS[set].find((option) => option.value === value)?.label ?? value;
+}
+
+export function optionTone(set: OptionSet, value: string | null | undefined): Tone {
+  if (!value) return "muted";
+  return (OPTIONS[set] as Option[]).find((option) => option.value === value)?.tone ?? "neutral";
+}
+
+/** Package tier names differ by template; the stored value is the same three steps. */
+export const TIER_NAMES: Record<ProjectTemplate, Record<Tier, string>> = {
+  golf: { birdie: "Birdie", eagle: "Eagle", albatross: "Albatross" },
+  sports_event: { birdie: "Matchday", eagle: "Tournament", albatross: "Season" },
+  hospitality: { birdie: "Showcase", eagle: "Signature", albatross: "Flagship" },
+  other: { birdie: "Small", eagle: "Medium", albatross: "Large" },
+};
+
+export function tierName(template: ProjectTemplate, tier: Tier | null): string | null {
+  return tier ? TIER_NAMES[template][tier] : null;
+}

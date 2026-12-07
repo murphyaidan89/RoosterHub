@@ -63,7 +63,7 @@ export function PortalShell({
                   className={cn(
                     "relative flex h-10 shrink-0 items-center gap-2 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground",
                     active &&
-                      "text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand",
+                      "text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-highlight",
                   )}
                 >
                   <Icon className="size-4" aria-hidden />

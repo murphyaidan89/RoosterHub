@@ -91,7 +91,7 @@ export function AskTheHub({ compact = false }: { compact?: boolean }) {
     <Sheet>
       <SheetTrigger asChild>
         <Button variant="ghost" size="sm" className="gap-1.5" data-testid="ask-the-hub">
-          <Sparkles className="text-brand" />
+          <Sparkles className="text-agent" />
           {!compact && <span className="hidden md:inline">Ask the Hub</span>}
         </Button>
       </SheetTrigger>
