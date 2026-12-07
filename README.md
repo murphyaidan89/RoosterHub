@@ -48,3 +48,17 @@ All people, companies and data are fictional. Seeded users share the password `r
 - `lib/auth` roles, demo users, sessions · `lib/nav/sections.ts` every section, who sees it and when it's built
 - `db/supabase` config, migrations and seed · `db/tests` RLS permission tests
 - `docs/` specs, `docs/build-plan.md` progress, `docs/decisions.md` decisions
+
+## Deploy (Vercel)
+
+The repo is connected to the Vercel project `rooster-hub` (region Dublin, from `vercel.json`). Every pull request gets its own preview link.
+
+Environment variables in Vercel → Settings → Environment Variables:
+
+| Name | Value | Needed from |
+| --- | --- | --- |
+| `NEXT_PUBLIC_DEMO_MODE` | `true` | M0 |
+| `DEMO_SESSION_SECRET` | any long random string | M0 |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | from the Supabase project (EU) | M1 |
+
+After changing a variable, redeploy so the preview picks it up.
