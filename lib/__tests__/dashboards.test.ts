@@ -7,14 +7,16 @@ import { getEmployeeDashboard } from "@/lib/dashboards/employee";
 import { getFreelancerDashboard } from "@/lib/dashboards/freelancer";
 import { getLeadershipDashboard } from "@/lib/dashboards/leadership";
 import { invoiceState, sumMoney } from "@/lib/dashboards/shared";
-import { buildSampleData } from "@/lib/data/sample-data";
-import { createSampleSource } from "@/lib/data/sample-source";
 import type { Viewer } from "@/lib/data";
+import { createStoreSource } from "@/lib/data/store-source";
+import { createMemoryStore, resetMemoryStoreForTests } from "@/lib/db/memory-store";
+import { buildSeed } from "@/lib/db/seed";
 
 // A fixed "now" (Monday 07/12/2026, 10:00 in Dublin) so the numbers are stable.
 const NOW = new Date("2026-12-07T10:00:00Z");
-const source = createSampleSource(() => NOW);
-const data = buildSampleData(NOW);
+resetMemoryStoreForTests();
+const source = createStoreSource(createMemoryStore(() => NOW), () => NOW);
+const data = buildSeed(NOW);
 const viewer = (role: Role): Viewer => ({ id: demoUserForRole(role).id, role });
 
 /** Every key anywhere in a value, so a test can say "no money field at all". */
@@ -76,7 +78,10 @@ describe("data source scoping (mirrors the RLS M1 will add)", () => {
     const bookedShoots = new Set(bookings.map((booking) => booking.shootDayId));
     for (const shoot of await source.shootDays(freelance)) expect(bookedShoots.has(shoot.id)).toBe(true);
     for (const invoice of await source.freelancerInvoices(freelance)) expect(invoice.crewId).toBe(ownCrew.id);
-    expect((await source.crew(freelance)).map((member) => member.id)).toEqual([ownCrew.id]);
+    // Their own record, plus co-crew confirmed on the same shoots (for the call sheet), with no contact email.
+    const crew = await source.crew(freelance);
+    expect(crew.map((member) => member.id)).toContain(ownCrew.id);
+    for (const member of crew) if (member.id !== ownCrew.id) expect(member.email).toBeNull();
     expect(await source.tasks(freelance)).toEqual([]);
     expect(await source.deliverables(freelance)).toEqual([]);
   });
@@ -154,11 +159,11 @@ describe("dashboards by role", () => {
     expect(dashboard.budgets.find((row) => row.projectId === "pr-rathcoole")?.overBudget).toBe(true);
     expect(dashboard.budgets[0].projectId).toBe("pr-rathcoole"); // worst margin first
     expect(dashboard.kpis.happiness).not.toBeNull();
-    expect(dashboard.pipeline.stages.reduce((sum, stage) => sum + stage.count, 0)).toBe(6);
-    expect(dashboard.agents.awaitingApproval).toBe(3);
+    expect(dashboard.pipeline.stages.reduce((sum, stage) => sum + stage.count, 0)).toBe(7);
+    expect(dashboard.agents.awaitingApproval).toBe(6);
     expect(dashboard.finance.monthly).toHaveLength(6);
     expect(dashboard.finance.freelancerPayables).toEqual([
-      { currency: "EUR", amountCents: 162500 },
+      { currency: "EUR", amountCents: 162500 + 285000 }, // includes the queried DP invoice
       { currency: "GBP", amountCents: 56000 },
     ]);
   });

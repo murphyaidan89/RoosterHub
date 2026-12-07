@@ -28,6 +28,7 @@ export const TEMPLATE_LABELS: Record<ProjectTemplate, string> = {
   golf: "Golf course",
   sports_event: "Sports event",
   hospitality: "Hospitality",
+  other: "Other",
 };
 
 export const HEALTH_LABELS: Record<ProjectHealth, string> = {

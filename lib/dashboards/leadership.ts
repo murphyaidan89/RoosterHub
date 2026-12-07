@@ -20,6 +20,7 @@ import {
 const LEAD_STAGE_LABELS: Record<Exclude<LeadStage, "won" | "lost">, string> = {
   new: "New",
   qualified: "Qualified",
+  brief_received: "Brief received",
   estimate_sent: "Estimate sent",
   negotiating: "Negotiating",
 };

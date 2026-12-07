@@ -46,7 +46,9 @@ export async function getFreelancerDashboard(source: HubDataSource, viewer: View
 
   const projectName = new Map(projects.map((project) => [project.id, project.name]));
   const shootById = new Map(shootDays.map((shoot) => [shoot.id, shoot]));
+  // The hold on a backup date travels with its main booking.
   const upcoming = bookings
+    .filter((booking) => !booking.backup)
     .filter((booking) => booking.status !== "released")
     .map((booking) => ({ booking, shoot: shootById.get(booking.shootDayId) }))
     .filter((entry): entry is { booking: CrewBooking; shoot: ShootDay } => Boolean(entry.shoot && entry.shoot.date >= today))

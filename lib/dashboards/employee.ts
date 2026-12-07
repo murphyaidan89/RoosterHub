@@ -32,7 +32,7 @@ export type EmployeeDashboard = {
       endDate: IsoDate;
     }[];
   };
-  myTasks: (Pick<Task, "id" | "title" | "due" | "status" | "priority"> & { projectName: string; overdue: boolean })[];
+  myTasks: (Pick<Task, "id" | "title" | "status" | "priority"> & { due: IsoDate } & { projectName: string; overdue: boolean })[];
   upcomingShoots: UpcomingShoot[];
   inReview: { id: string; title: string; projectName: string; status: DeliverableStatus; due: IsoDate }[];
 };
@@ -52,7 +52,7 @@ export async function getEmployeeDashboard(source: HubDataSource, viewer: Viewer
   const projectName = new Map(projects.map((project) => [project.id, project.name]));
   const active = projects.filter(isActive);
   const myTasks = tasks
-    .filter((task) => task.assigneeId === viewer.id && task.status !== "done")
+    .filter((task): task is typeof task & { due: string } => task.assigneeId === viewer.id && task.status !== "done" && Boolean(task.due))
     .sort((a, b) => a.due.localeCompare(b.due))
     .map((task) => ({
       id: task.id,
