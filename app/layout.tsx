@@ -9,7 +9,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: { default: "Rooster Hub", template: "%s · Rooster Hub" },
-  description: "Sell, plan, shoot, deliver and get paid, in one place.",
+  description: "Internal production hub.",
   robots: { index: false, follow: false },
 };
 

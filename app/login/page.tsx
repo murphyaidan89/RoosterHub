@@ -27,12 +27,10 @@ export default async function LoginPage() {
           </span>
         </div>
         <div className="relative mt-auto max-w-md">
-          <p className="text-3xl font-semibold leading-tight tracking-tight">
-            Sell, plan, shoot, deliver and get paid. In one place.
-          </p>
+          <p className="text-3xl font-semibold leading-tight tracking-tight">Welcome back.</p>
           <p className="mt-4 text-[15px] leading-relaxed opacity-70">
-            The production hub for high-end social video. Agents draft the admin; your team decides, approves and
-            creates.
+            Projects, shoots, crew and delivery for the whole team, in one place. Sign in to pick up where you left
+            off.
           </p>
         </div>
         <p className="relative mt-12 text-xs opacity-50">All names and data in this demo are fictional.</p>
