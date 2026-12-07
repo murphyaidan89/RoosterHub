@@ -5,7 +5,7 @@ Work top to bottom. One milestone per Claude Code session, on its own branch, me
 ## Phase 0 — Interview demo (the 12-step loop on sample data)
 Goal: the whole site is navigable, and the core loop works end to end with zero API keys.
 
-- [ ] **M0 Scaffold.** Next.js + TypeScript + Tailwind + shadcn/ui; Supabase local; auth with four demo users and a role switcher; app shell with left nav for every section in `docs/sitemap-index.md`, client portal and freelancer portal routes. Every module gets a page; modules not yet built show a "Coming in phase X" page listing their planned features from `docs/modules/*.md`. Deploy to Vercel.
+- [x] **M0 Scaffold.** Next.js + TypeScript + Tailwind + shadcn/ui; Supabase local; auth with four demo users and a role switcher; app shell with left nav for every section in `docs/sitemap-index.md`, client portal and freelancer portal routes. Every module gets a page; modules not yet built show a "Coming in phase X" page listing their planned features from `docs/modules/*.md`. Deploy to Vercel.
 - [ ] **M1 Data model, permissions, seed.** Migrations for all tables in `docs/data-model.md` (Phase 0 tables complete, others at least id + core fields). RLS for the four roles. Seed from `docs/demo-setup.md` (fictional names only) and a "Reset demo" button. Permission tests for every role.
 - [ ] **M2 Shared data table.** View switcher (grid, kanban, calendar, Gantt, gallery, form), saved views, filters, group-by, record drawer with comments and activity log, command bar search, notifications.
 - [ ] **M3 AI framework.** `/lib/ai` router (Grok default, mock mode), agent config format, `agent_runs`, approval queue page, cost logging and budgets, AI labels.

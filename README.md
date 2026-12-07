@@ -1,12 +1,50 @@
-# Rooster Production Hub — Claude Code starter pack
+# Rooster Production Hub
 
-- `CLAUDE.md` — rules Claude Code follows in every session. Put it at the repo root.
-- `PROMPT.md` — the prompts to paste into Claude Code, in order.
-- `docs/architecture.md` — product, roles, AI layer, security, design direction.
-- `docs/build-plan.md` — milestones M0–M13 (interview demo), then Phases 1–3.
-- `docs/sitemap-index.md` + `docs/modules/` — every feature, one file per nav section.
-- `docs/*.md` — data model, roles, integrations and agents, packages, deck, call sheet, crew report, backups, demo data, decisions.
+Creative operations and production hub for Rooster: sell, plan, shoot, deliver and get paid in one place, with AI agents drafting the admin and people deciding. See `CLAUDE.md` for the rules and `docs/` for the specs.
 
-Generated from Rooster Production Hub v2.xlsx and the Build Blueprint doc. If you change the workbook, regenerate the docs or edit them directly; the docs folder is what Claude Code reads.
+## Run it
 
-Optional: export the Blueprint doc as Markdown and save it as `docs/blueprint.md`.
+```bash
+npm install
+npm run dev            # http://localhost:3000
+```
+
+That's enough for the demo: with no keys at all, sign in as any of the four demo roles from the sign-in page.
+
+### With the local database (row-level security on)
+
+Needs Docker and the Supabase CLI (installed as a dev dependency).
+
+```bash
+npm run db:start       # prints the local URL and anon key
+cp .env.example .env.local
+# paste NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY into .env.local
+npm run db:reset       # migrations + demo users
+npm run test:db        # permission tests against the local database
+npm run dev
+```
+
+## Checks
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run test:e2e
+```
+
+## Demo logins
+
+| Role | Person | Lands on |
+| --- | --- | --- |
+| Leadership & Ops | Niamh Gallagher, Managing Director | `/home` |
+| Employee | Cian Doyle, Producer | `/home` |
+| Freelance | Tom Ashworth, Camera Operator | `/portal/crew` |
+| Client | Aoife Brennan, Kilbrannagh Golf & Country Club | `/portal/client` |
+
+All people, companies and data are fictional. Seeded users share the password `rooster-demo`.
+
+## Where things are
+
+- `app/(hub)/…` staff sections, `app/portal/client` and `app/portal/crew` the portals, `app/login` sign-in
+- `components/shell` app shell, nav, ⌘K, role switcher · `components/coming-soon` pages generated from `docs/modules`
+- `lib/auth` roles, demo users, sessions · `lib/nav/sections.ts` every section, who sees it and when it's built
+- `db/supabase` config, migrations and seed · `db/tests` RLS permission tests
+- `docs/` specs, `docs/build-plan.md` progress, `docs/decisions.md` decisions

@@ -49,5 +49,7 @@ Read `docs/architecture.md` before any work, `docs/build-plan.md` to see where w
 - If a spec is unclear, choose the simplest option that matches `docs/architecture.md`, note it in decisions.md, and keep going.
 
 ## Commands (keep this list current)
-- `npm run dev` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run test:e2e`
-- `npm run db:reset` (migrate + seed demo data) · `npm run db:seed`
+- `npm run dev` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run test:e2e` (builds, then runs Playwright with zero keys)
+- `npm run db:start` / `npm run db:stop` (local Supabase via the CLI, Docker needed; project lives in `db/supabase`)
+- `npm run db:reset` (migrate + seed demo data) · `npm run db:seed` · `npm run test:db` (RLS permission tests in `db/tests`)
+- Next.js here is 16.x: read `node_modules/next/dist/docs/` before using an API you're unsure of (`proxy.ts` replaces middleware).
