@@ -1,37 +1,87 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { ApprovalCard } from "@/components/approvals/approval-card";
 import { EmployeeDashboard } from "@/components/dashboard/employee-dashboard";
 import { LeadershipDashboard } from "@/components/dashboard/leadership-dashboard";
-import { DashboardHeader, SampleDataNote } from "@/components/dashboard/parts";
-import { requireStaff } from "@/lib/auth/session";
+import { DashboardHeader } from "@/components/dashboard/parts";
+import { CheckInCard, DigestCard, QuickActions } from "@/components/home/today";
+import { buildDigest } from "@/lib/ai/digest";
+import { approvalCards } from "@/lib/approvals/cards";
 import { getEmployeeDashboard } from "@/lib/dashboards/employee";
 import { getLeadershipDashboard } from "@/lib/dashboards/leadership";
 import { getDataSource } from "@/lib/data";
+import { staffHub } from "@/lib/hub";
 
 export const metadata: Metadata = { title: "Home" };
 
-/** Staff home: the Leadership dashboard or the Employee dashboard, by role. */
+/** Staff home: today's digest, check-in and approvals, then the role dashboard. */
 export default async function HomePage() {
-  const user = await requireStaff();
-  const viewer = { id: user.id, role: user.role };
+  const hub = await staffHub();
+  const { user, viewer } = hub;
   const source = getDataSource();
   const firstName = user.fullName.split(" ")[0];
+  const [digest, cards, checkIns, tasks, projects] = await Promise.all([
+    buildDigest(hub.actor),
+    approvalCards(hub, (row) => row.status === "pending"),
+    hub.load("checkIns"),
+    hub.load("tasks"),
+    hub.load("projects"),
+  ]);
+  const waiting = cards.filter((card) => card.canDecide);
+  const now = new Date().toISOString();
+  const checkIn = checkIns.find((row) => row.userId === user.id && (row.status === "pending" || (row.status === "snoozed" && (row.snoozedUntil ?? "") < now)));
+  const myTasks = tasks.filter((row) => row.assigneeId === user.id && row.status !== "done").slice(0, 8);
+  const projectName = (id: string) => projects.find((row) => row.id === id)?.name ?? "";
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="sr-only">Home</h1>
+      <DashboardHeader
+        firstName={firstName}
+        subtitle={user.role === "leadership" ? "The studio at a glance: work, money, clients and the team." : "Your work and the studio's projects."}
+      />
+      <div className="mb-6 flex flex-col gap-4">
+        <QuickActions />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <DigestCard text={digest} />
+          {checkIn && myTasks.length > 0 ? (
+            <CheckInCard checkInId={checkIn.id} kind={checkIn.kind} tasks={myTasks.map((task) => ({ id: task.id, title: task.title, projectName: projectName(task.projectId), status: task.status, due: task.due }))} />
+          ) : waiting.length > 0 ? (
+            <div className="flex flex-col gap-3" data-testid="waiting-on-me">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Waiting on you</h2>
+                <Link href="/approvals" className="text-xs text-muted-foreground hover:text-foreground">
+                  All {waiting.length} approvals
+                </Link>
+              </div>
+              {waiting.slice(0, 2).map((card) => (
+                <ApprovalCard key={card.id} approval={card} compact />
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {checkIn && waiting.length > 0 && (
+          <div className="flex flex-col gap-3" data-testid="waiting-on-me">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Waiting on you</h2>
+              <Link href="/approvals" className="text-xs text-muted-foreground hover:text-foreground">
+                All {waiting.length} approvals
+              </Link>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {waiting.slice(0, 2).map((card) => (
+                <ApprovalCard key={card.id} approval={card} compact />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
       {user.role === "leadership" ? (
-        <>
-          <DashboardHeader firstName={firstName} subtitle="The studio at a glance: work, money, clients and the team." />
-          <LeadershipDashboard data={await getLeadershipDashboard(source, viewer)} />
-        </>
+        <LeadershipDashboard data={await getLeadershipDashboard(source, viewer)} />
       ) : (
-        <>
-          <DashboardHeader firstName={firstName} subtitle="Your work and the studio's projects." />
-          <EmployeeDashboard data={await getEmployeeDashboard(source, viewer)} />
-        </>
+        <EmployeeDashboard data={await getEmployeeDashboard(source, viewer)} />
       )}
-      <SampleDataNote />
     </div>
   );
 }

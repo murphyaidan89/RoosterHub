@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { ICONS } from "./icons";
 import { RoleSwitcher } from "./role-switcher";
 import { ThemeToggle } from "./theme-toggle";
+import { AskTheHub, Notifications } from "./top-actions";
 import type { Viewer } from "./types";
 import { UserMenu } from "./user-menu";
 
@@ -42,6 +43,15 @@ export function PortalShell({
               <Wordmark name="Maverick Social" suffix={portalName} />
             </Link>
             <div className="ml-auto flex items-center gap-1.5">
+              <AskTheHub
+                compact
+                suggestions={
+                  viewer.role === "client"
+                    ? ["What's waiting on me?", "When are our next shoots?", "Which deliverables are in progress?", "Which invoices are unpaid?"]
+                    : ["When is my next shoot?", "What's the weather for my next shoot?", "Which deliverables are in progress?"]
+                }
+              />
+              <Notifications />
               <ThemeToggle />
               {demoMode && (
                 <div className="hidden sm:block">

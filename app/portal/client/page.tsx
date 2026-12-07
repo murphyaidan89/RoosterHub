@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ClientDashboard } from "@/components/dashboard/client-dashboard";
-import { DashboardHeader, SampleDataNote } from "@/components/dashboard/parts";
+import { DashboardHeader } from "@/components/dashboard/parts";
 import { requireRole } from "@/lib/auth/session";
 import { getClientDashboard } from "@/lib/dashboards/client";
 import { getDataSource } from "@/lib/data";
@@ -17,7 +17,6 @@ export default async function Page() {
       <DashboardHeader firstName={user.fullName.split(" ")[0]} subtitle={user.company} />
       <h1 className="mb-4 text-lg font-semibold tracking-tight">My projects</h1>
       <ClientDashboard data={data} />
-      <SampleDataNote />
     </div>
   );
 }

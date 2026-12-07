@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Milestone, Moon, Search, Sun } from "lucide-react";
+import { CornerDownRight, Moon, Search, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { searchRecords, type SearchHit } from "@/app/actions/search";
 import type { Role } from "@/lib/auth/roles";
 import { NAV_GROUPS, sectionsForRole } from "@/lib/nav/sections";
 import {
@@ -20,15 +21,30 @@ import { Kbd } from "@/components/ui/kbd";
 import { ICONS } from "./icons";
 
 /**
- * ⌘K command bar. In M0 it jumps between sections; record search (projects,
- * clients, crew, tasks, invoices), scoped by role, arrives with the shared
- * data table in M2.
+ * ⌘K command bar: jump between sections, or search projects, clients, crew,
+ * tasks, deliverables and invoices. Search runs on the server as the person,
+ * so it only finds what their role can read.
  */
 export function CommandMenu({ role }: { role: Role }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const sections = sectionsForRole(role);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+
+  useEffect(() => {
+    if (query.trim().length < 2) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      searchRecords(query).then((results) => live && setHits(results));
+    }, 180);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const shownHits = query.trim().length < 2 ? [] : hits;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -59,11 +75,22 @@ export function CommandMenu({ role }: { role: Role }) {
         <Kbd>⌘K</Kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Jump to a section, or type a command…" />
+        <CommandInput placeholder="Search projects, crew, tasks… or jump to a section" value={query} onValueChange={setQuery} />
         <CommandList>
-          <CommandEmpty>
-            No matches. Searching projects, clients, crew and invoices arrives in M2.
-          </CommandEmpty>
+          <CommandEmpty>No matches.</CommandEmpty>
+          {[...new Set(shownHits.map((hit) => hit.group))].map((group) => (
+            <CommandGroup key={group} heading={group}>
+              {shownHits
+                .filter((hit) => hit.group === group)
+                .map((hit) => (
+                  <CommandItem key={hit.href + hit.title} value={`${hit.title} ${hit.detail} ${query}`} onSelect={() => go(hit.href)}>
+                    <CornerDownRight />
+                    <span className="truncate">{hit.title}</span>
+                    <span className="ml-auto truncate text-xs text-muted-foreground">{hit.detail}</span>
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+          ))}
           {NAV_GROUPS.map((group) => {
             const items = sections.filter((section) => section.group === group);
             if (items.length === 0) return null;
@@ -87,10 +114,6 @@ export function CommandMenu({ role }: { role: Role }) {
           })}
           <CommandSeparator />
           <CommandGroup heading="Commands">
-            <CommandItem value="Build roadmap milestones" onSelect={() => go("/roadmap")}>
-              <Milestone />
-              <span>Open the build roadmap</span>
-            </CommandItem>
             <CommandItem
               value="Toggle theme dark light mode"
               onSelect={() => {

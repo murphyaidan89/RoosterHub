@@ -29,7 +29,7 @@ export default async function LoginPage() {
           </p>
         </div>
         <p className="relative mt-12 text-xs text-[#a59e90]">
-          Rooster Hub · Maverick Social&apos;s production hub. All names and data in this demo are fictional.
+          Rooster Hub · Maverick Social&apos;s production hub.
         </p>
       </aside>
 
@@ -40,7 +40,7 @@ export default async function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Staff sign in with Google Workspace. Clients and crew get a magic link by email.
+            Choose who you are to pick up where you left off.
           </p>
           <SignInPanel demoMode={env.demoMode} usingDatabase={authMode() === "supabase"} />
         </div>

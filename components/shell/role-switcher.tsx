@@ -44,7 +44,7 @@ export function RoleSwitcher({ viewer, compact = false }: { viewer: Viewer; comp
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuLabel>Demo mode · switch role</DropdownMenuLabel>
+        <DropdownMenuLabel>Switch person</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {DEMO_USERS.map((user) => (
           <DropdownMenuItem

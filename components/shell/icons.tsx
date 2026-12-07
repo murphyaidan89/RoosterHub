@@ -6,6 +6,7 @@ import {
   ChartLine,
   Clapperboard,
   Contact,
+  SquareCheck,
   FileText,
   Film,
   Folder,
@@ -29,6 +30,7 @@ import type { IconName } from "@/lib/nav/sections";
 
 export const ICONS: Record<IconName, LucideIcon> = {
   home: House,
+  checkSquare: SquareCheck,
   inbox: Inbox,
   briefcase: Briefcase,
   folder: Folder,

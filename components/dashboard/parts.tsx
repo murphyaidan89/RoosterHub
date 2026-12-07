@@ -277,12 +277,3 @@ export function ListRow({
 export function List({ children }: { children: React.ReactNode }) {
   return <ul className="divide-y">{children}</ul>;
 }
-
-/** Shown on every dashboard until M1: the numbers are made up. */
-export function SampleDataNote() {
-  return (
-    <p className="mt-10 text-center text-xs text-muted-foreground" data-testid="sample-data-note">
-      Sample data: every client, project and figure here is fictional until the database is connected.
-    </p>
-  );
-}

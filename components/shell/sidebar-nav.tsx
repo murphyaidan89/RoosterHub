@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Milestone } from "lucide-react";
 
 import { NAV_GROUPS, sectionsForRole, type NavGroup } from "@/lib/nav/sections";
 import type { Role } from "@/lib/auth/roles";
@@ -65,20 +64,6 @@ export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () =
         );
       })}
 
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
-        <Link
-          href="/roadmap"
-          onClick={onNavigate}
-          aria-current={isActive(pathname, "/roadmap") ? "page" : undefined}
-          className={cn(
-            "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            isActive(pathname, "/roadmap") && "bg-sidebar-accent text-sidebar-accent-foreground",
-          )}
-        >
-          <Milestone className="size-4 text-muted-foreground" aria-hidden />
-          Build roadmap
-        </Link>
-      </div>
     </nav>
   );
 }

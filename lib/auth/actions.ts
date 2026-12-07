@@ -20,10 +20,10 @@ export type SignInState = { error?: string };
  * security applies exactly as it would for that person.
  */
 export async function signInAsDemoUser(userId: string): Promise<SignInState> {
-  if (!env.demoMode) return { error: "Demo sign-in is turned off." };
+  if (!env.demoMode) return { error: "Quick sign-in is turned off." };
   const parsed = demoSignInSchema.safeParse({ userId });
   const demoUser = parsed.success ? findDemoUser(parsed.data.userId) : undefined;
-  if (!demoUser) return { error: "Unknown demo user." };
+  if (!demoUser) return { error: "Unknown person." };
 
   if (authMode() === "supabase") {
     const supabase = await createSupabaseServerClient();
@@ -33,7 +33,7 @@ export async function signInAsDemoUser(userId: string): Promise<SignInState> {
       password: env.demoUserPassword,
     });
     if (error) {
-      return { error: "Couldn't sign in to the demo database. Run `npm run db:reset` and try again." };
+      return { error: "Couldn't sign in to the database. Run `npm run db:reset` and try again." };
     }
   } else {
     const cookieStore = await cookies();
