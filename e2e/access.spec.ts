@@ -49,7 +49,9 @@ test.describe("what each role can reach", () => {
     for (const section of SECTIONS) {
       await page.goto(section.href);
       await expect(page.getByRole("heading", { level: 1, name: section.title })).toBeVisible();
-      await expect(page.getByTestId("coming-in")).toContainText("Coming in Phase");
+      // Home is built (the role dashboards); every other section is still a roadmap page.
+      if (section.id === "home") await expect(page.getByTestId("leadership-dashboard")).toBeVisible();
+      else await expect(page.getByTestId("coming-in")).toContainText("Coming in Phase");
     }
   });
 

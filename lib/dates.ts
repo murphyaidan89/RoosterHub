@@ -29,3 +29,8 @@ export function greeting(date: Date | string | number = new Date()): string {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+/** "Wed 09/12/2026": for lists of upcoming days. Accepts YYYY-MM-DD dates too. */
+export function formatDayDate(date: Date | string | number): string {
+  return format(inDublin(date), "EEE dd/MM/yyyy");
+}

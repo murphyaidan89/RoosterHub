@@ -16,7 +16,7 @@ Goal: the whole site is navigable, and the core loop works end to end with zero 
 - [ ] **M8 Shoot days.** Weather on calendar (adapter, mock), backup dates, 72h/24h weather agent, move-to-backup flow, call sheet builder and sending (`docs/call-sheet.md`), footage offload log, incident log.
 - [ ] **M9 Post and reviews.** Deliverables matrix, edit board, internal review gate, Frame.io adapter (mock) review rounds, review feedback agent (comments → tasks).
 - [ ] **M10 Finance.** Invoices, billing schedule, freelancer invoices, budget vs actual, margins (Leadership only), Xero adapter (mock), VAT and currencies.
-- [ ] **M11 Home and Ask the Hub.** Role-specific homes, daily digest agent, waiting-on-me, upcoming shoots, Ask the Hub chat respecting permissions.
+- [ ] **M11 Home and Ask the Hub.** Role-specific homes (dashboards for all four roles done early on sample data, 07/12/2026; switch to the database in M1), daily digest agent, waiting-on-me, upcoming shoots, Ask the Hub chat respecting permissions.
 - [ ] **M12 Admin and reports.** Agents dashboard (runs, costs, pause), integrations status, backup dashboard + Sunday backup job, users and access expiry, demo mode, AI ROI and creative ops KPI tiles.
 - [ ] **M13 Polish and demo run-through.** Walk the 12-step loop as each role; fix rough edges; empty states; loading states; mobile check of shoot-day mode; seed tells a coherent story (bad-weather shoot this week, overdue invoice, cut awaiting review).
 
