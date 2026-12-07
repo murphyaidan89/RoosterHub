@@ -60,6 +60,8 @@ export type Section = {
 };
 
 const STAFF: Role[] = ["leadership", "employee"];
+/** The Business group (Clients & sales, Finance, Reports, People) is Leadership & Ops only: decided 07/12/2026. */
+const LEADERSHIP_ONLY: Role[] = ["leadership"];
 
 export const SECTIONS: readonly Section[] = [
   {
@@ -169,7 +171,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "04-clients-sales-crm",
     summary: "Clients, brands and the sales pipeline, from first enquiry to won work.",
-    roles: STAFF,
+    roles: LEADERSHIP_ONLY,
     delivery: { phase: 0, milestones: ["M4"] },
   },
   {
@@ -180,7 +182,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "10-finance",
     summary: "Money in and money out: invoices, billing, payables and expenses.",
-    roles: STAFF,
+    roles: LEADERSHIP_ONLY,
     delivery: { phase: 0, milestones: ["M10"] },
   },
   {
@@ -191,7 +193,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "11-reports",
     summary: "Project health, pipeline, AI return on investment and creative ops KPIs.",
-    roles: STAFF,
+    roles: LEADERSHIP_ONLY,
     delivery: { phase: 0, milestones: ["M12"] },
   },
   {
@@ -202,7 +204,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "12-people-hr",
     summary: "The team directory, leave and timesheets.",
-    roles: STAFF,
+    roles: LEADERSHIP_ONLY,
     delivery: { phase: 1, milestones: [] },
   },
   {
@@ -224,7 +226,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Studio",
     module: "16-admin",
     summary: "Agents and approvals, integrations, users and access, backups and demo mode.",
-    roles: ["leadership"],
+    roles: LEADERSHIP_ONLY,
     delivery: { phase: 0, milestones: ["M3", "M12"] },
   },
 ];

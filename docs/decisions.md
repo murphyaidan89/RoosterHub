@@ -24,7 +24,7 @@ Decisions made while building, newest last. Format: date · decision · why.
 | Date | Decision | Why |
 | --- | --- | --- |
 | 07/12/2026 | Where the docs disagree on phase, `docs/build-plan.md` wins for Phase 0. The client portal, shoot-day mode, move-to-backup, estimate agent, footage library, case study and growth agent get thin demo versions in their milestones; the full feature stays in its v2 row. | The demo has to walk the whole 12-step loop, which touches several v2 rows. |
-| 07/12/2026 | Employees get project-status reports (roles table), not nothing (11 Reports says Leadership only). Freelancers can view selected SOPs (roles table) although 13 Knowledge doesn't list them. | `docs/roles-permissions.md` is the more specific source on access. |
+| 07/12/2026 | ~~Employees get project-status reports (roles table).~~ Superseded below. Freelancers can view selected SOPs (roles table) although 13 Knowledge doesn't list them. | `docs/roles-permissions.md` is the more specific source on access. |
 | 07/12/2026 | Employees can't see estimates at all, not just estimate costs. | `roles-permissions.md` hides Estimates & Rate card from Employees; the stricter reading is the safer one. |
 | 07/12/2026 | Every change is written to the activity log from M1; the audit-trail screen stays v2. | CLAUDE.md rule 6 needs the data from day one; 00 Global only schedules the UI. |
 | 07/12/2026 | One chat-notification adapter (Slack or Google Chat), mock first. | The integrations list has both a v2 Slack/Teams row and an MVP Slack/Google Chat row. |
@@ -39,3 +39,4 @@ Decisions made while building, newest last. Format: date · decision · why.
 | 07/12/2026 | Vercel region `dub1` (Dublin) in `vercel.json`. | EU hosting, closest to the team. |
 | 07/12/2026 | Navigation groups: Work, Make, Business, Studio; plus a Build roadmap page for staff. | Keeps 15 sections scannable; the roadmap page helps tell the build story in the interview. |
 | 07/12/2026 | `vercel.json` pins the framework to Next.js and sets the install and build commands. | The Vercel project was imported while `main` held only docs, so Vercel couldn't detect Next.js; pinning it in the repo makes every preview build the same way whatever the dashboard says. |
+| 07/12/2026 | Employees have no access to the Business group (Clients & sales, Finance, Reports, People): hidden from the nav and ⌘K, and refused on the server if the address is typed. Updated `roles-permissions.md`. | Aidan's instruction. Open question for later: employees' own leave, timesheets and expenses (previously under People and Finance) will need a home, e.g. Home quick actions, when those features are built. |

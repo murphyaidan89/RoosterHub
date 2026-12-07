@@ -53,22 +53,27 @@ test.describe("what each role can reach", () => {
     }
   });
 
-  test("employees don't get Admin, rates or margins", async ({ page }) => {
+  test("employees don't get Admin or the Business group", async ({ page }) => {
     await signInAs(page, "employee");
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+    await expect(nav.getByText("Business", { exact: true })).toHaveCount(0);
+    for (const title of ["Admin", "Clients & sales", "Finance", "Reports", "People"]) {
+      await expect(nav.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+    }
 
-    await page.goto("/admin");
-    await expect(page.getByTestId("no-access")).toBeVisible();
+    // Typing the address doesn't get round it: the server refuses.
+    for (const path of ["/admin", "/sales", "/finance", "/reports", "/people"]) {
+      await page.goto(path);
+      await expect(page.getByTestId("no-access"), path).toBeVisible();
+      await expect(page.getByTestId("coming-soon"), path).toHaveCount(0);
+    }
 
-    await page.goto("/sales");
-    await expect(page.getByTestId("coming-soon")).toBeVisible();
-    await expect(page.getByText("Rate card", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Estimate builder", { exact: true })).toHaveCount(0);
-
-    await page.goto("/reports");
-    await expect(page.getByText("Profitability", { exact: true })).toHaveCount(0);
+    // ⌘K doesn't offer them either.
+    await page.goto("/home");
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByPlaceholder("Jump to a section").fill("finance");
+    await expect(page.getByRole("option", { name: "Finance" })).toHaveCount(0);
   });
 
   test("freelancers stay in the crew portal", async ({ page }) => {
