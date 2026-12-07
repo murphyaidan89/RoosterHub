@@ -858,13 +858,13 @@ export function buildSeed(now: Date = new Date()): SeedData {
 
   const integrations = R<"integrations">({ lastSyncAt: null, error: null, status: "not_connected" }, [
     { id: "ig-google", key: "google", name: "Google Workspace", purpose: "Sign-in, Gmail, Calendar and Drive", envKeys: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] },
-    { id: "ig-frameio", key: "frameio", name: "Frame.io", purpose: "Review rounds, versions and comments", envKeys: ["FRAMEIO_TOKEN"] },
+    { id: "ig-frameio", key: "frameio", name: "Frame.io", purpose: "Review rounds, versions and comments", envKeys: ["FRAMEIO_CLIENT_ID", "FRAMEIO_CLIENT_SECRET"] },
     { id: "ig-xero", key: "xero", name: "Xero", purpose: "Invoices, payments and supplier bills", envKeys: ["XERO_CLIENT_ID", "XERO_CLIENT_SECRET"] },
-    { id: "ig-monday", key: "monday", name: "Monday.com", purpose: "Import boards and sync while the team moves over", envKeys: ["MONDAY_TOKEN"] },
+    { id: "ig-monday", key: "monday", name: "Monday.com", purpose: "Import boards and sync while the team moves over", envKeys: ["MONDAY_API_TOKEN"] },
     { id: "ig-maps", key: "maps", name: "Google Maps", purpose: "Golf club locations and crew distances", envKeys: ["GOOGLE_MAPS_API_KEY"] },
     { id: "ig-weather", key: "weather", name: "Weather", purpose: "Forecasts for shoot days", envKeys: ["WEATHER_API_KEY"] },
     { id: "ig-slack", key: "slack", name: "Slack", purpose: "Reminders and check-ins by message", envKeys: ["SLACK_BOT_TOKEN"] },
-    { id: "ig-esign", key: "esign", name: "E-signature", purpose: "Estimates, SOWs and crew agreements", envKeys: ["ESIGN_API_KEY"] },
+    { id: "ig-esign", key: "esign", name: "E-signature", purpose: "Estimates, SOWs and crew agreements", envKeys: ["DROPBOX_SIGN_API_KEY"] },
     { id: "ig-xai", key: "xai", name: "xAI Grok", purpose: "The model behind every agent", envKeys: ["XAI_API_KEY"] },
   ]);
 
