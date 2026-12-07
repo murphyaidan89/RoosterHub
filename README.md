@@ -46,6 +46,7 @@ All people, companies and data are fictional. Seeded users share the password `r
 - `app/(hub)/…` staff sections, `app/portal/client` and `app/portal/crew` the portals, `app/login` sign-in
 - `components/shell` app shell, nav, ⌘K, role switcher · `components/coming-soon` pages generated from `docs/modules`
 - `lib/auth` roles, demo users, sessions · `lib/nav/sections.ts` every section, who sees it and when it's built
+- `integrations/google` Gmail and Calendar adapter (live, read-only) and its mock
 - `db/supabase` config, migrations and seed · `db/tests` RLS permission tests
 - `docs/` specs, `docs/build-plan.md` progress, `docs/decisions.md` decisions
 
@@ -60,5 +61,6 @@ Environment variables in Vercel → Settings → Environment Variables:
 | `NEXT_PUBLIC_DEMO_MODE` | `true` | M0 |
 | `DEMO_SESSION_SECRET` | any long random string | M0 |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | from the Supabase project (EU) | M1 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client, see [docs/setup-google.md](docs/setup-google.md) | Optional: real Gmail and Calendar on Home |
 
 After changing a variable, redeploy so the preview picks it up.
