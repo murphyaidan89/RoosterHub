@@ -38,3 +38,4 @@ Decisions made while building, newest last. Format: date · decision · why.
 | 07/12/2026 | Database permission tests are plain SQL (`db/tests/*.sql`, run by `npm run test:db`). With `PLAIN_POSTGRES=1` they load a small Supabase stub, so CI can run them without Docker. | Docker images couldn't be pulled in the build environment; the same files run against local Supabase. |
 | 07/12/2026 | Vercel region `dub1` (Dublin) in `vercel.json`. | EU hosting, closest to the team. |
 | 07/12/2026 | Navigation groups: Work, Make, Business, Studio; plus a Build roadmap page for staff. | Keeps 15 sections scannable; the roadmap page helps tell the build story in the interview. |
+| 07/12/2026 | `vercel.json` pins the framework to Next.js and sets the install and build commands. | The Vercel project was imported while `main` held only docs, so Vercel couldn't detect Next.js; pinning it in the repo makes every preview build the same way whatever the dashboard says. |
