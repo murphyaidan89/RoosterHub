@@ -44,7 +44,7 @@ export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () =
                   <Icon
                     className={cn(
                       "size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-sidebar-accent-foreground",
-                      active && "text-comb group-hover:text-comb",
+                      active && "text-brand group-hover:text-brand",
                     )}
                     aria-hidden
                   />

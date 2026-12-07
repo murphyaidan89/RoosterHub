@@ -46,7 +46,7 @@ export default async function RoadmapPage() {
           </span>
         </div>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-comb" style={{ width: `${(done / milestones.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-brand" style={{ width: `${(done / milestones.length) * 100}%` }} />
         </div>
         <ol className="mt-4 grid gap-x-8 sm:grid-cols-2">
           {milestones.map((milestone) => (
@@ -110,7 +110,7 @@ export default async function RoadmapPage() {
                       )}
                     </td>
                     <td className="py-2.5 pr-4">
-                      <Badge variant={arrives?.startsWith("Phase 0") ? "comb" : "outline"}>{arrives}</Badge>
+                      <Badge variant={arrives?.startsWith("Phase 0") ? "brand" : "outline"}>{arrives}</Badge>
                     </td>
                     <td className={cn("py-2.5 pr-4 text-right tabular-nums")}>{counts.MVP}</td>
                     <td className="py-2.5 pr-4 text-right tabular-nums">{counts.v2}</td>

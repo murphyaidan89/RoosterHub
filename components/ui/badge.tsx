@@ -11,7 +11,7 @@ const badgeVariants = cva(
         default: "border-transparent bg-primary text-primary-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         outline: "text-muted-foreground",
-        comb: "border-transparent bg-comb-soft text-comb",
+        brand: "border-transparent bg-brand-soft text-brand",
         success: "border-transparent bg-success/12 text-success",
         warning: "border-transparent bg-warning/15 text-[color-mix(in_oklch,var(--warning)_70%,var(--foreground))]",
       },

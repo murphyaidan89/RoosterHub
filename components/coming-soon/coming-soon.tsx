@@ -69,8 +69,8 @@ export function ComingSoon({
           aria-label="When this arrives"
           className="relative mt-8 overflow-hidden rounded-xl border bg-card p-5 sm:p-6"
         >
-          <div className="absolute inset-y-0 left-0 w-1 bg-comb" aria-hidden />
-          <Badge variant="comb" data-testid="coming-in">
+          <div className="absolute inset-y-0 left-0 w-1 bg-brand" aria-hidden />
+          <Badge variant="brand" data-testid="coming-in">
             Coming soon
           </Badge>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -83,9 +83,9 @@ export function ComingSoon({
           aria-label="When this arrives"
           className="relative mt-8 overflow-hidden rounded-xl border bg-card p-5 sm:p-6"
         >
-          <div className="absolute inset-y-0 left-0 w-1 bg-comb" aria-hidden />
+          <div className="absolute inset-y-0 left-0 w-1 bg-brand" aria-hidden />
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="comb" data-testid="coming-in">
+            <Badge variant="brand" data-testid="coming-in">
               Coming in {PHASE_LABELS[delivery.phase]}
             </Badge>
             {deliveringMilestones.map((milestone) => (
@@ -168,7 +168,7 @@ export function ComingSoon({
                                   className={cn(
                                     "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px]",
                                     isAgent(integration)
-                                      ? "bg-comb-soft text-comb"
+                                      ? "bg-brand-soft text-brand"
                                       : "bg-secondary text-secondary-foreground",
                                   )}
                                 >
