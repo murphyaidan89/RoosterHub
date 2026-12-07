@@ -1,0 +1,358 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ExternalLink } from "lucide-react";
+
+import { draftDeck } from "@/app/actions/agents";
+import { CrewSearch } from "@/components/crew/crew-search";
+import { Meter, Panel, StatTile, StatRow, List, ListRow, Empty } from "@/components/dashboard/parts";
+import { ActionButton } from "@/components/data/action-button";
+import { StatusPill } from "@/components/data/pill";
+import { TableBlock } from "@/components/data/table-block";
+import { DeckView } from "@/components/deck/deck-view";
+import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
+import { Button } from "@/components/ui/button";
+import { loadSearches } from "@/lib/crew/searches";
+import { formatDate, formatDateTime } from "@/lib/dates";
+import { loadDeck } from "@/lib/deck/load";
+import { bookingFields, deliverableFields, shootDayFields, taskFields } from "@/lib/field-sets";
+import { f, inForm } from "@/lib/fields";
+import { lookups, plain, staffHub } from "@/lib/hub";
+import { optionLabel, tierName } from "@/lib/labels";
+import { formatMoneyWhole } from "@/lib/money";
+
+export const metadata: Metadata = { title: "Project" };
+
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+  const hub = await staffHub();
+  const { id } = await params;
+  const { tab = "overview" } = await searchParams;
+  const projects = await hub.load("projects");
+  const project = projects.find((row) => row.id === id);
+  if (!project) notFound();
+  const names = await lookups(hub);
+  const [tasks, shootDays, deliverables, bookings, financials, budgetLines, locations, activity, briefs, reviewRounds] = await Promise.all([
+    hub.load("tasks"),
+    hub.load("shootDays"),
+    hub.load("deliverables"),
+    hub.load("crewBookings"),
+    hub.load("projectFinancials"),
+    hub.load("budgetLines"),
+    hub.load("locations"),
+    hub.load("activityLog"),
+    hub.load("briefs"),
+    hub.load("reviewRounds"),
+  ]);
+  const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === id);
+  const projectTasks = mine(tasks);
+  const days = mine(shootDays).sort((a, b) => a.date.localeCompare(b.date));
+  const dels = mine(deliverables);
+  const projectBookings = mine(bookings);
+  const fin = financials.find((row) => row.projectId === id);
+  const location = locations.find((row) => row.id === project.locationId);
+  const today = new Date().toISOString().slice(0, 10);
+  const openTasks = projectTasks.filter((row) => row.status !== "done");
+  const lateTasks = openTasks.filter((row) => row.due && row.due < today);
+  const nextShoot = days.find((row) => row.date >= today);
+  const delivered = dels.filter((row) => row.status === "delivered" || row.status === "approved").length;
+  const brief = briefs.find((row) => row.projectId === id);
+  const base = `/projects/${id}`;
+
+  const tabs = [
+    { id: "overview", label: "Overview" },
+    { id: "tasks", label: "Tasks", count: openTasks.length },
+    { id: "deck", label: "Deck" },
+    { id: "shoots", label: "Shoot days", count: days.length },
+    { id: "crew", label: "Crew" },
+    { id: "deliverables", label: "Deliverables", count: dels.length },
+    ...(hub.isLeadership ? [{ id: "budget", label: "Budget" }] : []),
+    { id: "activity", label: "Activity" },
+  ];
+
+  return (
+    <PageBody wide>
+      <PageHeader
+        crumbs={[{ label: "Projects", href: "/projects" }]}
+        eyebrow={`${names.clients[project.clientId] ?? ""} · ${optionLabel("template", project.template)}${project.tier ? ` · ${tierName(project.template, project.tier)}` : ""}`}
+        title={project.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusPill set="projectStage" value={project.stage} />
+            {project.health && <StatusPill set="health" value={project.health} />}
+            <span>
+              {formatDate(project.startDate)} to {formatDate(project.endDate)} · Producer {names.people[project.producerId ?? ""] ?? "unassigned"} · Next: {project.nextMilestone}
+            </span>
+          </span>
+        }
+        actions={
+          <>
+            {project.driveUrl && (
+              <Button asChild size="sm" variant="outline">
+                <a href={project.driveUrl} target="_blank" rel="noreferrer">
+                  Drive <ExternalLink className="size-3" />
+                </a>
+              </Button>
+            )}
+            {project.frameioUrl && (
+              <Button asChild size="sm" variant="outline">
+                <a href={project.frameioUrl} target="_blank" rel="noreferrer">
+                  Frame.io <ExternalLink className="size-3" />
+                </a>
+              </Button>
+            )}
+          </>
+        }
+      >
+        <Tabs base={base} active={tab} tabs={tabs} />
+      </PageHeader>
+
+      {tab === "overview" && (
+        <div className="flex flex-col gap-4">
+          <StatRow>
+            <StatTile label="Open tasks" value={openTasks.length} hint={lateTasks.length ? `${lateTasks.length} late` : "None late"} tone={lateTasks.length ? "bad" : "good"} />
+            <StatTile label="Next shoot" value={nextShoot ? formatDate(nextShoot.date) : "—"} hint={nextShoot ? `${nextShoot.location}, call ${nextShoot.callTime}` : "No shoot days ahead"} />
+            <StatTile label="Deliverables" value={`${delivered}/${dels.length}`} hint="approved or delivered" />
+            {hub.isLeadership && fin ? (
+              <StatTile
+                label="Forecast vs budget"
+                value={`${Math.round((fin.forecastCost.amountCents / Math.max(1, fin.budget.amountCents)) * 100)}%`}
+                hint={`${formatMoneyWhole(fin.forecastCost.amountCents, fin.forecastCost.currency)} of ${formatMoneyWhole(fin.budget.amountCents, fin.budget.currency)}`}
+                tone={fin.forecastCost.amountCents > fin.budget.amountCents ? "bad" : "good"}
+              />
+            ) : (
+              <StatTile label="Review rounds" value={project.reviewRounds} hint="in the package" />
+            )}
+          </StatRow>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Panel title="Summary" className="lg:col-span-2">
+              <p className="text-sm">{project.summary ?? "No summary yet."}</p>
+              {brief && (
+                <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                  <div>
+                    <div className="text-xs font-medium text-muted-foreground">Objective</div>
+                    {brief.objective}
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-muted-foreground">Audience</div>
+                    {brief.audience}
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-muted-foreground">Key messages</div>
+                    {brief.keyMessages}
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-muted-foreground">Platforms</div>
+                    {brief.platforms.join(", ")}
+                  </div>
+                </div>
+              )}
+            </Panel>
+            <Panel title="Location" href={location ? `https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}` : undefined} hrefLabel="Directions">
+              {location ? (
+                <div className="flex flex-col gap-1 text-sm">
+                  <span className="font-medium">{location.name}</span>
+                  <span className="text-muted-foreground">{location.address}</span>
+                  {location.parking && <span>Parking: {location.parking}</span>}
+                  {location.contactName && (
+                    <span>
+                      Contact: {location.contactName} {location.contactPhone}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <Empty>No location yet.</Empty>
+              )}
+            </Panel>
+            <Panel title="Late and due this week" href={`${base}?tab=tasks`}>
+              <List>
+                {openTasks
+                  .filter((row) => row.due && row.due <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
+                  .slice(0, 6)
+                  .map((row) => (
+                    <ListRow key={row.id} title={row.title} meta={`${names.people[row.assigneeId ?? ""] ?? "Unassigned"} · due ${formatDate(row.due!)}`} aside={<StatusPill set="taskStatus" value={row.status} />} />
+                  ))}
+              </List>
+              {openTasks.length === 0 && <Empty>All done.</Empty>}
+            </Panel>
+            <Panel title="Shoot days" href={`${base}?tab=shoots`}>
+              <List>
+                {days.map((row) => (
+                  <ListRow
+                    key={row.id}
+                    title={<Link href={`/production/${row.id}`}>Day {row.dayNumber} · {formatDate(row.date)}</Link>}
+                    meta={`${row.location} · call ${row.callTime}${row.backupDate ? ` · backup ${formatDate(row.backupDate)}` : ""}`}
+                    aside={<StatusPill set="weatherRisk" value={row.weatherRisk} />}
+                  />
+                ))}
+              </List>
+              {days.length === 0 && <Empty>No shoot days yet.</Empty>}
+            </Panel>
+            <Panel title="Reviews" href="/reviews">
+              <List>
+                {reviewRounds
+                  .filter((row) => row.projectId === id)
+                  .slice(0, 5)
+                  .map((row) => (
+                    <ListRow key={row.id} title={`${names.deliverables[row.deliverableId] ?? "Cut"} · round ${row.round}`} meta={row.sentOn ? `Sent ${formatDate(row.sentOn)}` : "Not sent"} aside={<StatusPill set="reviewStatus" value={row.status} />} />
+                  ))}
+              </List>
+            </Panel>
+            {hub.isLeadership && fin && (
+              <Panel title="Budget" href={`${base}?tab=budget`}>
+                <Meter pct={(fin.actualCost.amountCents / Math.max(1, fin.budget.amountCents)) * 100} label="Spent of budget" />
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {formatMoneyWhole(fin.actualCost.amountCents, fin.actualCost.currency)} spent, {formatMoneyWhole(fin.forecastCost.amountCents, fin.forecastCost.currency)} forecast.
+                </p>
+              </Panel>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "tasks" && (
+        <TableBlock
+          hub={hub}
+          table="tasks"
+          tableKey={`tasks:${id}`}
+          rows={plain(projectTasks)}
+          fields={taskFields(names, false)}
+          titleField="title"
+          views={["grid", "kanban", "gantt", "calendar", "form"]}
+          defaultView="grid"
+          kanbanField="status"
+          dateField="due"
+          startField="start"
+          endField="due"
+          canCreate
+          createLabel="New task"
+          createDefaults={{ projectId: id, status: "todo", priority: "normal", phase: "pre_production" }}
+          presets={[{ name: "By phase", config: { groupBy: "phase" } }, { name: "Timeline", config: { view: "gantt" } }]}
+        />
+      )}
+
+      {tab === "deck" && <DeckTab hub={hub} projectId={id} />}
+
+      {tab === "shoots" && (
+        <TableBlock
+          hub={hub}
+          table="shootDays"
+          tableKey={`shootDays:${id}`}
+          rows={plain(days)}
+          fields={shootDayFields(names, false)}
+          titleField="location"
+          views={["grid", "calendar", "form"]}
+          dateField="date"
+          href="/production/{id}"
+          canCreate
+          createLabel="Add shoot day"
+          createDefaults={{ projectId: id, locationId: project.locationId, location: location?.name ?? "", callTime: "06:30", dayNumber: days.length + 1, outdoor: true, weatherRisk: "clear", callSheet: "not_started", status: "planned", runningOrder: [] }}
+        />
+      )}
+
+      {tab === "crew" && (
+        <div className="flex flex-col gap-6">
+          <TableBlock
+            hub={hub}
+            table="crewBookings"
+            tableKey={`crewBookings:${id}`}
+            rows={plain(projectBookings)}
+            fields={bookingFields(names, false)}
+            titleField="role"
+            views={["grid", "kanban", "form"]}
+            kanbanField="status"
+            canCreate
+            createLabel="Book crew"
+            createDefaults={{ projectId: id, status: "pencil", backup: false }}
+            presets={[{ name: "By shoot day", config: { groupBy: "shootDayId" } }]}
+          />
+          <CrewSearch
+            projectId={id}
+            defaultCentre={location ? { name: location.name, lat: location.lat, lng: location.lng } : null}
+            dates={days.filter((row) => row.date >= today).map((row) => row.date)}
+            searches={await loadSearches(hub, id)}
+          />
+        </div>
+      )}
+
+      {tab === "deliverables" && (
+        <TableBlock
+          hub={hub}
+          table="deliverables"
+          tableKey={`deliverables:${id}`}
+          rows={plain(dels)}
+          fields={deliverableFields(names, false)}
+          titleField="title"
+          views={["grid", "kanban", "gallery", "form"]}
+          kanbanField="editStage"
+          galleryFields={["platform", "aspect", "status", "due"]}
+          canCreate
+          createLabel="Add deliverable"
+          createDefaults={{ projectId: id, status: "in_edit", editStage: "ingest", version: 0, captions: true, qcPassed: false, aiAssisted: false }}
+        />
+      )}
+
+      {tab === "budget" && hub.isLeadership && (
+        <div className="flex flex-col gap-4">
+          {fin && (
+            <StatRow columns={4}>
+              <StatTile label="Budget" value={formatMoneyWhole(fin.budget.amountCents, fin.budget.currency)} />
+              <StatTile label="Spent" value={formatMoneyWhole(fin.actualCost.amountCents, fin.actualCost.currency)} />
+              <StatTile label="Forecast at wrap" value={formatMoneyWhole(fin.forecastCost.amountCents, fin.forecastCost.currency)} tone={fin.forecastCost.amountCents > fin.budget.amountCents ? "bad" : "good"} hint={fin.forecastCost.amountCents > fin.budget.amountCents ? "Over budget" : "Within budget"} />
+              <StatTile
+                label="Margin at forecast"
+                value={`${Math.round(((fin.budget.amountCents - fin.forecastCost.amountCents) / Math.max(1, fin.budget.amountCents)) * 100)}%`}
+              />
+            </StatRow>
+          )}
+          <TableBlock
+            hub={hub}
+            table="budgetLines"
+            tableKey={`budgetLines:${id}`}
+            rows={plain(budgetLines.filter((row) => row.projectId === id))}
+            fields={inForm(
+              [f.text("description", "Line", { width: "18rem" }), f.sel("category", "Category", "rateCategory"), f.money("estimate", "Estimate"), f.money("actual", "Actual")],
+              ["description", "category", "estimate", "actual"],
+              ["description"],
+            )}
+            titleField="description"
+            views={["grid", "form"]}
+            canCreate
+            createLabel="Add line"
+            createDefaults={{ projectId: id }}
+            presets={[{ name: "By category", config: { groupBy: "category" } }]}
+          />
+        </div>
+      )}
+
+      {tab === "activity" && (
+        <Panel title="Activity" description="Every change to this project, by people and agents.">
+          <List>
+            {activity
+              .filter((row) => row.projectId === id || (row.recordTable === "projects" && row.recordId === id))
+              .slice(0, 80)
+              .map((row) => (
+                <ListRow key={row.id} title={row.summary} meta={`${row.actorName} · ${formatDateTime(row.createdAt)}`} />
+              ))}
+          </List>
+        </Panel>
+      )}
+    </PageBody>
+  );
+}
+
+async function DeckTab({ hub, projectId }: { hub: Awaited<ReturnType<typeof staffHub>>; projectId: string }) {
+  const deck = await loadDeck(hub, projectId);
+  if (!deck.deckId) return <Empty>This project has no deck yet.</Empty>;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm">
+          Deck status <StatusPill set="deckStatus" value={deck.status} />
+          <span className="text-muted-foreground">Live sections update from the project; AI drafts stay labelled until edited.</span>
+        </div>
+        <ActionButton action={draftDeck.bind(null, projectId)} label="Redraft AI sections" ai />
+      </div>
+      <DeckView sections={deck.sections} projectId={projectId} mode="staff" />
+    </div>
+  );
+}
