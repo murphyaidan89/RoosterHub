@@ -4,10 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Milestone } from "lucide-react";
 
-import { NAV_GROUPS, sectionsForRole } from "@/lib/nav/sections";
+import { NAV_GROUPS, sectionsForRole, type NavGroup } from "@/lib/nav/sections";
 import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { ICONS } from "./icons";
+
+/** A quiet colour per nav group: a dot by the heading and the active icon. */
+const GROUP_TONE: Record<NavGroup, { dot: string; icon: string }> = {
+  Work: { dot: "bg-highlight", icon: "text-highlight group-hover:text-highlight" },
+  Make: { dot: "bg-success", icon: "text-success group-hover:text-success" },
+  Business: { dot: "bg-info", icon: "text-info group-hover:text-info" },
+  Studio: { dot: "bg-agent", icon: "text-agent group-hover:text-agent" },
+};
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -24,7 +32,8 @@ export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () =
         if (items.length === 0) return null;
         return (
           <div key={group} className="flex flex-col gap-0.5">
-            <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+            <div className="flex items-center gap-2 px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <span className={cn("size-1.5 rounded-full", GROUP_TONE[group].dot)} aria-hidden />
               {group}
             </div>
             {items.map((section) => {
@@ -44,7 +53,7 @@ export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () =
                   <Icon
                     className={cn(
                       "size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-sidebar-accent-foreground",
-                      active && "text-brand group-hover:text-brand",
+                      active && GROUP_TONE[group].icon,
                     )}
                     aria-hidden
                   />

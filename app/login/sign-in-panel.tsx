@@ -66,7 +66,7 @@ export function SignInPanel({ demoMode, usingDatabase }: { demoMode: boolean; us
                   }}
                   className={cn(
                     "group flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-card px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] hover:border-foreground/20 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-wait disabled:opacity-70",
-                    chosen === user.id && pending && "border-brand/50",
+                    chosen === user.id && pending && "border-highlight/60",
                   )}
                 >
                   <Avatar name={user.fullName} className="size-9 text-xs" />

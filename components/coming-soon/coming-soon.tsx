@@ -6,6 +6,11 @@ import { FEATURE_PHASES, countByPhase } from "@/lib/modules/parse";
 import { PHASE_LABELS, type Delivery } from "@/lib/nav/sections";
 import { cn } from "@/lib/utils";
 
+/** One colour per build phase, so the eye can tell "soon" from "later" at a glance. */
+const PHASE_BADGE = { 0: "highlight", 1: "info", 2: "agent", 3: "outline" } as const;
+
+const PHASE_BAR = { 0: "bg-highlight", 1: "bg-info", 2: "bg-agent", 3: "bg-muted-foreground" } as const;
+
 const PHASE_HEADINGS: Record<FeaturePhase, { title: string; blurb: string }> = {
   MVP: { title: "MVP", blurb: "The first real version the team works in day to day." },
   v2: { title: "v2 · Scale", blurb: "Once the MVP is live: automation, portals in full and creative assist." },
@@ -69,8 +74,8 @@ export function ComingSoon({
           aria-label="When this arrives"
           className="relative mt-8 overflow-hidden rounded-xl border bg-card p-5 sm:p-6"
         >
-          <div className="absolute inset-y-0 left-0 w-1 bg-brand" aria-hidden />
-          <Badge variant="brand" data-testid="coming-in">
+          <div className="absolute inset-y-0 left-0 w-1 bg-highlight" aria-hidden />
+          <Badge variant="highlight" data-testid="coming-in">
             Coming soon
           </Badge>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -83,9 +88,9 @@ export function ComingSoon({
           aria-label="When this arrives"
           className="relative mt-8 overflow-hidden rounded-xl border bg-card p-5 sm:p-6"
         >
-          <div className="absolute inset-y-0 left-0 w-1 bg-brand" aria-hidden />
+          <div className={`absolute inset-y-0 left-0 w-1 ${PHASE_BAR[delivery.phase]}`} aria-hidden />
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="brand" data-testid="coming-in">
+            <Badge variant={PHASE_BADGE[delivery.phase]} data-testid="coming-in">
               Coming in {PHASE_LABELS[delivery.phase]}
             </Badge>
             {deliveringMilestones.map((milestone) => (
@@ -167,9 +172,7 @@ export function ComingSoon({
                                   key={integration}
                                   className={cn(
                                     "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px]",
-                                    isAgent(integration)
-                                      ? "bg-brand-soft text-brand"
-                                      : "bg-secondary text-secondary-foreground",
+                                    isAgent(integration) ? "bg-agent-soft text-agent" : "bg-info-soft text-info",
                                   )}
                                 >
                                   {isAgent(integration) ? (

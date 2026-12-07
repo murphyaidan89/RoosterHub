@@ -29,14 +29,29 @@
   --destructive: #b42318;
   --border: #e2dccf;
   --input: #d8d1c3;
-  --ring: #6e685e;
+  --ring: #8a5a12;
 
   /* The one accent: Maverick ink */
   --brand: #1c1b19;
   --brand-foreground: #efe7d6;
   --brand-soft: #e7e0d2;
 
-  --success: #2f7d55;
+  /*
+   * Supporting accents, for readability: each has a text colour and a soft
+   * background. All text/background pairs meet WCAG AA in both themes.
+   *   highlight (gold): active state, "coming in" and anything to look at first
+   *   info (blue):      integrations, Phase 1
+   *   agent (violet):   AI and agents (EU AI Act labels), Phase 2
+   *   success (sage):   done, on track
+   */
+  --highlight: #8a5a12;
+  --highlight-soft: #f5e8cc;
+  --info: #2f5d8a;
+  --info-soft: #e3ecf5;
+  --agent: #6b4aa0;
+  --agent-soft: #ece5f6;
+  --success: #2b7350;
+  --success-soft: #e2f0e7;
   --warning: #b7791f;
 
   --sidebar: #f1ede5;
@@ -64,14 +79,21 @@
   --destructive: #f07167;
   --border: #2f2c28;
   --input: #3a3732;
-  --ring: #a59e90;
+  --ring: #e6b960;
 
   /* The one accent: Maverick cream */
   --brand: #efe7d6;
   --brand-foreground: #151413;
   --brand-soft: #2e2b27;
 
-  --success: #6fcf97;
+  --highlight: #e6b960;
+  --highlight-soft: #3a2e1a;
+  --info: #8db8e8;
+  --info-soft: #1d2a38;
+  --agent: #c3a8ee;
+  --agent-soft: #2c2338;
+  --success: #7fd1a3;
+  --success-soft: #1c2e24;
   --warning: #f2c46d;
 
   --sidebar: #100f0e;
@@ -111,7 +133,14 @@
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-agent: var(--agent);
+  --color-agent-soft: var(--agent-soft);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);

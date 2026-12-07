@@ -11,6 +11,13 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Build roadmap" };
 
+function badgeFor(arrives: string | undefined) {
+  if (arrives?.startsWith("Phase 0")) return "highlight" as const;
+  if (arrives?.startsWith("Phase 1")) return "info" as const;
+  if (arrives?.startsWith("Phase 2")) return "agent" as const;
+  return "outline" as const;
+}
+
 export default async function RoadmapPage() {
   const user = await requireStaff();
   const milestones = loadMilestones();
@@ -46,7 +53,7 @@ export default async function RoadmapPage() {
           </span>
         </div>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-brand" style={{ width: `${(done / milestones.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-highlight" style={{ width: `${(done / milestones.length) * 100}%` }} />
         </div>
         <ol className="mt-4 grid gap-x-8 sm:grid-cols-2">
           {milestones.map((milestone) => (
@@ -110,7 +117,7 @@ export default async function RoadmapPage() {
                       )}
                     </td>
                     <td className="py-2.5 pr-4">
-                      <Badge variant={arrives?.startsWith("Phase 0") ? "brand" : "outline"}>{arrives}</Badge>
+                      <Badge variant={badgeFor(arrives)}>{arrives}</Badge>
                     </td>
                     <td className={cn("py-2.5 pr-4 text-right tabular-nums")}>{counts.MVP}</td>
                     <td className="py-2.5 pr-4 text-right tabular-nums">{counts.v2}</td>
