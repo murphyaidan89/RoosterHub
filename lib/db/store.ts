@@ -45,6 +45,13 @@ export interface HubStore {
   remove<N extends TableName>(actor: Actor, table: N, id: string): Promise<void>;
   /** Restores the starting records (Admin → Workspace). Leadership only. */
   reset(actor: Actor): Promise<void>;
+  /**
+   * Writes made by the hub itself (agent runs, approvals, notifications,
+   * scheduled jobs), not by a person through a page. Still logged with the
+   * actor. Never call with values that came straight from the browser.
+   */
+  systemInsert<N extends TableName>(actor: Actor, table: N, values: NewRow<N>): Promise<Row<N>>;
+  systemUpdate<N extends TableName>(actor: Actor, table: N, id: string, patch: Patch<N>): Promise<Row<N>>;
   /** Unscoped reads for scheduled jobs and backups. Never call from a page. */
   systemList<N extends TableName>(table: N): Promise<Row<N>[]>;
 }

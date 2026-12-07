@@ -104,72 +104,19 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
     },
 
     async insert(actor, table, values) {
-      const ctx = context(actor.viewer);
-      const at = now().toISOString();
-      const row = {
-        ...(values as NewRow<typeof table>),
-        id: values.id ?? newId(table),
-        createdAt: at,
-        updatedAt: at,
-        createdBy: actor.viewer.id,
-        updatedBy: actor.viewer.id,
-        actorType: actor.type,
-      } as unknown as Row<typeof table>;
-      if (!canWrite(table, "insert", row, ctx)) throw new PermissionError();
-      rowsOf(table).unshift(row);
-      const record = row as unknown as Record<string, unknown>;
-      log(actor, {
-        recordTable: table,
-        recordId: String(record.id),
-        projectId: projectIdOf(table, record),
-        action: "created",
-        field: null,
-        oldValue: null,
-        newValue: null,
-        summary: `${actor.name} created ${REGISTRY[table].label.toLowerCase()} “${titleOf(table, record)}”`,
-      });
-      return clone(row);
+      return insertRow(actor, table, values, true);
+    },
+
+    async systemInsert(actor, table, values) {
+      return insertRow(actor, table, values, false);
     },
 
     async update(actor, table, id, patch) {
-      const ctx = context(actor.viewer);
-      const rows = rowsOf(table);
-      const index = rows.findIndex((candidate) => (candidate as { id: string }).id === id);
-      if (index < 0 || !canRead(table, rows[index], ctx)) throw new NotFoundError();
-      const before = rows[index] as unknown as Record<string, unknown>;
-      const after = {
-        ...before,
-        ...(patch as object),
-        id,
-        updatedAt: now().toISOString(),
-        updatedBy: actor.viewer.id,
-        actorType: actor.type,
-      } as unknown as Row<typeof table>;
-      if (
-        !canWrite(table, "update", rows[index], ctx) ||
-        !canWrite(table, "update", after, ctx) ||
-        !canChangeFields(table, Object.keys(patch as object), ctx)
-      ) {
-        throw new PermissionError();
-      }
-      rows[index] = after;
-      for (const [field, value] of Object.entries(patch as object)) {
-        if (NOISY_FIELDS.has(field)) continue;
-        const oldValue = display(before[field]);
-        const newValue = display(value);
-        if (oldValue === newValue) continue;
-        log(actor, {
-          recordTable: table,
-          recordId: id,
-          projectId: projectIdOf(table, after as unknown as Record<string, unknown>),
-          action: "updated",
-          field,
-          oldValue,
-          newValue,
-          summary: `${actor.name} changed ${field} on “${titleOf(table, before)}”`,
-        });
-      }
-      return clone(after);
+      return updateRow(actor, table, id, patch, true);
+    },
+
+    async systemUpdate(actor, table, id, patch) {
+      return updateRow(actor, table, id, patch, false);
     },
 
     async remove(actor, table, id) {
@@ -212,6 +159,75 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
       return clone(rowsOf(table));
     },
   };
+
+  async function insertRow<N extends TableName>(actor: Actor, table: N, values: NewRow<N>, checked: boolean): Promise<Row<N>> {
+      const ctx = context(actor.viewer);
+      const at = now().toISOString();
+      const row = {
+        ...(values as NewRow<typeof table>),
+        id: values.id ?? newId(table),
+        createdAt: at,
+        updatedAt: at,
+        createdBy: actor.viewer.id,
+        updatedBy: actor.viewer.id,
+        actorType: actor.type,
+      } as unknown as Row<N>;
+      if (checked && !canWrite(table, "insert", row, ctx)) throw new PermissionError();
+      rowsOf(table).unshift(row);
+      const record = row as unknown as Record<string, unknown>;
+      log(actor, {
+        recordTable: table,
+        recordId: String(record.id),
+        projectId: projectIdOf(table, record),
+        action: "created",
+        field: null,
+        oldValue: null,
+        newValue: null,
+        summary: `${actor.name} created ${REGISTRY[table].label.toLowerCase()} “${titleOf(table, record)}”`,
+      });
+      return clone(row);
+    }
+
+  async function updateRow<N extends TableName>(actor: Actor, table: N, id: string, patch: Patch<N>, checked: boolean): Promise<Row<N>> {
+      const ctx = context(actor.viewer);
+      const rows = rowsOf(table);
+      const index = rows.findIndex((candidate) => (candidate as { id: string }).id === id);
+      if (index < 0 || (checked && !canRead(table, rows[index], ctx))) throw new NotFoundError();
+      const before = rows[index] as unknown as Record<string, unknown>;
+      const after = {
+        ...before,
+        ...(patch as object),
+        id,
+        updatedAt: now().toISOString(),
+        updatedBy: actor.viewer.id,
+        actorType: actor.type,
+      } as unknown as Row<N>;
+      if (
+        checked && (!canWrite(table, "update", rows[index], ctx) ||
+        !canWrite(table, "update", after, ctx) ||
+        !canChangeFields(table, Object.keys(patch as object), ctx))
+      ) {
+        throw new PermissionError();
+      }
+      rows[index] = after;
+      for (const [field, value] of Object.entries(patch as object)) {
+        if (NOISY_FIELDS.has(field)) continue;
+        const oldValue = display(before[field]);
+        const newValue = display(value);
+        if (oldValue === newValue) continue;
+        log(actor, {
+          recordTable: table,
+          recordId: id,
+          projectId: projectIdOf(table, after as unknown as Record<string, unknown>),
+          action: "updated",
+          field,
+          oldValue,
+          newValue,
+          summary: `${actor.name} changed ${field} on “${titleOf(table, before)}”`,
+        });
+      }
+      return clone(after);
+    }
 }
 
 /** For tests: forget the in-memory data so the next read starts from the seed. */

@@ -86,6 +86,21 @@ export function createSupabaseStore(): HubStore {
       await reseedSupabase();
     },
 
+    async systemInsert(actor, table, values) {
+      const payload = toDb(table, { ...(values as object), actorType: actor.type, createdBy: actor.viewer.id, updatedBy: actor.viewer.id });
+      const { data, error } = await serviceClient().from(sqlTableName(table)).insert(payload).select("*").single();
+      if (error) throw new Error(error.message);
+      return fromDb(table, data);
+    },
+
+    async systemUpdate(actor, table, id, patch) {
+      const payload = toDb(table, { ...(patch as object), actorType: actor.type, updatedBy: actor.viewer.id });
+      const { data, error } = await serviceClient().from(sqlTableName(table)).update(payload).eq("id", id).select("*").maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) throw new NotFoundError();
+      return fromDb(table, data);
+    },
+
     async systemList(table) {
       const admin = serviceClient();
       const { data, error } = await admin.from(sqlTableName(table)).select("*");

@@ -1,0 +1,154 @@
+import "server-only";
+
+import { getEmailAdapter, withAiFooter } from "@/integrations/email";
+import { getStore } from "@/lib/db";
+import type { Actor } from "@/lib/db/store";
+import type { Approval } from "@/lib/db/types";
+
+/**
+ * What happens when a person approves something an agent drafted. Each kind
+ * does exactly the change the card described, as the approver, and logs it.
+ */
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function notifyCrew(actor: Actor, crewIds: string[], title: string, body: string, href: string) {
+  const store = getStore();
+  const crew = await store.systemList("crew");
+  for (const member of crew.filter((row) => crewIds.includes(row.id) && row.userId)) {
+    await store.systemInsert(actor, "notifications", { userId: member.userId!, kind: "reminder", title, body, href, readAt: null, aiGenerated: false });
+  }
+}
+
+async function sendEmail(approval: Approval, fallbackTo: string[]) {
+  const payload = approval.payload as { to?: string | string[]; subject?: string; message?: string };
+  const to = payload.to ? (Array.isArray(payload.to) ? payload.to : [payload.to]) : fallbackTo;
+  return getEmailAdapter().send(withAiFooter({ to, subject: payload.subject ?? approval.title, body: payload.message ?? approval.summary, aiDrafted: approval.aiGenerated }));
+}
+
+export async function applyApproval(approval: Approval, actor: Actor): Promise<string> {
+  const store = getStore();
+  const p = approval.payload as Record<string, unknown>;
+
+  switch (approval.kind) {
+    case "move_shoot": {
+      const shootDayId = String(p.shootDayId);
+      const newDate = String(p.newDate);
+      const shoot = (await store.systemList("shootDays")).find((row) => row.id === shootDayId);
+      if (!shoot) throw new Error("That shoot day no longer exists.");
+      await store.update(actor, "shootDays", shootDayId, {
+        date: newDate,
+        backupDate: null,
+        status: "moved",
+        weatherRisk: "clear",
+        callSheet: shoot.callSheet === "not_started" ? "not_started" : "draft",
+        notes: `${shoot.notes ? `${shoot.notes}\n` : ""}Moved from ${shoot.date} after the weather check.`,
+      });
+      const bookings = (await store.systemList("crewBookings")).filter((row) => row.shootDayId === shootDayId);
+      for (const booking of bookings) {
+        if (booking.backup) await store.update(actor, "crewBookings", booking.id, { status: "confirmed", backup: false, holdExpires: null });
+        else await store.update(actor, "crewBookings", booking.id, { status: "released" });
+      }
+      const sheets = (await store.systemList("callSheets")).filter((row) => row.shootDayId === shootDayId);
+      for (const sheet of sheets) await store.update(actor, "callSheets", sheet.id, { version: sheet.version + 1, status: "draft", sentAt: null, notes: `v${sheet.version + 1}: moved to the backup date.` });
+      for (const check of (await store.systemList("weatherChecks")).filter((row) => row.shootDayId === shootDayId && row.action === "alerted")) {
+        await store.update(actor, "weatherChecks", check.id, { action: "moved" });
+      }
+      const project = (await store.systemList("projects")).find((row) => row.id === shoot.projectId);
+      if (project && project.nextMilestone.startsWith("Shoot day")) {
+        await store.update(actor, "projects", project.id, { nextMilestone: `Shoot day on ${newDate.split("-").reverse().join("/")}` });
+      }
+      await sendEmail(approval, []);
+      await notifyCrew(actor, bookings.filter((b) => b.backup).map((b) => b.crewId), "Shoot moved to the backup date", `${shoot.location}: now ${newDate.split("-").reverse().join("/")}, same call time.`, "/portal/crew");
+      return "Shoot moved. Crew holds, the call sheet and the project timeline are updated, and the message went to the crew and client.";
+    }
+    case "call_sheet": {
+      const sheetId = String(p.callSheetId);
+      const sheet = (await store.systemList("callSheets")).find((row) => row.id === sheetId);
+      if (!sheet) throw new Error("That call sheet no longer exists.");
+      const now = new Date().toISOString();
+      const bookings = (await store.systemList("crewBookings")).filter((row) => row.shootDayId === sheet.shootDayId && row.status === "confirmed");
+      await store.update(actor, "callSheets", sheetId, { status: "sent", sentAt: now, recipients: bookings.length + 2 });
+      await store.update(actor, "shootDays", sheet.shootDayId, { callSheet: "sent" });
+      const crew = await store.systemList("crew");
+      const existing = (await store.systemList("callSheetConfirmations")).filter((row) => row.callSheetId === sheetId);
+      for (const booking of bookings) {
+        if (existing.some((row) => row.crewId === booking.crewId)) continue;
+        const member = crew.find((row) => row.id === booking.crewId);
+        await store.systemInsert(actor, "callSheetConfirmations", { callSheetId: sheetId, crewId: booking.crewId, name: member?.name ?? "Crew", openedAt: null, confirmedAt: null });
+      }
+      await notifyCrew(actor, bookings.map((b) => b.crewId), `Call sheet v${sheet.version} is ready`, "Open it in your jobs and confirm you've read it.", "/portal/crew");
+      return `Call sheet v${sheet.version} sent to ${bookings.length} crew and the client contacts. Confirmations are being tracked.`;
+    }
+    case "crew_email":
+    case "email":
+    case "client_message": {
+      const result = await sendEmail(approval, []);
+      if (approval.recordTable === "emailThreads" && approval.recordId) await store.update(actor, "emailThreads", approval.recordId, { status: "replied", needsReply: false });
+      return result.provider === "mock" ? "Sent. It's logged on the record." : "Sent from your mailbox.";
+    }
+    case "invoice_reminder": {
+      await sendEmail(approval, []);
+      await store.update(actor, "invoices", String(p.invoiceId), { lastReminderOn: today() });
+      return "Reminder sent and logged on the invoice.";
+    }
+    case "freelancer_invoice": {
+      await store.update(actor, "freelancerInvoices", String(p.freelancerInvoiceId), { status: "approved", approvedBy: actor.viewer.id });
+      return "Approved. It's queued for payment in the next Xero run.";
+    }
+    case "review_tasks": {
+      const tasks = (p.tasks as string[]) ?? [];
+      const round = (await store.systemList("reviewRounds")).find((row) => row.id === String(p.roundId));
+      if (!round) throw new Error("That review round no longer exists.");
+      for (const title of tasks) {
+        await store.insert(actor, "tasks", {
+          title,
+          projectId: round.projectId,
+          phase: "post",
+          assigneeId: (p.assigneeId as string) ?? null,
+          start: today(),
+          due: today(),
+          status: "todo",
+          priority: "high",
+          parentId: null,
+          dependsOn: null,
+          notes: `From client review round ${round.round}`,
+          lastConfirmedAt: null,
+          snoozedUntil: null,
+          mondayId: null,
+        });
+      }
+      await store.update(actor, "reviewRounds", round.id, { tasksCreated: true });
+      return `${tasks.length} editor tasks created.`;
+    }
+    case "deck": {
+      await store.update(actor, "decks", String(p.deckId), { status: "in_progress" });
+      return "The team has the draft. Each section stays marked as an AI draft until someone edits it.";
+    }
+    case "estimate": {
+      await store.update(actor, "estimates", String(p.estimateId), { status: "sent", sentOn: today() });
+      await sendEmail(approval, []);
+      return "Estimate sent to the client. They can approve it in their portal.";
+    }
+    case "status_change": {
+      if (p.leaveId) {
+        await store.update(actor, "leave", String(p.leaveId), { status: "approved", approverId: actor.viewer.id });
+        return "Leave approved.";
+      }
+      if (p.taskId && p.status) {
+        await store.update(actor, "tasks", String(p.taskId), { status: p.status as never, lastConfirmedAt: new Date().toISOString() });
+        return "Task updated.";
+      }
+      return "Done.";
+    }
+    default:
+      return "Approved.";
+  }
+}
+
+/** When a person turns a draft down: nothing is sent or changed. */
+export async function rejectApproval(approval: Approval, actor: Actor): Promise<void> {
+  const store = getStore();
+  if (approval.kind === "status_change" && (approval.payload as { leaveId?: string }).leaveId) {
+    await store.update(actor, "leave", String((approval.payload as { leaveId: string }).leaveId), { status: "declined", approverId: actor.viewer.id });
+  }
+}
