@@ -7,8 +7,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildPolicyContext } from "./context";
 import { fromDb, toDb } from "./mapping";
 import { redact, type Viewer } from "./policies";
-import { TABLE_NAMES, sqlTableName, type Row, type TableName } from "./registry";
-import { buildSeed } from "./seed";
+import { sqlTableName, type Row, type TableName } from "./registry";
+import { seedPayload } from "./seed-payload";
 import { NotFoundError, PermissionError, type HubStore } from "./store";
 
 /**
@@ -116,20 +116,11 @@ function serviceClient() {
   return createClient(env.supabaseUrl, key, { auth: { persistSession: false } });
 }
 
-/** Deletes and re-inserts every public table from the seed, children first. */
+/**
+ * Replaces every table except people with the starting records, in one
+ * transaction (public.hub_reseed). People keep their sign-ins.
+ */
 export async function reseedSupabase(now = new Date()) {
-  const admin = serviceClient();
-  const data = buildSeed(now);
-  const order = [...TABLE_NAMES].filter((table) => table !== "profiles");
-  for (const table of [...order].reverse()) {
-    const { error } = await admin.from(sqlTableName(table)).delete().neq("id", "");
-    if (error) throw new Error(`${table}: ${error.message}`);
-  }
-  // Foreign keys are deferrable in the migration, so insertion order only needs to be sensible.
-  for (const table of order) {
-    const rows = data[table] as Record<string, unknown>[];
-    if (!rows.length) continue;
-    const { error } = await admin.from(sqlTableName(table)).insert(rows.map((row) => toDb(table, row)));
-    if (error) throw new Error(`${table}: ${error.message}`);
-  }
+  const { error } = await serviceClient().rpc("hub_reseed", { payload: seedPayload(now) });
+  if (error) throw new Error(`Restoring the starting records failed: ${error.message}`);
 }

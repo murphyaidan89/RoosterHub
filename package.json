@@ -15,7 +15,8 @@
     "db:start": "supabase start --workdir db",
     "db:stop": "supabase stop --workdir db",
     "db:reset": "supabase db reset --workdir db",
-    "db:seed": "psql \"${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -v ON_ERROR_STOP=1 -f db/supabase/seed.sql"
+    "db:seed": "psql \"${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -v ON_ERROR_STOP=1 -f db/supabase/seed.sql && tsx scripts/seed-records.ts --sql | psql \"${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -q -v ON_ERROR_STOP=1",
+    "db:schema": "tsx scripts/gen-schema.ts"
   },
   "dependencies": {
     "@ai-sdk/xai": "^5.0.57",

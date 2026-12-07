@@ -275,7 +275,7 @@ export function canWrite<N extends TableName>(table: N, op: Op, row: Row<N>, ctx
  * Portal users get a short allowlist; nobody but Leadership changes roles.
  * Mirrored in SQL by column-level UPDATE grants and trigger checks.
  */
-const PORTAL_UPDATABLE: Partial<Record<TableName, string[]>> = {
+export const PORTAL_UPDATABLE: Partial<Record<TableName, string[]>> = {
   crewBookings: ["status"],
   crewAvailability: ["status", "note", "date"],
   callSheetConfirmations: ["openedAt", "confirmedAt"],
@@ -289,7 +289,7 @@ const PORTAL_UPDATABLE: Partial<Record<TableName, string[]>> = {
   notifications: ["readAt"],
   profiles: ["phone", "title", "lastSignIn"],
 };
-const LEADERSHIP_ONLY_FIELDS: Partial<Record<TableName, string[]>> = {
+export const LEADERSHIP_ONLY_FIELDS: Partial<Record<TableName, string[]>> = {
   profiles: ["role", "active", "accessExpiresAt", "clientId", "email", "twoFactor"],
 };
 
