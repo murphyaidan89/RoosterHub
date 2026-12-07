@@ -205,6 +205,10 @@ export const OPTIONS = {
     ["booked", "Booked", "bad"],
     ["unknown", "Unknown", "muted"],
   ]),
+  crewAvailability: opts([
+    ["available", "Available", "good"],
+    ["unavailable", "Unavailable", "bad"],
+  ]),
   clipOwner: opts([
     ["rooster", "We own it", "good"],
     ["shared", "Shared", "info"],
