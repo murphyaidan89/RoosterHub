@@ -8,6 +8,7 @@ import {
   type MondayColumnType,
   type MondayItem,
   type MondaySeedResult,
+  type MondayWebhookEvent,
 } from "./types";
 
 /**
@@ -105,6 +106,28 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
     return boards;
   }
 
+  /** A board's writable columns, by lower-case title. */
+  async function writableColumns(boardId: string): Promise<Map<string, { id: string; type: MondayColumnType }>> {
+    const data = await gql<{ boards: { columns: { id: string; title: string; type: string }[] }[] }>("query ($id: [ID!]) { boards(ids: $id) { columns { id title type } } }", { id: [boardId] });
+    const out = new Map<string, { id: string; type: MondayColumnType }>();
+    for (const column of data.boards[0]?.columns ?? []) {
+      const type = column.type === "color" ? "status" : column.type;
+      if (type === "status" || type === "text" || type === "date" || type === "timeline") out.set(column.title.trim().toLowerCase(), { id: column.id, type });
+    }
+    return out;
+  }
+
+  function columnJson(columns: Map<string, { id: string; type: MondayColumnType }>, values: Record<string, MondayCellValue | null>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [title, value] of Object.entries(values)) {
+      const column = columns.get(title.trim().toLowerCase());
+      if (!column) continue;
+      // An empty value clears the cell.
+      out[column.id] = value === null || value === "" ? (column.type === "text" ? "" : {}) : cellJson(column.type, value);
+    }
+    return out;
+  }
+
   return {
     live: true,
 
@@ -139,15 +162,15 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
 
     async itemsById(ids) {
       if (ids.length === 0) return [];
-      const data = await gql<{ items: (RawItem & { board: { id: string } | null })[] }>(
-        `query ($ids: [ID!]) { items(ids: $ids, limit: 100) { ${ITEM_FIELDS} board { id } } }`,
+      const data = await gql<{ items: (RawItem & { board: { id: string; name: string } | null })[] }>(
+        `query ($ids: [ID!]) { items(ids: $ids, limit: 100) { ${ITEM_FIELDS} board { id name } } }`,
         { ids: ids.slice(0, 100) },
       );
       const boardIds = [...new Set(data.items.map((item) => String(item.board?.id ?? "")).filter(Boolean))];
       const titles = boardIds.length ? await columnTitles(boardIds) : new Map<string, Map<string, string>>();
       return data.items.map((item) => {
         const boardId = String(item.board?.id ?? "");
-        return toItem(item, boardId, titles.get(boardId) ?? new Map());
+        return { ...toItem(item, boardId, titles.get(boardId) ?? new Map()), boardName: item.board?.name };
       });
     },
 
@@ -222,6 +245,42 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
         result.created.push({ name: spec.name, url: board.create_board.url, items: count });
       }
       return result;
+    },
+
+    async updateItem(itemId, values, name) {
+      const found = await gql<{ items: { board: { id: string } | null }[] }>("query ($ids: [ID!]) { items(ids: $ids) { board { id } } }", { ids: [itemId] });
+      const boardId = found.items[0]?.board?.id;
+      if (!boardId) throw new MondayError("That Monday item no longer exists.");
+      const columns = columnJson(await writableColumns(String(boardId)), values);
+      if (name) columns.name = name;
+      if (Object.keys(columns).length === 0) return;
+      await gql(
+        "mutation ($board: ID!, $item: ID!, $values: JSON!) { change_multiple_column_values(board_id: $board, item_id: $item, column_values: $values, create_labels_if_missing: true) { id } }",
+        { board: String(boardId), item: itemId, values: JSON.stringify(columns) },
+      );
+    },
+
+    async createItem(boardId, groupTitle, name, values) {
+      const groups = await gql<{ boards: { groups: { id: string; title: string }[] }[] }>("query ($id: [ID!]) { boards(ids: $id) { groups { id title } } }", { id: [boardId] });
+      let groupId = groups.boards[0]?.groups.find((group) => group.title.trim().toLowerCase() === groupTitle.trim().toLowerCase())?.id;
+      if (!groupId) {
+        const created = await gql<{ create_group: { id: string } }>("mutation ($board: ID!, $name: String!) { create_group(board_id: $board, group_name: $name) { id } }", { board: boardId, name: groupTitle });
+        groupId = created.create_group.id;
+      }
+      const item = await gql<{ create_item: { id: string } }>(
+        "mutation ($board: ID!, $group: String, $name: String!, $values: JSON) { create_item(board_id: $board, group_id: $group, item_name: $name, column_values: $values, create_labels_if_missing: true) { id } }",
+        { board: boardId, group: groupId, name, values: JSON.stringify(columnJson(await writableColumns(boardId), values)) },
+      );
+      return { id: String(item.create_item.id) };
+    },
+
+    async webhookEvents(boardId) {
+      const data = await gql<{ webhooks: { event: string }[] }>("query ($board: ID!) { webhooks(board_id: $board) { id event } }", { board: boardId });
+      return data.webhooks.map((hook) => hook.event);
+    },
+
+    async createWebhook(boardId, url, event: MondayWebhookEvent) {
+      await gql("mutation ($board: ID!, $url: String!, $event: WebhookEventType!) { create_webhook(board_id: $board, url: $url, event: $event) { id } }", { board: boardId, url, event });
     },
   };
 }

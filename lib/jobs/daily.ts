@@ -4,11 +4,14 @@ import { getStore } from "@/lib/db";
 import type { Actor } from "@/lib/db/store";
 import { getWeatherAdapter } from "@/integrations/weather";
 import { formatDate } from "@/lib/dates";
+import { getMondayAdapter } from "@/integrations/monday";
+import { markSynced, syncAllFromMonday } from "@/lib/monday/run";
+import { describePlan } from "@/lib/monday/sync";
 
 /**
  * The daily run (06:00 Dublin): weather checks at 72h and 24h, lapsed holds,
  * task reminders, Monday/Friday check-ins and usage rights coming up for
- * renewal. Anything that would message a client or crew, or move a shoot,
+ * renewal, and a Monday.com catch-up sync. Anything that would message a client or crew, or move a shoot,
  * goes to the approval queue instead (CLAUDE.md rule 2).
  */
 const iso = (date: Date) => date.toISOString().slice(0, 10);
@@ -90,6 +93,18 @@ export async function runDaily(now = new Date()) {
   }
   for (const buyout of (await store.systemList("usageBuyouts")).filter((row) => row.status !== "expired" && row.status !== "renewed" && row.expires < today)) {
     await store.systemUpdate(actor, "usageBuyouts", buyout.id, { status: "expired" });
+  }
+
+  // 6. Monday.com catch-up: anything a webhook missed. Only with a Monday token.
+  const monday = getMondayAdapter();
+  if (monday.live) {
+    try {
+      const plan = await syncAllFromMonday(actor, monday);
+      log.push(`monday ${plan ? describePlan(plan) : "no boards"}`);
+    } catch (error) {
+      await markSynced(actor, error instanceof Error ? error.message : "Sync failed.").catch(() => undefined);
+      log.push("monday sync failed");
+    }
   }
 
   return log;

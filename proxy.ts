@@ -4,8 +4,8 @@ import { DEMO_SESSION_COOKIE, verifyDemoSession } from "@/lib/auth/demo-session"
 import { isSupabaseConfigured } from "@/lib/env";
 import { updateSupabaseSession } from "@/lib/supabase/proxy";
 
-/** /api/cron checks its own secret. */
-const PUBLIC_PATHS = ["/login", "/api/cron"];
+/** /api/cron and the Monday webhook check their own secrets. */
+const PUBLIC_PATHS = ["/login", "/api/cron", "/api/integrations/monday/webhook"];
 
 /**
  * First line of defence: anyone not signed in is sent to /login. Role checks
