@@ -50,6 +50,7 @@ export function MeetingForm({
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <form action={formAction} className="flex flex-col gap-4" data-testid="meeting-form">
+        <input type="hidden" name="back" value={backHref} />
         <Field label="Title" htmlFor="title">
           <Input id="title" name="title" defaultValue={defaults.title} required maxLength={300} autoFocus />
         </Field>

@@ -63,7 +63,7 @@ Replace it, so the old one stops working:
 
 ## Calendar page
 
-**Calendar** (under Work, below Inbox) shows your week. Use the arrows to move between weeks.
+**Calendar** (under Work, below Inbox) has **Day**, **Week**, **Month** and **Year** views (top right). Use **Today** and the arrows to move around; click any date to open that day.
 
 - **New meeting** (or the **+** on a day) adds one. Tick **Add a Google Meet video call** for a call link, and **Email guests about this** if Google should send invitations.
 - **Edit** on a meeting changes it, or removes it with **Remove meeting** → **Yes, remove it**.

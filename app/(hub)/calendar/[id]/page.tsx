@@ -9,7 +9,7 @@ import { PageBody, PageHeader } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { requireStaff } from "@/lib/auth/session";
 import { getGoogleWorkspace } from "@/integrations/google";
-import { formDefaults, mondayOf } from "@/integrations/google/calendar-view";
+import { formDefaults, safeBack } from "@/integrations/google/calendar-view";
 import { eventIdSchema } from "@/integrations/google/event-input";
 
 export const metadata: Metadata = { title: "Edit meeting" };
@@ -19,7 +19,7 @@ export default async function EditMeetingPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{ back?: string }>;
 }) {
   const user = await requireStaff();
   const { id: rawId } = await params;
@@ -37,15 +37,15 @@ export default async function EditMeetingPage({
   if (!event) notFound();
 
   const defaults = formDefaults(event);
-  const { week: weekParam } = await searchParams;
-  const week = typeof weekParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(weekParam) ? weekParam : mondayOf(defaults.startDate);
+  const { back } = await searchParams;
+  const backHref = safeBack(back, `/calendar?view=week&date=${defaults.startDate}`);
   const live = adapter.source === "live";
 
   return (
     <PageBody>
       <PageHeader
         title="Edit meeting"
-        crumbs={[{ label: "Calendar", href: `/calendar?week=${week}` }]}
+        crumbs={[{ label: "Calendar", href: backHref }]}
         actions={
           <>
             {event.meetingLink && (
@@ -68,10 +68,10 @@ export default async function EditMeetingPage({
       <MeetingForm
         live={live}
         submitLabel="Save changes"
-        backHref={`/calendar?week=${week}`}
+        backHref={backHref}
         defaults={defaults}
         action={updateMeeting.bind(null, id.data)}
-        onDelete={deleteMeeting.bind(null, id.data, week)}
+        onDelete={deleteMeeting.bind(null, id.data, backHref)}
       />
     </PageBody>
   );

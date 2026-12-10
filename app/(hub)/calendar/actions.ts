@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireStaff } from "@/lib/auth/session";
 import { getGoogleWorkspace } from "@/integrations/google";
+import { backTo } from "@/integrations/google/calendar-view";
 import { eventIdSchema, parseEventForm } from "@/integrations/google/event-input";
 
 export type MeetingFormState = { error?: string };
@@ -25,11 +26,6 @@ async function editableCalendar() {
   return { adapter, connection };
 }
 
-/** Weeks are addressed by their Monday; this sends you back to the week of the meeting. */
-function weekOf(date: string) {
-  return `/calendar?week=${date}&saved=1`;
-}
-
 export async function createMeeting(_prev: MeetingFormState, form: FormData): Promise<MeetingFormState> {
   const parsed = parseEventForm(form);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details and try again." };
@@ -42,7 +38,7 @@ export async function createMeeting(_prev: MeetingFormState, form: FormData): Pr
   }
   revalidatePath("/calendar");
   revalidatePath("/home");
-  redirect(weekOf(parsed.data.startDate));
+  redirect(backTo(form.get("back"), parsed.data.startDate, "saved"));
 }
 
 export async function updateMeeting(id: string, _prev: MeetingFormState, form: FormData): Promise<MeetingFormState> {
@@ -59,10 +55,10 @@ export async function updateMeeting(id: string, _prev: MeetingFormState, form: F
   }
   revalidatePath("/calendar");
   revalidatePath("/home");
-  redirect(weekOf(parsed.data.startDate));
+  redirect(backTo(form.get("back"), parsed.data.startDate, "saved"));
 }
 
-export async function deleteMeeting(id: string, week: string, notifyGuests: boolean): Promise<MeetingFormState> {
+export async function deleteMeeting(id: string, back: string, notifyGuests: boolean): Promise<MeetingFormState> {
   const eventId = eventIdSchema.safeParse(id);
   if (!eventId.success) return { error: "That meeting couldn't be found." };
   const { adapter, connection } = await editableCalendar();
@@ -74,5 +70,5 @@ export async function deleteMeeting(id: string, week: string, notifyGuests: bool
   }
   revalidatePath("/calendar");
   revalidatePath("/home");
-  redirect(/^\d{4}-\d{2}-\d{2}$/.test(week) ? `/calendar?week=${week}&removed=1` : "/calendar?removed=1");
+  redirect(backTo(back, null, "removed"));
 }

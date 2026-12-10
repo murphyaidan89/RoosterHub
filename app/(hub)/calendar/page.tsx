@@ -1,57 +1,59 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Users, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { CalendarBanner } from "@/components/calendar/calendar-banner";
+import { MonthGrid, TimeGrid, YearGrid } from "@/components/calendar/views";
 import { PageBody, PageHeader } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { requireStaff } from "@/lib/auth/session";
-import { formatTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { getGoogleWorkspace, type CalendarEvent } from "@/integrations/google";
-import { dublinDay, eventsOnDay, weekRange } from "@/integrations/google/calendar-view";
+import { CALENDAR_VIEWS, calendarRange, dublinDay, type CalendarView } from "@/integrations/google/calendar-view";
+import { addDays } from "@/integrations/google/event-input";
 
 export const metadata: Metadata = { title: "Calendar" };
 
-const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const VIEW_LABELS: Record<CalendarView, string> = { day: "Day", week: "Week", month: "Month", year: "Year" };
+/** How many events Google is asked for at most, per view. */
+const LIMITS: Record<CalendarView, number> = { day: 100, week: 250, month: 1000, year: 2500 };
 
-function shortDate(day: string) {
-  const [y, m, d] = day.split("-");
-  return { dm: `${d}/${m}`, full: `${d}/${m}/${y}` };
-}
+type Params = { view?: string; date?: string; week?: string; saved?: string; removed?: string };
 
-export default async function CalendarPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ week?: string; saved?: string; removed?: string }>;
-}) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await requireStaff();
   const params = await searchParams;
   const { adapter, connection } = await getGoogleWorkspace(user);
   const live = adapter.source === "live";
-  const week = weekRange(typeof params.week === "string" ? params.week : undefined);
+  // ?week= links from before the view switcher still open that week.
+  const range = calendarRange(
+    typeof params.view === "string" ? params.view : params.week ? "week" : undefined,
+    typeof params.date === "string" ? params.date : typeof params.week === "string" ? params.week : undefined,
+  );
   const today = dublinDay(new Date());
+  const here = (view: CalendarView, date: string) => `/calendar?view=${view}&date=${date}`;
+  const back = here(range.view, range.date);
 
   let events: CalendarEvent[] = [];
   let failed = false;
   try {
-    events = await adapter.listEvents({ from: week.from, to: week.to, limit: 250 });
+    events = await adapter.listEvents({ from: range.from, to: range.to, limit: LIMITS[range.view] });
   } catch {
     failed = true;
   }
   const canEdit = connection.canEditCalendar;
-  const first = shortDate(week.days[0]).full;
-  const last = shortDate(week.days[6]).full;
+  const newDate = range.firstDay <= today && today <= range.lastDay ? today : range.view === "month" || range.view === "year" ? range.date : range.firstDay;
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(range.firstDay, i));
 
   return (
     <PageBody wide>
       <PageHeader
         title="Calendar"
-        description="Your week in one view. Add, change and remove meetings, and join calls straight from here."
+        description="Your calendar in one place. Add, change and remove meetings, and join calls straight from here."
         actions={
           canEdit && (
             <Button asChild>
-              <Link href={`/calendar/new?date=${week.days.includes(today) ? today : week.monday}`} data-testid="new-meeting">
+              <Link href={`/calendar/new?date=${newDate}&back=${encodeURIComponent(back)}`} data-testid="new-meeting">
                 <Plus /> New meeting
               </Link>
             </Button>
@@ -75,99 +77,47 @@ export default async function CalendarPage({
         </p>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="icon-sm" aria-label="Previous week">
-          <Link href={`/calendar?week=${week.previous}`}>
-            <ChevronLeft />
-          </Link>
-        </Button>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/calendar">Today</Link>
-        </Button>
-        <Button asChild variant="outline" size="icon-sm" aria-label="Next week">
-          <Link href={`/calendar?week=${week.next}`}>
-            <ChevronRight />
-          </Link>
-        </Button>
-        <h2 className="ml-2 text-sm font-semibold" data-testid="calendar-week">
-          {first} – {last}
-        </h2>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-7" data-testid="calendar-grid">
-        {week.days.map((day, index) => {
-          const dayEvents = eventsOnDay(events, day);
-          const isToday = day === today;
-          return (
-            <section
-              key={day}
-              aria-label={`${DAY_NAMES[index]} ${shortDate(day).full}`}
-              className={cn("flex min-h-40 flex-col gap-2 rounded-xl border p-2", isToday && "border-highlight/60 bg-highlight/5")}
-            >
-              <div className="flex items-center justify-between px-1">
-                <span className={cn("text-xs font-semibold", isToday ? "text-foreground" : "text-muted-foreground")}>
-                  {DAY_NAMES[index]} {shortDate(day).dm}
-                  {isToday && " · Today"}
-                </span>
-                {canEdit && (
-                  <Link
-                    href={`/calendar/new?date=${day}`}
-                    className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                    aria-label={`Add a meeting on ${shortDate(day).full}`}
-                  >
-                    <Plus className="size-3.5" />
-                  </Link>
-                )}
-              </div>
-              {dayEvents.length === 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">Free</p>
-              ) : (
-                <ul className="flex flex-col gap-1.5">
-                  {dayEvents.map((event) => (
-                    <EventCard key={`${event.id}-${day}`} event={event} canEdit={canEdit} week={week.monday} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
-      </div>
-    </PageBody>
-  );
-}
-
-function EventCard({ event, canEdit, week }: { event: CalendarEvent; canEdit: boolean; week: string }) {
-  const past = new Date(event.end) < new Date();
-  return (
-    <li className={cn("flex flex-col gap-1 rounded-lg border bg-card p-2 text-xs", past && "opacity-60")} data-testid="calendar-event">
-      <span className="text-muted-foreground">{event.allDay ? "All day" : `${formatTime(event.start)}–${formatTime(event.end)}`}</span>
-      <span className="text-sm font-medium leading-snug">{event.title}</span>
-      {event.location && (
-        <span className="flex items-center gap-1 text-muted-foreground">
-          <MapPin className="size-3 shrink-0" aria-hidden /> <span className="truncate">{event.location}</span>
-        </span>
-      )}
-      {event.attendeeCount > 0 && (
-        <span className="flex items-center gap-1 text-muted-foreground">
-          <Users className="size-3" aria-hidden /> {event.attendeeCount}
-        </span>
-      )}
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        {event.meetingLink && !past && (
-          <Button asChild size="sm" className="h-7 px-2 text-xs">
-            <a href={event.meetingLink} target="_blank" rel="noreferrer" data-testid="join-meeting">
-              <Video className="size-3.5" /> Join
-            </a>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={here(range.view, today)}>Today</Link>
           </Button>
-        )}
-        {canEdit && (
-          <Button asChild size="sm" variant="outline" className="h-7 px-2 text-xs">
-            <Link href={`/calendar/${encodeURIComponent(event.id)}?week=${week}`} data-testid="edit-meeting">
-              <Pencil className="size-3" /> Edit
+          <Button asChild variant="ghost" size="icon-sm" aria-label={`Previous ${range.view}`}>
+            <Link href={here(range.view, range.previous)}>
+              <ChevronLeft />
             </Link>
           </Button>
-        )}
+          <Button asChild variant="ghost" size="icon-sm" aria-label={`Next ${range.view}`}>
+            <Link href={here(range.view, range.next)}>
+              <ChevronRight />
+            </Link>
+          </Button>
+          <h2 className="ml-1 text-lg font-semibold" data-testid="calendar-label">
+            {range.label}
+          </h2>
+        </div>
+        <nav className="flex rounded-lg border p-0.5" aria-label="Calendar view">
+          {CALENDAR_VIEWS.map((view) => (
+            <Link
+              key={view}
+              href={here(view, range.date)}
+              aria-current={view === range.view ? "page" : undefined}
+              data-testid={`view-${view}`}
+              className={cn(
+                "rounded-md px-3 py-1 text-sm text-muted-foreground hover:text-foreground",
+                view === range.view && "bg-secondary font-medium text-foreground",
+              )}
+            >
+              {VIEW_LABELS[view]}
+            </Link>
+          ))}
+        </nav>
       </div>
-    </li>
+
+      {range.view === "day" && <TimeGrid days={[range.date]} events={events} today={today} canEdit={canEdit} back={back} />}
+      {range.view === "week" && <TimeGrid days={weekDays} events={events} today={today} canEdit={canEdit} back={back} />}
+      {range.view === "month" && <MonthGrid date={range.date} events={events} today={today} canEdit={canEdit} back={back} />}
+      {range.view === "year" && <YearGrid date={range.date} events={events} today={today} />}
+    </PageBody>
   );
 }

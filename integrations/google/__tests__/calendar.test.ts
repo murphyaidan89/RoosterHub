@@ -133,3 +133,42 @@ describe("sample calendar", () => {
     expect(await mockGoogleAdapter.getEvent(created.id)).toBeNull();
   });
 });
+
+describe("calendar views", async () => {
+  const { addMonths, backTo, calendarRange, layoutDay, monthGrid } = await import("@/integrations/google/calendar-view");
+
+  it("works out each view's range, label and arrows", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    expect(calendarRange("day", "2026-12-10", now)).toMatchObject({ label: "Thursday 10/12/2026", previous: "2026-12-09", next: "2026-12-11" });
+    expect(calendarRange(undefined, undefined, now)).toMatchObject({ view: "week", firstDay: "2026-12-07", lastDay: "2026-12-13", label: "07/12/2026 – 13/12/2026" });
+    expect(calendarRange("month", "2026-12-10", now)).toMatchObject({ label: "December 2026", firstDay: "2026-11-30", lastDay: "2027-01-03", next: "2027-01-01" });
+    expect(calendarRange("year", "2026-12-10", now)).toMatchObject({ label: "2026", firstDay: "2026-01-01", lastDay: "2026-12-31", previous: "2025-01-01" });
+    expect(calendarRange("decade", "nonsense", now).view).toBe("week");
+  });
+
+  it("handles month lengths", () => {
+    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
+    expect(addMonths("2026-12-01", 1)).toBe("2027-01-01");
+    expect(monthGrid(2027, 2)).toHaveLength(4); // February 2027 starts on a Monday
+    expect(monthGrid(2026, 12)[0][0]).toBe("2026-11-30");
+  });
+
+  it("puts overlapping meetings side by side", () => {
+    const ev = (id: string, start: string, end: string) => ({ id, title: id, start, end, allDay: false, location: null, meetingLink: null, attendeeCount: 0, url: null });
+    const placed = layoutDay(
+      [ev("a", "2026-12-10T09:00:00Z", "2026-12-10T10:00:00Z"), ev("b", "2026-12-10T09:30:00Z", "2026-12-10T10:30:00Z"), ev("c", "2026-12-10T11:00:00Z", "2026-12-10T11:30:00Z")],
+      "2026-12-10",
+    );
+    expect(placed.map((p) => [p.event.id, p.startMin, p.lane, p.lanes])).toEqual([
+      ["a", 540, 0, 2],
+      ["b", 570, 1, 2],
+      ["c", 660, 0, 1],
+    ]);
+  });
+
+  it("only sends you back to a calendar address", () => {
+    expect(backTo("/calendar?view=month&date=2026-12-01", "2026-12-10", "saved")).toBe("/calendar?view=month&date=2026-12-01&saved=1");
+    expect(backTo("https://evil.example/", "2026-12-10", "saved")).toBe("/calendar?view=week&date=2026-12-10&saved=1");
+    expect(backTo("/admin", null, "removed")).toBe("/calendar?removed=1");
+  });
+});
