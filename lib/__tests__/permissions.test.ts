@@ -34,6 +34,13 @@ describe("navigation by role", () => {
     expect(sectionsForRole("employee").map((section) => section.id)).not.toContain("admin");
   });
 
+  it("keeps the whole Business group from employees", () => {
+    const business = SECTIONS.filter((section) => section.group === "Business");
+    expect(business.map((section) => section.id).sort()).toEqual(["finance", "people", "reports", "sales"]);
+    for (const section of business) expect(canSeeSection("employee", section.id), section.id).toBe(false);
+    expect(sectionsForRole("employee").some((section) => section.group === "Business")).toBe(false);
+  });
+
   it("gives freelancers and clients no hub sections at all", () => {
     expect(sectionsForRole("freelance")).toEqual([]);
     expect(sectionsForRole("client")).toEqual([]);

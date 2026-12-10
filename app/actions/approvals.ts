@@ -1,0 +1,52 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { currentActor } from "@/lib/auth/actor";
+import { applyApproval, rejectApproval } from "@/lib/approvals/effects";
+import { getStore, PermissionError } from "@/lib/db";
+
+const decisionSchema = z.object({
+  id: z.string().min(1),
+  decision: z.enum(["approve", "reject"]),
+  /** The person's edits to the drafted message, if any. */
+  message: z.string().max(10000).optional(),
+});
+
+export type DecisionResult = { ok: true; message: string } | { ok: false; error: string };
+
+/** Approve (optionally with edits) or reject something in the approval queue. */
+export async function decideApproval(input: z.input<typeof decisionSchema>): Promise<DecisionResult> {
+  try {
+    const { user, actor } = await currentActor();
+    const parsed = decisionSchema.parse(input);
+    const store = getStore();
+    const viewer = { id: user.id, role: user.role };
+    const approval = await store.get(viewer, "approvals", parsed.id);
+    if (!approval) return { ok: false, error: "That approval doesn't exist or isn't yours to decide." };
+    if (approval.status !== "pending") return { ok: false, error: "Someone has already decided this one." };
+
+    const edited = parsed.message !== undefined && parsed.message !== (approval.payload as { message?: string }).message;
+    const payload = edited ? { ...approval.payload, message: parsed.message, editedBy: user.fullName } : approval.payload;
+    const decided = await store.update(actor, "approvals", approval.id, {
+      status: parsed.decision === "approve" ? "approved" : "rejected",
+      decidedBy: user.id,
+      decidedAt: new Date().toISOString(),
+      payload,
+    });
+
+    let message = "Rejected. Nothing was sent or changed.";
+    if (parsed.decision === "approve") message = await applyApproval(decided, actor);
+    else await rejectApproval(decided, actor);
+
+    if (approval.runId) {
+      await store.systemUpdate(actor, "agentRuns", approval.runId, { status: "succeeded" }).catch(() => undefined);
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, message };
+  } catch (error) {
+    if (error instanceof PermissionError) return { ok: false, error: "Only Leadership & Ops can approve this one." };
+    return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." };
+  }
+}

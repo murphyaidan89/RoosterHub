@@ -1,9 +1,9 @@
 import type { Role } from "@/lib/auth/roles";
 
 /**
- * Every section of the sitemap (docs/sitemap-index.md) with its route, who
- * gets it in the left nav (docs/roles-permissions.md) and when it is built
- * (docs/build-plan.md). Portal pages are listed separately below.
+ * Every section of the sitemap (docs/sitemap-index.md) with its route and who
+ * gets it in the left nav (docs/roles-permissions.md). Portal pages are
+ * listed separately below.
  *
  * Nav visibility is a convenience, not a permission: the database enforces
  * access with row-level security, and every page re-checks the role on the
@@ -33,15 +33,8 @@ export type IconName =
   | "calendarCheck"
   | "idCard"
   | "presentation"
-  | "package";
-
-export type Delivery = {
-  /** 0 = interview demo, 1 = MVP, 2 = scale, 3 = AI studio. */
-  phase: 0 | 1 | 2 | 3;
-  /** Phase 0 milestones that build it, e.g. ["M5", "M6"]. */
-  milestones: string[];
-  note?: string;
-};
+  | "package"
+  | "checkSquare";
 
 export type NavGroup = "Work" | "Make" | "Business" | "Studio";
 
@@ -56,10 +49,11 @@ export type Section = {
   /** One line for the page header. */
   summary: string;
   roles: Role[];
-  delivery: Delivery;
 };
 
 const STAFF: Role[] = ["leadership", "employee"];
+/** The Business group (Clients & sales, Finance, Reports, People) is Leadership & Ops only: decided 07/12/2026. */
+const LEADERSHIP_ONLY: Role[] = ["leadership"];
 
 export const SECTIONS: readonly Section[] = [
   {
@@ -71,7 +65,6 @@ export const SECTIONS: readonly Section[] = [
     module: "02-home",
     summary: "Your day at a glance: priorities, meetings, shoots and everything waiting on you.",
     roles: STAFF,
-    delivery: { phase: 0, milestones: ["M11"] },
   },
   {
     id: "inbox",
@@ -80,9 +73,18 @@ export const SECTIONS: readonly Section[] = [
     icon: "inbox",
     group: "Work",
     module: "03-inbox",
-    summary: "Gmail threads linked to clients and projects, with drafted replies for you to edit and send.",
+    summary: "Mail linked to clients and projects, with drafted replies for you to edit and send.",
     roles: STAFF,
-    delivery: { phase: 1, milestones: [] },
+  },
+  {
+    id: "approvals",
+    title: "Approvals",
+    href: "/approvals",
+    icon: "checkSquare",
+    group: "Work",
+    module: "16-admin",
+    summary: "Everything an agent wants to send or change, waiting for a person to decide.",
+    roles: STAFF,
   },
   {
     id: "projects",
@@ -93,7 +95,6 @@ export const SECTIONS: readonly Section[] = [
     module: "05-projects",
     summary: "Every project from template to wrap: tasks, phases, the live deck and crew search.",
     roles: STAFF,
-    delivery: { phase: 0, milestones: ["M5", "M6", "M7"] },
   },
   {
     id: "resource-planner",
@@ -104,7 +105,6 @@ export const SECTIONS: readonly Section[] = [
     module: "05b-resource-planner",
     summary: "Who's on what this week across staff, regular freelancers and kit.",
     roles: STAFF,
-    delivery: { phase: 1, milestones: [], note: "The capacity check before quoting arrives with Sales in M4." },
   },
   {
     id: "production",
@@ -115,7 +115,6 @@ export const SECTIONS: readonly Section[] = [
     module: "06-production",
     summary: "Briefs, shot lists, shoot days, weather, backup dates and call sheets.",
     roles: STAFF,
-    delivery: { phase: 0, milestones: ["M8"] },
   },
   {
     id: "post",
@@ -126,7 +125,6 @@ export const SECTIONS: readonly Section[] = [
     module: "07-post-deliverables",
     summary: "The edit board, internal review gate and deliverables matrix.",
     roles: STAFF,
-    delivery: { phase: 0, milestones: ["M9"] },
   },
   {
     id: "reviews",
@@ -137,7 +135,6 @@ export const SECTIONS: readonly Section[] = [
     module: "08-reviews",
     summary: "Client review rounds in Frame.io, with comments turned into editor tasks.",
     roles: STAFF,
-    delivery: { phase: 0, milestones: ["M9"] },
   },
   {
     id: "footage",
@@ -148,7 +145,6 @@ export const SECTIONS: readonly Section[] = [
     module: "07b-footage-library",
     summary: "Search past footage across every project, with usage rights on every clip.",
     roles: STAFF,
-    delivery: { phase: 2, milestones: [] },
   },
   {
     id: "crew",
@@ -159,7 +155,6 @@ export const SECTIONS: readonly Section[] = [
     module: "09-crew-talent",
     summary: "The freelance crew database, availability and holds, and crew search by location.",
     roles: STAFF,
-    delivery: { phase: 0, milestones: ["M7"] },
   },
   {
     id: "sales",
@@ -169,8 +164,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "04-clients-sales-crm",
     summary: "Clients, brands and the sales pipeline, from first enquiry to won work.",
-    roles: STAFF,
-    delivery: { phase: 0, milestones: ["M4"] },
+    roles: LEADERSHIP_ONLY,
   },
   {
     id: "finance",
@@ -180,8 +174,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "10-finance",
     summary: "Money in and money out: invoices, billing, payables and expenses.",
-    roles: STAFF,
-    delivery: { phase: 0, milestones: ["M10"] },
+    roles: LEADERSHIP_ONLY,
   },
   {
     id: "reports",
@@ -191,8 +184,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "11-reports",
     summary: "Project health, pipeline, AI return on investment and creative ops KPIs.",
-    roles: STAFF,
-    delivery: { phase: 0, milestones: ["M12"] },
+    roles: LEADERSHIP_ONLY,
   },
   {
     id: "people",
@@ -202,8 +194,7 @@ export const SECTIONS: readonly Section[] = [
     group: "Business",
     module: "12-people-hr",
     summary: "The team directory, leave and timesheets.",
-    roles: STAFF,
-    delivery: { phase: 1, milestones: [] },
+    roles: LEADERSHIP_ONLY,
   },
   {
     id: "knowledge",
@@ -214,7 +205,6 @@ export const SECTIONS: readonly Section[] = [
     module: "13-knowledge-templates",
     summary: "SOPs, templates and the knowledge base agents use to write in Rooster's style.",
     roles: STAFF,
-    delivery: { phase: 2, milestones: [] },
   },
   {
     id: "admin",
@@ -223,9 +213,8 @@ export const SECTIONS: readonly Section[] = [
     icon: "settings",
     group: "Studio",
     module: "16-admin",
-    summary: "Agents and approvals, integrations, users and access, backups and demo mode.",
-    roles: ["leadership"],
-    delivery: { phase: 0, milestones: ["M3", "M12"] },
+    summary: "Agents and their limits, integrations, users and access, and backups.",
+    roles: LEADERSHIP_ONLY,
   },
 ];
 
@@ -255,10 +244,7 @@ export type PortalPage = {
   href: string;
   icon: IconName;
   summary: string;
-  /** docs/modules file and the feature names (column 2) this page will hold. */
   module: string;
-  features: string[];
-  delivery: Delivery;
 };
 
 export const CLIENT_PORTAL: readonly PortalPage[] = [
@@ -269,8 +255,6 @@ export const CLIENT_PORTAL: readonly PortalPage[] = [
     icon: "folder",
     summary: "Status, timeline and the next milestone for each of your projects.",
     module: "14-client-portal",
-    features: ["My projects", "AI assistant"],
-    delivery: { phase: 0, milestones: ["M6", "M9"] },
   },
   {
     id: "brief",
@@ -279,8 +263,6 @@ export const CLIENT_PORTAL: readonly PortalPage[] = [
     icon: "send",
     summary: "Tell us what you need and we'll come back with ideas and an estimate.",
     module: "14-client-portal",
-    features: ["Submit a brief"],
-    delivery: { phase: 2, milestones: [] },
   },
   {
     id: "deck",
@@ -289,8 +271,6 @@ export const CLIENT_PORTAL: readonly PortalPage[] = [
     icon: "presentation",
     summary: "Your version of the project deck. Comment on and approve each section.",
     module: "14-client-portal",
-    features: ["Project deck"],
-    delivery: { phase: 0, milestones: ["M6"] },
   },
   {
     id: "reviews",
@@ -299,8 +279,6 @@ export const CLIENT_PORTAL: readonly PortalPage[] = [
     icon: "messageSquare",
     summary: "Review cuts and approve estimates, treatments and finals.",
     module: "14-client-portal",
-    features: ["Reviews & approvals"],
-    delivery: { phase: 0, milestones: ["M9"] },
   },
   {
     id: "deliverables",
@@ -309,8 +287,6 @@ export const CLIENT_PORTAL: readonly PortalPage[] = [
     icon: "package",
     summary: "Final files for every platform, ready to download.",
     module: "14-client-portal",
-    features: ["Deliverables & downloads"],
-    delivery: { phase: 0, milestones: ["M9"] },
   },
   {
     id: "invoices",
@@ -319,8 +295,6 @@ export const CLIENT_PORTAL: readonly PortalPage[] = [
     icon: "receipt",
     summary: "Your invoices and their status.",
     module: "14-client-portal",
-    features: ["Invoices"],
-    delivery: { phase: 0, milestones: ["M10"] },
   },
 ];
 
@@ -332,8 +306,6 @@ export const CREW_PORTAL: readonly PortalPage[] = [
     icon: "clapperboard",
     summary: "Your shoots, call sheets and holds to confirm or decline.",
     module: "15-freelancer-portal",
-    features: ["My jobs & call sheets"],
-    delivery: { phase: 0, milestones: ["M8"] },
   },
   {
     id: "deck",
@@ -342,8 +314,6 @@ export const CREW_PORTAL: readonly PortalPage[] = [
     icon: "presentation",
     summary: "Running order, shot list, contacts and the map for the day, on your phone.",
     module: "15-freelancer-portal",
-    features: ["Shoot-day deck"],
-    delivery: { phase: 0, milestones: ["M6"] },
   },
   {
     id: "availability",
@@ -352,8 +322,6 @@ export const CREW_PORTAL: readonly PortalPage[] = [
     icon: "calendarCheck",
     summary: "Keep your availability up to date so producers can pencil you in.",
     module: "15-freelancer-portal",
-    features: ["My availability"],
-    delivery: { phase: 2, milestones: [] },
   },
   {
     id: "invoices",
@@ -362,8 +330,6 @@ export const CREW_PORTAL: readonly PortalPage[] = [
     icon: "receipt",
     summary: "Invoice against a booking and see when you'll be paid.",
     module: "15-freelancer-portal",
-    features: ["Submit invoice"],
-    delivery: { phase: 0, milestones: ["M10"] },
   },
   {
     id: "profile",
@@ -372,17 +338,6 @@ export const CREW_PORTAL: readonly PortalPage[] = [
     icon: "idCard",
     summary: "Your kit, showreel and documents.",
     module: "15-freelancer-portal",
-    features: ["Profile & documents"],
-    delivery: { phase: 2, milestones: [] },
   },
 ];
 
-export const PHASE_LABELS: Record<Delivery["phase"], string> = {
-  0: "Phase 0 · Interview demo",
-  1: "Phase 1 · MVP",
-  2: "Phase 2 · Scale",
-  3: "Phase 3 · AI studio",
-};
-
-/** Feature phase (docs/modules) → build phase (docs/build-plan.md). */
-export const FEATURE_PHASE_TO_BUILD_PHASE = { MVP: 1, v2: 2, v3: 3 } as const;

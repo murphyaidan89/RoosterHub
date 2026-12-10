@@ -4,83 +4,107 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Rooster Hub design tokens.
- * Neutral, slightly warm greys with one accent ("comb"): a deep ember red.
- * Light and dark are designed together; never hard-code colours in components.
+ * Rooster Hub design tokens, in Maverick Social's brand (mavericksocial.com):
+ * warm near-black, cream and stone greys, set in Figtree. The brand is
+ * monochrome, so the "brand" accent is ink in light mode and cream in dark.
+ * Never hard-code colours in components.
  */
 :root {
   --radius: 0.625rem;
 
-  --background: oklch(0.99 0.002 75);
-  --foreground: oklch(0.2 0.006 60);
-  --card: oklch(1 0 0);
+  --background: #f7f4ee;
+  --foreground: #1c1b19;
+  --card: #fffdf9;
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #fffdf9;
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.22 0.006 60);
-  --primary-foreground: oklch(0.985 0.002 75);
-  --secondary: oklch(0.965 0.003 75);
-  --secondary-foreground: oklch(0.25 0.006 60);
-  --muted: oklch(0.965 0.003 75);
-  --muted-foreground: oklch(0.52 0.008 60);
-  --accent: oklch(0.955 0.004 75);
-  --accent-foreground: oklch(0.22 0.006 60);
-  --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.915 0.004 75);
-  --input: oklch(0.9 0.004 75);
-  --ring: oklch(0.62 0.17 33);
+  --primary: #1c1b19;
+  --primary-foreground: #efe7d6;
+  --secondary: #ede8de;
+  --secondary-foreground: #2a2724;
+  --muted: #ede8de;
+  --muted-foreground: #6e685e;
+  --accent: #e9e3d7;
+  --accent-foreground: #1c1b19;
+  --destructive: #b42318;
+  --border: #e2dccf;
+  --input: #d8d1c3;
+  --ring: #8a5a12;
 
-  /* The one accent */
-  --comb: oklch(0.6 0.19 33);
-  --comb-foreground: oklch(0.99 0.004 60);
-  --comb-soft: oklch(0.95 0.03 40);
+  /* The one accent: Maverick ink */
+  --brand: #1c1b19;
+  --brand-foreground: #efe7d6;
+  --brand-soft: #e7e0d2;
 
-  --success: oklch(0.6 0.13 155);
-  --warning: oklch(0.75 0.15 75);
+  /*
+   * Supporting accents, for readability: each has a text colour and a soft
+   * background. All text/background pairs meet WCAG AA in both themes.
+   *   highlight (gold): active state, "coming in" and anything to look at first
+   *   info (blue):      integrations, Phase 1
+   *   agent (violet):   AI and agents (EU AI Act labels), Phase 2
+   *   success (sage):   done, on track
+   */
+  --highlight: #8a5a12;
+  --highlight-soft: #f5e8cc;
+  --info: #2f5d8a;
+  --info-soft: #e3ecf5;
+  --agent: #6b4aa0;
+  --agent-soft: #ece5f6;
+  --success: #2b7350;
+  --success-soft: #e2f0e7;
+  --warning: #b7791f;
 
-  --sidebar: oklch(0.975 0.003 75);
-  --sidebar-foreground: oklch(0.33 0.007 60);
-  --sidebar-accent: oklch(0.935 0.004 75);
-  --sidebar-accent-foreground: oklch(0.18 0.006 60);
-  --sidebar-border: oklch(0.92 0.004 75);
+  --sidebar: #f1ede5;
+  --sidebar-foreground: #3a3732;
+  --sidebar-accent: #e5dfd3;
+  --sidebar-accent-foreground: #1c1b19;
+  --sidebar-border: #e2dccf;
 }
 
 .dark {
-  --background: oklch(0.16 0.004 60);
-  --foreground: oklch(0.94 0.003 75);
-  --card: oklch(0.19 0.004 60);
+  --background: #151413;
+  --foreground: #efe7d6;
+  --card: #1c1b19;
   --card-foreground: var(--foreground);
-  --popover: oklch(0.2 0.005 60);
+  --popover: #1f1e1b;
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.94 0.003 75);
-  --primary-foreground: oklch(0.18 0.004 60);
-  --secondary: oklch(0.23 0.005 60);
-  --secondary-foreground: oklch(0.94 0.003 75);
-  --muted: oklch(0.23 0.005 60);
-  --muted-foreground: oklch(0.66 0.008 70);
-  --accent: oklch(0.25 0.005 60);
-  --accent-foreground: oklch(0.96 0.003 75);
-  --destructive: oklch(0.66 0.2 25);
-  --border: oklch(0.27 0.005 60);
-  --input: oklch(0.3 0.005 60);
-  --ring: oklch(0.66 0.17 35);
+  --primary: #efe7d6;
+  --primary-foreground: #151413;
+  --secondary: #2a2724;
+  --secondary-foreground: #efe7d6;
+  --muted: #24221f;
+  --muted-foreground: #a59e90;
+  --accent: #2a2724;
+  --accent-foreground: #efe7d6;
+  --destructive: #f07167;
+  --border: #2f2c28;
+  --input: #3a3732;
+  --ring: #e6b960;
 
-  --comb: oklch(0.67 0.18 35);
-  --comb-foreground: oklch(0.16 0.004 60);
-  --comb-soft: oklch(0.27 0.05 35);
+  /* The one accent: Maverick cream */
+  --brand: #efe7d6;
+  --brand-foreground: #151413;
+  --brand-soft: #2e2b27;
 
-  --success: oklch(0.7 0.13 155);
-  --warning: oklch(0.8 0.14 80);
+  --highlight: #e6b960;
+  --highlight-soft: #3a2e1a;
+  --info: #8db8e8;
+  --info-soft: #1d2a38;
+  --agent: #c3a8ee;
+  --agent-soft: #2c2338;
+  --success: #7fd1a3;
+  --success-soft: #1c2e24;
+  --warning: #f2c46d;
 
-  --sidebar: oklch(0.135 0.004 60);
-  --sidebar-foreground: oklch(0.78 0.006 70);
-  --sidebar-accent: oklch(0.21 0.005 60);
-  --sidebar-accent-foreground: oklch(0.97 0.003 75);
-  --sidebar-border: oklch(0.22 0.004 60);
+  --sidebar: #100f0e;
+  --sidebar-foreground: #cdc5b6;
+  --sidebar-accent: #24221f;
+  --sidebar-accent-foreground: #efe7d6;
+  --sidebar-border: #24221f;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-figtree);
   --font-mono: var(--font-geist-mono);
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -106,10 +130,17 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-comb: var(--comb);
-  --color-comb-foreground: var(--comb-foreground);
-  --color-comb-soft: var(--comb-soft);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-agent: var(--agent);
+  --color-agent-soft: var(--agent-soft);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -128,9 +159,8 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "ss01", "cv11";
   }
   ::selection {
-    background: color-mix(in oklch, var(--comb) 25%, transparent);
+    background: color-mix(in oklch, var(--brand) 22%, transparent);
   }
 }

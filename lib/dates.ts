@@ -51,3 +51,13 @@ export function startOfDublinDay(date: Date | string | number = new Date()): Dat
   const d = inDublin(date);
   return new Date(new TZDate(d.getFullYear(), d.getMonth(), d.getDate(), HUB_TIME_ZONE).getTime());
 }
+
+/** "Wed 09/12/2026": for lists of upcoming days. Accepts YYYY-MM-DD dates too. */
+export function formatDayDate(date: Date | string | number): string {
+  return format(inDublin(date), "EEE dd/MM/yyyy");
+}
+
+/** Today plus `days`, as YYYY-MM-DD (Dublin calendar is close enough for due dates). */
+export function isoInDays(days = 0): string {
+  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+}

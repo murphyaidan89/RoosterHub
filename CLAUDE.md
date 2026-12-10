@@ -51,5 +51,6 @@ Read `docs/architecture.md` before any work, `docs/build-plan.md` to see where w
 ## Commands (keep this list current)
 - `npm run dev` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run test:e2e` (builds, then runs Playwright with zero keys)
 - `npm run db:start` / `npm run db:stop` (local Supabase via the CLI, Docker needed; project lives in `db/supabase`)
-- `npm run db:reset` (migrate + seed demo data) · `npm run db:seed` · `npm run test:db` (RLS permission tests in `db/tests`)
+- `npm run db:reset` (migrate + sign-ins) · `npm run db:seed` (sign-ins + starting records) · `npm run test:db` (RLS permission tests in `db/tests`; `PLAIN_POSTGRES=1` for a throwaway Postgres)
+- `npm run db:schema` regenerates the Supabase migration and `db/supabase/setup-all.sql` from `lib/db/registry.ts` + `lib/db/policies.ts`. Never hand-edit the generated migration.
 - Next.js here is 16.x: read `node_modules/next/dist/docs/` before using an API you're unsure of (`proxy.ts` replaces middleware).

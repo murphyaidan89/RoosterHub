@@ -31,7 +31,7 @@ export function UserMenu({ viewer }: { viewer: Viewer }) {
             {viewer.fullName}
           </span>
           <span className="font-normal">{viewer.company ?? viewer.title}</span>
-          <span className="font-normal text-comb">{ROLE_LABELS[viewer.role]}</span>
+          <span className="font-normal text-highlight">{ROLE_LABELS[viewer.role]}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void signOut()}>

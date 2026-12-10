@@ -37,14 +37,14 @@ export function RoleSwitcher({ viewer, compact = false }: { viewer: Viewer; comp
           data-testid="role-switcher"
           className="gap-2 border-dashed font-normal"
         >
-          <Repeat className="text-comb" />
+          <Repeat className="text-highlight" />
           {!compact && <span className="hidden text-muted-foreground lg:inline">Viewing as</span>}
           <span className="font-medium">{ROLE_LABELS[viewer.role]}</span>
           <ChevronsUpDown className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuLabel>Demo mode · switch role</DropdownMenuLabel>
+        <DropdownMenuLabel>Switch person</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {DEMO_USERS.map((user) => (
           <DropdownMenuItem
@@ -63,7 +63,7 @@ export function RoleSwitcher({ viewer, compact = false }: { viewer: Viewer; comp
             <span className="flex min-w-0 flex-col">
               <span className="flex items-center gap-2 text-sm font-medium text-foreground">
                 {ROLE_LABELS[user.role]}
-                {user.id === viewer.id && <span className="text-[11px] font-normal text-comb">Current</span>}
+                {user.id === viewer.id && <span className="text-[11px] font-normal text-highlight">Current</span>}
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {user.fullName} · {user.company ?? user.title}

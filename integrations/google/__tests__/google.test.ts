@@ -214,3 +214,25 @@ describe("public origin", () => {
     expect(publicOrigin(req({}))).toBe("http://localhost:3000");
   });
 });
+
+describe("digest lines from Google", () => {
+  it("adds meetings and replies only for a live account", async () => {
+    const { googleDigestLines } = await import("@/integrations/google/digest-lines");
+    const { mockEvents, mockMessages } = await import("@/integrations/google/mock");
+    const now = new Date("2026-12-10T08:00:00Z");
+    const day = {
+      connection: { configured: true, connected: true, accountEmail: null, view: "live" as const, problem: null },
+      live: true,
+      events: mockEvents(now),
+      messages: mockMessages(now),
+      unread: 7,
+      failed: false,
+    };
+    const lines = googleDigestLines(day, now);
+    expect(lines[0]).toContain("09:00 Production stand-up");
+    expect(lines[1]).toContain("7 unread");
+    expect(lines[1]).toContain('Orla Brennan: "Re: Albatross package, drone permissions"');
+    expect(googleDigestLines({ ...day, live: false }, now)).toEqual([]);
+    expect(googleDigestLines(null, now)).toEqual([]);
+  });
+});

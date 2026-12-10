@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { ICONS } from "./icons";
 import { RoleSwitcher } from "./role-switcher";
 import { ThemeToggle } from "./theme-toggle";
+import { AskTheHub, Notifications } from "./top-actions";
 import type { Viewer } from "./types";
 import { UserMenu } from "./user-menu";
 
@@ -39,9 +40,18 @@ export function PortalShell({
         <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
           <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
             <Link href={root ?? "/"} aria-label={`${portalName} home`}>
-              <Wordmark suffix={portalName} />
+              <Wordmark name="Maverick Social" suffix={portalName} />
             </Link>
             <div className="ml-auto flex items-center gap-1.5">
+              <AskTheHub
+                compact
+                suggestions={
+                  viewer.role === "client"
+                    ? ["What's waiting on me?", "When are our next shoots?", "Which deliverables are in progress?", "Which invoices are unpaid?"]
+                    : ["When is my next shoot?", "What's the weather for my next shoot?", "Which deliverables are in progress?"]
+                }
+              />
+              <Notifications />
               <ThemeToggle />
               {demoMode && (
                 <div className="hidden sm:block">
@@ -63,7 +73,7 @@ export function PortalShell({
                   className={cn(
                     "relative flex h-10 shrink-0 items-center gap-2 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground",
                     active &&
-                      "text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-comb",
+                      "text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-highlight",
                   )}
                 >
                   <Icon className="size-4" aria-hidden />

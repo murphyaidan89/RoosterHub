@@ -16,3 +16,10 @@ export function formatMoney(amountCents: number, currency: Currency = "EUR"): st
   if (!Number.isInteger(amountCents)) throw new Error("Money must be in whole cents");
   return new Intl.NumberFormat("en-IE", { style: "currency", currency }).format(amountCents / 100);
 }
+
+/** Whole units for dashboard tiles, e.g. €18,500 or £560. Rounds to the nearest unit. */
+export function formatMoneyWhole(amountCents: number, currency: Currency = "EUR"): string {
+  return new Intl.NumberFormat("en-IE", { style: "currency", currency, maximumFractionDigits: 0 }).format(
+    Math.round(amountCents / 100),
+  );
+}

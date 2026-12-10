@@ -4,14 +4,9 @@ import { disconnectGoogle, setGoogleView } from "@/app/(hub)/home/google-actions
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { SessionUser } from "@/lib/auth/session";
-import { dayLabel, formatTime, startOfDublinDay } from "@/lib/dates";
-import {
-  getGoogleWorkspace,
-  type CalendarEvent,
-  type EmailSummary,
-  type GoogleConnection,
-} from "@/integrations/google";
+import { dayLabel, formatTime } from "@/lib/dates";
+import type { CalendarEvent, EmailSummary, GoogleConnection } from "@/integrations/google";
+import type { GoogleDay } from "@/integrations/google/day";
 
 const NOTICES: Record<string, string> = {
   connected: "Google connected. Home now shows your own meetings and inbox in this browser.",
@@ -26,34 +21,16 @@ const NOTICES: Record<string, string> = {
  * signed-in person's own Google account when they've connected it, otherwise
  * sample data. Read-only: nothing is stored or sent.
  */
-export async function GoogleSummary({ user, notice }: { user: SessionUser; notice?: string }) {
-  const { adapter, connection } = await getGoogleWorkspace(user);
+export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string }) {
+  const { connection, events, messages, unread, failed, live } = day;
   const now = new Date();
-  const from = startOfDublinDay(now);
-  const to = new Date(from.getTime() + 8 * 24 * 60 * 60 * 1000);
-
-  let events: CalendarEvent[] = [];
-  let messages: EmailSummary[] = [];
-  let unread = 0;
-  let failed = false;
-  try {
-    [events, messages, { unread }] = await Promise.all([
-      adapter.listEvents({ from, to, limit: 25 }),
-      adapter.listMessagesNeedingReply(3),
-      adapter.inboxStats(),
-    ]);
-  } catch {
-    failed = true;
-  }
-
   const todayKey = dayLabel(now, now);
   const today = events.filter((e) => dayLabel(e.start, now) === todayKey);
   const next = events.filter((e) => !e.allDay && new Date(e.end) > now).slice(0, 3);
-  const live = adapter.source === "live";
   const message = notice ? NOTICES[notice] : undefined;
 
   return (
-    <section className="mb-10 flex flex-col gap-4" data-testid="google-summary" aria-label="Your day">
+    <section className="flex flex-col gap-4" data-testid="google-summary" aria-label="Your day">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold">Your day</h2>

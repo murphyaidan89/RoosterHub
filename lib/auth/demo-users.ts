@@ -24,8 +24,8 @@ export const DEMO_USERS: readonly DemoUser[] = [
   {
     id: "00000000-0000-4000-8000-000000000001",
     role: "leadership",
-    fullName: "Niamh Gallagher",
-    email: "niamh.gallagher@rooster.example",
+    fullName: "Aidan Murphy",
+    email: "aidan.murphy@rooster.example",
     title: "Managing Director",
     blurb: "Sees everything: money, margins, pipeline and admin.",
   },

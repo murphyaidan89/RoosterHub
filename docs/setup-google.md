@@ -1,6 +1,6 @@
 # Connect your Gmail and Google Calendar to Home
 
-This shows your own meetings and the emails that need a reply on the Home page. The hub only **reads**: it can't send, delete or change anything in your Google account, and it doesn't save your emails anywhere. Your sign-in is kept, encrypted, in your own browser only.
+This shows your own meetings and the emails that need a reply on the Home page, and feeds them into your morning digest (top three priorities, meetings, replies). The hub only **reads**: it can't send, delete or change anything in your Google account, and it doesn't save your emails anywhere. Your sign-in is kept, encrypted, in your own browser only.
 
 It takes about 15 minutes, once. You need: your Google account, and access to the Vercel project `rooster-hub`.
 
@@ -42,17 +42,29 @@ Never paste the client secret into GitHub, a chat or a document. It only goes in
 4. Check `DEMO_SESSION_SECRET` is already there (it was added at setup). If not, add it with any long random string.
 5. Redeploy so the keys take effect: click **Deployments**, find the newest one for this pull request's branch, click **⋯** → **Redeploy** → **Redeploy**.
 
+## If a client secret was ever pasted anywhere else (a chat, an email, a document)
+
+Replace it, so the old one stops working:
+
+1. In Google Cloud → **Google Auth Platform** → **Clients**, click **Rooster Hub web**.
+2. Under **Client secrets**, click **Add secret**. Copy the new secret.
+3. In Vercel → **rooster-hub** → **Settings** → **Environment Variables**, find `GOOGLE_CLIENT_SECRET`, click **⋯** → **Edit**, paste the new secret, **Save**.
+4. Back in Google Cloud, next to the **old** secret click **Disable**, then the bin icon to delete it.
+5. Redeploy (Part 2, step 5). Anyone already connected just presses **Reconnect Google** once.
+
 ## Part 3: connect your account
 
 1. Open the hub (the preview link, or the main address after merging) and sign in as **Leadership & Ops**.
 2. On **Home**, next to **Your day**, click **Connect Google**.
 3. Choose your Google account. Google will warn **"Google hasn't verified this app"**. That's expected, because it's your own private app: click **Continue**.
 4. Leave both boxes (Gmail and Calendar) ticked and click **Continue**.
-5. You're back on Home. The badge now says **Live · your address**, with your next meetings and up to three emails needing a reply.
+5. You're back on Home. Under **Your day** the badge now says **Live · your address**, with your next meetings and up to three emails needing a reply.
+6. In **Your morning digest**, press the refresh arrow. The digest now includes your meetings and the emails waiting on you. If `XAI_API_KEY` is set in Vercel, the AI ranks your **top three priorities**; without it you get the same facts as plain bullets.
 
 ## Good to know
 
 - **Reconnecting weekly.** While the Google app is in "Testing", Google asks you to sign in again every 7 days. Home will show a **Reconnect Google** button when that happens. One click fixes it.
 - **Demos.** Your real inbox never shows in a demo by accident. While the hub is in demo mode, Home shows sample data by default; after connecting it shows your account until you close the browser, or until you press **Show sample data**. **Disconnect** removes access completely (Google forgets it too).
 - **Only you see it.** The connection lives in the browser you connected from and belongs to the hub user you were signed in as. Other people, other browsers, and other roles in the role switcher see sample data.
+- **What goes to the AI.** When the digest is refreshed with `XAI_API_KEY` set, the AI sees your meeting titles and times, plus the sender, subject and first line of up to three emails. Nothing from your inbox is saved in the hub.
 - **Remove access any time** from Google's side: <https://myaccount.google.com/permissions> → **Rooster Hub** → **Remove all access**.
