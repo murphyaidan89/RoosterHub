@@ -52,6 +52,17 @@ export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string
           {message}
         </p>
       )}
+      {!connection.configured && (
+        <p className="rounded-md border bg-secondary/40 px-3 py-2 text-sm" role="status" data-testid="google-not-configured">
+          This shows sample data because this copy of the hub can&apos;t see the Google keys (<code>GOOGLE_CLIENT_ID</code>{" "}
+          and <code>GOOGLE_CLIENT_SECRET</code>). Add them in Vercel for Production and Preview, then redeploy.
+        </p>
+      )}
+      {connection.connected && connection.view === "sample" && !connection.problem && (
+        <p className="rounded-md border bg-secondary/40 px-3 py-2 text-sm" role="status">
+          Your Google account is connected but hidden. Press <strong>Show my Google</strong> to see it.
+        </p>
+      )}
       {connection.problem === "reconnect" && (
         <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="status">
           Google has asked you to sign in again (it does this every 7 days while the Google app is in testing). Press
