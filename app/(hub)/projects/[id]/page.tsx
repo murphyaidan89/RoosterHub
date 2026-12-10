@@ -8,6 +8,7 @@ import { CrewSearch } from "@/components/crew/crew-search";
 import { Meter, Panel, StatTile, StatRow, List, ListRow, Empty } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
 import { StatusPill } from "@/components/data/pill";
+import { RecordFields } from "@/components/data/record-fields";
 import { TableBlock } from "@/components/data/table-block";
 import { DeckView } from "@/components/deck/deck-view";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
@@ -17,7 +18,7 @@ import { formatDate, formatDateTime, isoInDays } from "@/lib/dates";
 import { loadDeck } from "@/lib/deck/load";
 import { bookingFields, deliverableFields, shootDayFields, taskFields } from "@/lib/field-sets";
 import { f, inForm } from "@/lib/fields";
-import { lookups, plain, staffHub } from "@/lib/hub";
+import { creatableTablesFor, lookups, plain, staffHub } from "@/lib/hub";
 import { optionLabel, tierName } from "@/lib/labels";
 import { formatMoneyWhole } from "@/lib/money";
 
@@ -108,6 +109,28 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {tab === "overview" && (
         <div className="flex flex-col gap-4">
+          <Panel title="Project details" description="Click any value to change it. Changes save straight away.">
+            <RecordFields
+              table="projects"
+              row={plain([project])[0]}
+              canEdit={hub.isStaff}
+              creatableTables={creatableTablesFor(hub)}
+              fields={[
+                f.text("name", "Name", { required: true }),
+                f.ref("clientId", "Client", names.clients, undefined, { refTable: "clients", required: true }),
+                f.sel("stage", "Stage", "projectStage", { required: true }),
+                f.sel("health", "Health", "health"),
+                f.ref("producerId", "Producer", names.people),
+                f.date("startDate", "Start", { required: true }),
+                f.date("endDate", "End", { required: true }),
+                f.text("nextMilestone", "Next milestone"),
+                f.ref("locationId", "Location", Object.fromEntries(locations.map((row) => [row.id, row.name])), undefined, { refTable: "locations" }),
+                f.url("driveUrl", "Drive link", { hidden: false }),
+                f.url("frameioUrl", "Frame.io link", { hidden: false }),
+                f.long("summary", "Summary", { hidden: false }),
+              ]}
+            />
+          </Panel>
           <StatRow>
             <StatTile label="Open tasks" value={openTasks.length} hint={lateTasks.length ? `${lateTasks.length} late` : "None late"} tone={lateTasks.length ? "bad" : "good"} />
             <StatTile label="Next shoot" value={nextShoot ? formatDate(nextShoot.date) : "—"} hint={nextShoot ? `${nextShoot.location}, call ${nextShoot.callTime}` : "No shoot days ahead"} />

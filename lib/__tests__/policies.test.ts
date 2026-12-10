@@ -62,7 +62,7 @@ describe("seed matches the data model", () => {
 describe("Leadership & Ops sees everything", () => {
   it("reads every table", async () => {
     for (const table of TABLE_NAMES) {
-      if (table === "notifications" || table === "emailThreads" || table === "savedViews" || table === "checkIns") continue;
+      if (table === "notifications" || table === "emailThreads" || table === "savedViews" || table === "checkIns" || table === "customOptions") continue;
       expect((await store.list(viewer("leadership"), table)).length, table).toBeGreaterThan(0);
     }
   });
@@ -254,5 +254,60 @@ describe("activity log", () => {
     await expect(
       store.insert(actor("leadership"), "activityLog" as TableName, {} as never),
     ).rejects.toBeInstanceOf(PermissionError);
+  });
+});
+
+describe("editing like a PM tool keeps the role rules", () => {
+  const option = { optionSet: "taskStatus", value: "waiting_on_client", label: "Waiting on client", tone: "warn" as const, position: 0 };
+
+  it("the team can add a dropdown option; freelancers and clients can't, but can read the labels", async () => {
+    await store.insert(actor("employee"), "customOptions", option);
+    await expect(store.insert(actor("freelance"), "customOptions", { ...option, value: "x" })).rejects.toThrow(PermissionError);
+    await expect(store.insert(actor("client"), "customOptions", { ...option, value: "y" })).rejects.toThrow(PermissionError);
+    expect((await store.list(viewer("client"), "customOptions")).map((row) => row.value)).toEqual(["waiting_on_client"]);
+  });
+
+  it("only Leadership can add a client from a dropdown", async () => {
+    const client = {
+      name: "Quick Club",
+      kind: "golf" as const,
+      brands: [],
+      billingAddress: "",
+      paymentTermsDays: 30,
+      currency: "EUR" as const,
+      accountingId: null,
+      ownerId: null,
+      website: null,
+      brandKit: null,
+      seasonMonth: null,
+    };
+    await expect(store.insert(actor("employee"), "clients", client)).rejects.toThrow(PermissionError);
+    expect((await store.insert(actor("leadership"), "clients", client)).name).toBe("Quick Club");
+  });
+
+  it("the team can add, edit and delete tasks and subtasks, but only Leadership deletes a project", async () => {
+    const [project] = await store.list(viewer("employee"), "projects");
+    const parent = await store.insert(actor("employee"), "tasks", {
+      title: "Parent",
+      projectId: project.id,
+      phase: "pre_production",
+      assigneeId: null,
+      start: null,
+      due: null,
+      status: "todo",
+      priority: "normal",
+      parentId: null,
+      dependsOn: null,
+      notes: null,
+      lastConfirmedAt: null,
+      snoozedUntil: null,
+      mondayId: null,
+    });
+    const child = await store.insert(actor("employee"), "tasks", { ...parent, id: undefined, title: "Child", parentId: parent.id } as never);
+    await store.update(actor("employee"), "tasks", child.id, { status: "done", due: "2026-12-20" });
+    await store.remove(actor("employee"), "tasks", child.id);
+    await store.remove(actor("employee"), "tasks", parent.id);
+    await expect(store.remove(actor("employee"), "projects", project.id)).rejects.toThrow(PermissionError);
+    await expect(store.insert(actor("freelance"), "tasks", { ...parent, id: undefined, title: "Nope" } as never)).rejects.toThrow(PermissionError);
   });
 });

@@ -4,10 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, MapPin, Plus, X } from "lucide-react";
 
+import { quickCreate } from "@/app/actions/options";
 import { createProject, searchPlaces } from "@/app/actions/projects";
+import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Textarea } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { OPTIONS, TIER_NAMES } from "@/lib/labels";
 import type { ProjectTemplate, Tier } from "@/lib/db/types";
@@ -17,7 +19,21 @@ type Option = { id: string; name: string };
 type Pack = { template: string; tier: string; name: string; positioning: string; shootDays: number; deliverables: number };
 type Place = { name: string; address: string; lat: number; lng: number };
 
-export function NewProjectForm({ clients, people, locations, packages, me }: { clients: Option[]; people: Option[]; locations: (Option & { address: string })[]; packages: Pack[]; me: string }) {
+export function NewProjectForm({
+  clients,
+  people,
+  locations,
+  packages,
+  me,
+  canAddClient,
+}: {
+  clients: Option[];
+  people: Option[];
+  locations: (Option & { address: string })[];
+  packages: Pack[];
+  me: string;
+  canAddClient: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -69,24 +85,37 @@ export function NewProjectForm({ clients, people, locations, packages, me }: { c
           <Field label="Project name" className="sm:col-span-2">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring membership film" />
           </Field>
-          <Field label="Client">
-            <Select value={clientId} onChange={(e) => setClientId(e.target.value)}>
-              <option value="">Choose a client</option>
-              {clients.map((client) => (
-                <option key={client.id} value={client.id}>
-                  {client.name}
-                </option>
-              ))}
-            </Select>
+          <Field label="Client" hint={canAddClient ? "Type a new name to add a client." : undefined}>
+            <Combobox
+              aria-label="Client"
+              options={clients.map((client) => ({ value: client.id, label: client.name }))}
+              value={clientId || null}
+              onChange={(value) => setClientId(value ?? "")}
+              placeholder="Choose a client"
+              createNoun="client"
+              onCreate={
+                canAddClient
+                  ? async (label) => {
+                      const result = await quickCreate({ table: "clients", name: label });
+                      if (!result.ok) {
+                        setError(result.error);
+                        return null;
+                      }
+                      router.refresh();
+                      return { value: result.data.id, label: result.data.label };
+                    }
+                  : undefined
+              }
+            />
           </Field>
           <Field label="Producer">
-            <Select value={producerId} onChange={(e) => setProducerId(e.target.value)}>
-              {people.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </Select>
+            <Combobox
+              aria-label="Producer"
+              options={people.map((person) => ({ value: person.id, label: person.name }))}
+              value={producerId || null}
+              onChange={(value) => setProducerId(value ?? "")}
+              placeholder="Choose a producer"
+            />
           </Field>
           <Field label="Summary" className="sm:col-span-2">
             <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} placeholder="What the client wants and why. The deck agent uses this for its first draft." />
@@ -129,20 +158,16 @@ export function NewProjectForm({ clients, people, locations, packages, me }: { c
         <Card className="flex flex-col gap-4 p-5">
           <h2 className="text-sm font-semibold">3. Location</h2>
           <Field label="A place we've filmed before">
-            <Select
-              value={locationId}
-              onChange={(e) => {
-                setLocationId(e.target.value);
+            <Combobox
+              aria-label="Location"
+              options={locations.map((row) => ({ value: row.id, label: row.name, hint: row.address.split(",").slice(-1)[0]?.trim() }))}
+              value={locationId || null}
+              onChange={(value) => {
+                setLocationId(value ?? "");
                 setNewPlace(null);
               }}
-            >
-              <option value="">Somewhere new…</option>
-              {locations.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </Select>
+              placeholder="Somewhere new…"
+            />
           </Field>
           {!locationId && (
             <div className="flex flex-col gap-2">

@@ -2,10 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowUpRight, History, MessageSquare, Pencil } from "lucide-react";
+import { ArrowUpRight, Circle, CircleCheck, History, ListTree, MessageSquare, PanelRightOpen, Plus, Trash2 } from "lucide-react";
 
-import { addComment, loadRecordExtras, updateRecord, type RecordExtras } from "@/app/actions/records";
+import { addComment, loadRecordExtras, type RecordExtras } from "@/app/actions/records";
 import { AiLabel } from "@/components/ai/ai-label";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,13 +12,14 @@ import { Textarea } from "@/components/ui/form";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { formatDateTime } from "@/lib/dates";
 import { REGISTRY, type TableName } from "@/lib/db/registry";
-import { Cell } from "./format";
-import { FieldInput } from "./field-input";
+import { InlineCell } from "./inline-cell";
 import type { FieldDef } from "./types";
 
+type Row = Record<string, unknown>;
+
 /**
- * The record drawer: every field (editable in place), comments with
- * @mentions and the record's history. Used by every table in the hub.
+ * The record drawer: every field (click to change, saves itself), subtasks,
+ * comments with @mentions and the record's history. Used by every table.
  */
 export function RecordDrawer({
   table,
@@ -27,25 +27,40 @@ export function RecordDrawer({
   fields,
   titleField,
   canEdit,
+  canDelete,
+  onDelete,
   onClose,
-  onPatched,
+  onPatch,
+  onOpenRow,
+  allRows = [],
+  parentField,
+  completeToggle,
+  onAddSub,
+  onError,
   href,
   clientComments,
 }: {
   table: TableName;
-  row: Record<string, unknown> | null;
+  row: Row | null;
   fields: FieldDef[];
   titleField: string;
   canEdit: boolean;
+  canDelete?: boolean;
+  onDelete?: (id: string) => void;
   onClose: () => void;
-  onPatched?: (id: string, patch: Record<string, unknown>) => void;
+  onPatch: (row: Row, key: string, value: unknown) => void;
+  onOpenRow?: (row: Row) => void;
+  allRows?: Row[];
+  parentField?: string;
+  completeToggle?: { key: string; done: string; open: string };
+  onAddSub?: (values: Row) => Promise<boolean>;
+  onError?: (message: string) => void;
   href?: string;
   clientComments?: boolean;
 }) {
-  const router = useRouter();
   const [loaded, setLoaded] = useState<{ id: string; data: RecordExtras } | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState<unknown>(null);
+  const [subText, setSubText] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [comment, setComment] = useState("");
   const [audience, setAudience] = useState<"internal" | "client">("internal");
   const [error, setError] = useState<string | null>(null);
@@ -68,22 +83,26 @@ export function RecordDrawer({
   if (!row) return null;
   const title = String(row[titleField] ?? REGISTRY[table].label);
 
-  const save = (field: FieldDef) => {
-    if (!id) return;
-    const patch = { [field.key]: draft };
-    startTransition(async () => {
-      const result = await updateRecord(table, id, patch);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      onPatched?.(id, patch);
-      setEditing(null);
-      setError(null);
-      router.refresh();
-      const fresh = await loadRecordExtras(table, id);
-      if (fresh.ok) setExtras(fresh.data ?? null);
+  const report = (message: string) => {
+    setError(message);
+    onError?.(message);
+  };
+  const titleDef = fields.find((field) => field.key === titleField);
+  const subtasks = parentField && id ? allRows.filter((candidate) => candidate[parentField] === id) : [];
+  const parent = parentField && typeof row[parentField] === "string" ? allRows.find((candidate) => candidate.id === row[parentField]) : undefined;
+
+  const addSub = async () => {
+    const text = subText.trim();
+    if (!text || !onAddSub || !parentField || !id) return;
+    const ok = await onAddSub({
+      [titleField]: text,
+      [parentField]: id,
+      ...("projectId" in row ? { projectId: row.projectId } : {}),
+      ...("phase" in row ? { phase: row.phase } : {}),
     });
+    if (ok) setSubText("");
+    const fresh = await loadRecordExtras(table, id);
+    if (fresh.ok) setExtras(fresh.data ?? null);
   };
 
   const postComment = () => {
@@ -111,7 +130,18 @@ export function RecordDrawer({
       <SheetContent className="gap-0 overflow-y-auto sm:max-w-lg" data-testid="record-drawer">
         <div className="sticky top-0 z-10 border-b bg-background/95 px-6 py-4 backdrop-blur">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{REGISTRY[table].label}</p>
-          <SheetTitle className="pr-8 text-lg leading-snug">{title}</SheetTitle>
+          {parent && onOpenRow && (
+            <button type="button" onClick={() => onOpenRow(parent)} className="mb-1 text-xs text-muted-foreground hover:text-foreground">
+              Subtask of {String(parent[titleField] ?? "")}
+            </button>
+          )}
+          <SheetTitle className="pr-8 text-lg leading-snug">
+            {titleDef && canEdit ? (
+              <InlineCell field={titleDef} value={row[titleField]} canEdit={canEdit} onSave={(value) => onPatch(row, titleField, value)} onError={report} emphasis className="text-lg" />
+            ) : (
+              title
+            )}
+          </SheetTitle>
           <SheetDescription className="sr-only">Fields, comments and history for this record</SheetDescription>
           {(row.actorType === "agent" || row.aiGenerated === true) && <AiLabel className="mt-2" label="AI drafted" />}
           {href && (
@@ -122,46 +152,84 @@ export function RecordDrawer({
         </div>
 
         <dl className="divide-y px-6">
-          {fields.map((field) => {
-            const editable = canEdit && field.editable !== false && field.type !== "datetime";
-            const isEditing = editing === field.key;
-            return (
-              <div key={field.key} className="grid grid-cols-[8.5rem_1fr] items-start gap-3 py-2.5 text-sm">
-                <dt className="pt-1 text-xs text-muted-foreground">{field.label}</dt>
+          {fields
+            .filter((field) => field.key !== titleField)
+            .map((field) => (
+              <div key={field.key} className="grid grid-cols-[8.5rem_1fr] items-center gap-3 py-1.5 text-sm">
+                <dt className="text-xs text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0">
-                  {isEditing ? (
-                    <div className="flex flex-col gap-2">
-                      <FieldInput field={field} value={draft} onChange={setDraft} autoFocus />
-                      <div className="flex gap-2">
-                        <Button size="sm" onClick={() => save(field)} disabled={pending}>
-                          Save
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!editable}
-                      onClick={() => {
-                        setDraft(row[field.key]);
-                        setEditing(field.key);
-                      }}
-                      className="group flex w-full min-w-0 items-start justify-between gap-2 rounded-md px-1 py-1 text-left enabled:hover:bg-accent disabled:cursor-default"
-                    >
-                      <span className="min-w-0 whitespace-pre-wrap break-words">
-                        <Cell field={field.type === "longtext" ? { ...field, type: "text" } : field} value={row[field.key]} />
-                      </span>
-                      {editable && <Pencil className="mt-0.5 size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" aria-hidden />}
-                    </button>
-                  )}
+                  <InlineCell
+                    field={field}
+                    value={row[field.key]}
+                    canEdit={canEdit}
+                    onSave={(value) => onPatch(row, field.key, value)}
+                    onError={report}
+                    placeholder="Add…"
+                    multiline
+                  />
                 </dd>
               </div>
-            );
-          })}
+            ))}
         </dl>
+
+        {parentField && (
+          <section className="mt-2 border-t px-6 py-4" aria-labelledby="subtasks-heading" data-testid="drawer-subtasks">
+            <h3 id="subtasks-heading" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <ListTree className="size-4 text-muted-foreground" /> Subtasks
+              {subtasks.length > 0 && <span className="font-normal text-muted-foreground">· {subtasks.length}</span>}
+            </h3>
+            <ul className="flex flex-col">
+              {subtasks.map((sub) => {
+                const done = completeToggle ? sub[completeToggle.key] === completeToggle.done : false;
+                return (
+                  <li key={String(sub.id)} className="group/sub flex items-center gap-1.5 rounded-md py-0.5 hover:bg-accent/40">
+                    {completeToggle && (
+                      <button
+                        type="button"
+                        disabled={!canEdit}
+                        aria-label={done ? "Mark as not done" : "Mark as done"}
+                        className={done ? "text-success" : "text-muted-foreground hover:text-success"}
+                        onClick={() => onPatch(sub, completeToggle.key, done ? completeToggle.open : completeToggle.done)}
+                      >
+                        {done ? <CircleCheck className="size-4" /> : <Circle className="size-4" />}
+                      </button>
+                    )}
+                    {titleDef && (
+                      <InlineCell
+                        field={titleDef}
+                        value={sub[titleField]}
+                        canEdit={canEdit}
+                        onSave={(value) => onPatch(sub, titleField, value)}
+                        onError={report}
+                        className={done ? "flex-1 text-muted-foreground line-through" : "flex-1"}
+                      />
+                    )}
+                    {onOpenRow && (
+                      <button type="button" aria-label="Open subtask" className="grid size-6 place-items-center rounded text-muted-foreground opacity-0 hover:bg-accent group-hover/sub:opacity-100" onClick={() => onOpenRow(sub)}>
+                        <PanelRightOpen className="size-3.5" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {canEdit && onAddSub && (
+              <div className="mt-1 flex items-center gap-2 px-0.5">
+                <Plus className="size-3.5 text-muted-foreground" aria-hidden />
+                <input
+                  value={subText}
+                  onChange={(event) => setSubText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void addSub();
+                  }}
+                  placeholder="Add a subtask and press Enter"
+                  aria-label="Add a subtask"
+                  className="h-8 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
+                />
+              </div>
+            )}
+          </section>
+        )}
         {error && <p className="mx-6 mt-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
         <section className="mt-4 border-t px-6 py-5" aria-labelledby="comments-heading">
@@ -229,6 +297,28 @@ export function RecordDrawer({
             {extras && extras.activity.length === 0 && <li className="text-muted-foreground">No changes recorded yet.</li>}
           </ul>
         </section>
+        {canEdit && canDelete && onDelete && id && (
+          <section className="border-t px-6 py-5">
+            {confirmDelete ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span>
+                  Delete this {REGISTRY[table].label.toLowerCase()}
+                  {subtasks.length ? ` and its ${subtasks.length} subtask${subtasks.length === 1 ? "" : "s"}` : ""}? This can&apos;t be undone.
+                </span>
+                <Button size="sm" variant="destructive" onClick={() => onDelete(id)} data-testid="drawer-confirm-delete">
+                  Delete
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  Keep it
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)} data-testid="drawer-delete">
+                <Trash2 className="size-3.5" /> Delete {REGISTRY[table].label.toLowerCase()}
+              </Button>
+            )}
+          </section>
+        )}
       </SheetContent>
     </Sheet>
   );

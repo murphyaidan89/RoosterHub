@@ -2,9 +2,9 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, CalendarDays, Columns3, GanttChart, LayoutGrid, ListPlus, Plus, Rows3, Search, X } from "lucide-react";
+import { Bookmark, CalendarDays, Columns3, GanttChart, LayoutGrid, ListPlus, Plus, Rows3, Search, Trash2, X } from "lucide-react";
 
-import { createRecord, saveView, updateRecord } from "@/app/actions/records";
+import { createRecord, deleteRecords, saveView, updateRecord, updateRecords } from "@/app/actions/records";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,12 +16,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Select } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { OPTIONS } from "@/lib/labels";
+import { isExtendable } from "@/lib/labels";
+import { sortByOrder } from "@/lib/order";
+import type { TableName } from "@/lib/db/registry";
 import { cn } from "@/lib/utils";
 import { displayText, sortValue } from "./format";
 import { RecordDrawer } from "./record-drawer";
 import type { DataViewProps, FieldDef, ViewConfig, ViewKind } from "./types";
-import { CalendarView, FormView, GalleryView, GanttView, GridView, KanbanView } from "./views";
+import { Combobox } from "@/components/ui/combobox";
+import { fieldOptions } from "./field-input";
+import { GridView } from "./grid";
+import { CalendarView, FormView, GalleryView, GanttView, KanbanView } from "./views";
+
+/** Linked fields whose dropdown can add a new record by name. */
+const REF_TABLES: Record<string, TableName> = { clientId: "clients", locationId: "locations", contactId: "contacts" };
 
 const VIEW_META: Record<ViewKind, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   grid: { label: "Grid", icon: Rows3 },
@@ -41,7 +49,6 @@ export function DataView(props: DataViewProps) {
   const {
     table,
     tableKey,
-    fields,
     titleField,
     kanbanField,
     dateField,
@@ -55,7 +62,25 @@ export function DataView(props: DataViewProps) {
     savedViews = [],
     presets = [],
     emptyText = "Nothing here yet.",
+    order,
+    parentField,
+    completeToggle,
+    canDelete = false,
+    creatableTables = [],
+    noun = "record",
   } = props;
+  // Dropdowns that may add to their list: status-style sets the team can extend,
+  // and links to tables this person may add to (only Leadership adds a client).
+  const fields = useMemo(
+    () =>
+      props.fields.map((field) => {
+        const refTable = field.refTable ?? (field.type === "ref" ? REF_TABLES[field.key] : undefined);
+        const creatable =
+          canEdit && ((field.type === "select" && isExtendable(field.options)) || (field.type === "ref" && Boolean(refTable) && creatableTables.includes(refTable!)));
+        return { ...field, refTable, creatable };
+      }),
+    [props.fields, canEdit, creatableTables],
+  );
   const router = useRouter();
   const available: ViewKind[] = (props.views ?? ["grid"]).filter((view) => view !== "form" || canCreate);
   const [rows, setRows] = useState(props.rows);
@@ -74,6 +99,7 @@ export function DataView(props: DataViewProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const byKey = useMemo(() => new Map(fields.map((field) => [field.key, field])), [fields]);
   const filterable = fields.filter((field) => (field.type === "select" || field.type === "ref") && !field.hidden).slice(0, 3);
@@ -97,19 +123,22 @@ export function DataView(props: DataViewProps) {
       }),
     );
     if (term) out = out.filter((row) => fields.some((field) => displayText(field, row[field.key]).toLowerCase().includes(term)));
-    if (sort) {
-      const field = byKey.get(sort.key);
-      if (field) {
-        out = [...out].sort((a, b) => {
-          const left = sortValue(field, a[sort.key]);
-          const right = sortValue(field, b[sort.key]);
-          const order = left < right ? -1 : left > right ? 1 : 0;
-          return sort.dir === "asc" ? order : -order;
-        });
-      }
+    const field = sort ? byKey.get(sort.key) : undefined;
+    if (sort && field) {
+      out = [...out].sort((a, b) => {
+        const left = sortValue(field, a[sort.key]);
+        const right = sortValue(field, b[sort.key]);
+        // Empty values always go last, whichever way the column is sorted.
+        if (left === "" && right !== "") return 1;
+        if (right === "" && left !== "") return -1;
+        const result = left < right ? -1 : left > right ? 1 : 0;
+        return sort.dir === "asc" ? result : -result;
+      });
+    } else if (order) {
+      out = sortByOrder(out, order);
     }
     return out;
-  }, [rows, filters, search, sort, fields, byKey]);
+  }, [rows, filters, search, sort, fields, byKey, order]);
 
   const openRow = rows.find((row) => String(row.id) === openId) ?? null;
 
@@ -120,6 +149,104 @@ export function DataView(props: DataViewProps) {
 
   const patchLocal = (id: string, patch: Record<string, unknown>) =>
     setRows((current) => current.map((row) => (String(row.id) === id ? { ...row, ...patch } : row)));
+
+  const patchField = (row: Record<string, unknown>, key: string, value: unknown) => {
+    const id = String(row.id);
+    const previous = row[key];
+    if (previous === value) return;
+    patchLocal(id, { [key]: value });
+    startTransition(async () => {
+      const result = await updateRecord(table, id, { [key]: value });
+      if (!result.ok) {
+        patchLocal(id, { [key]: previous });
+        setError(result.error);
+      } else {
+        setError(null);
+        router.refresh();
+      }
+    });
+  };
+
+  const remove = (ids: string[]) => {
+    const before = rows;
+    const gone = new Set(ids);
+    // Subtasks go with their parent.
+    if (parentField) {
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const row of rows) {
+          const parent = row[parentField];
+          if (typeof parent === "string" && gone.has(parent) && !gone.has(String(row.id))) {
+            gone.add(String(row.id));
+            grew = true;
+          }
+        }
+      }
+    }
+    setRows((current) => current.filter((row) => !gone.has(String(row.id))));
+    setSelected(new Set());
+    if (openId && gone.has(openId)) setOpenId(null);
+    startTransition(async () => {
+      const result = await deleteRecords(table, ids);
+      if (!result.ok) {
+        setRows(before);
+        setError(result.error);
+      } else {
+        setError(null);
+        router.refresh();
+      }
+    });
+  };
+
+  const bulkPatch = (key: string, value: unknown) => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const before = rows;
+    setRows((current) => current.map((row) => (selected.has(String(row.id)) ? { ...row, [key]: value } : row)));
+    startTransition(async () => {
+      const result = await updateRecords(table, ids, { [key]: value });
+      if (!result.ok) {
+        setRows(before);
+        setError(result.error);
+      } else {
+        setError(null);
+        router.refresh();
+      }
+    });
+  };
+
+  /** Quick add: a new row from a name plus whatever the place it was typed in implies. */
+  const quickCreate = (values: Record<string, unknown>) =>
+    new Promise<boolean>((resolve) =>
+      startTransition(async () => {
+        const result = await createRecord(table, { ...createDefaults, ...values });
+        if (!result.ok) {
+          setError(result.error);
+          resolve(false);
+          return;
+        }
+        setError(null);
+        // Show it straight away; the refresh brings the full row.
+        if (result.data) setRows((current) => [...current, { ...createDefaults, ...values, id: result.data!.id }]);
+        router.refresh();
+        resolve(true);
+      }),
+    );
+  const missingForQuickAdd = fields.filter(
+    (field) => field.inForm && field.required && field.key !== titleField && (createDefaults[field.key] === undefined || createDefaults[field.key] === null),
+  );
+
+  const selectToggle = (ids: string[], on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const bulkFields = fields.filter((field) => !field.hidden && field.editable !== false && (field.type === "select" || field.type === "ref" || field.type === "date")).slice(0, 4);
 
   const move = (row: Record<string, unknown>, value: string) => {
     if (!kanbanField) return;
@@ -217,7 +344,7 @@ export function DataView(props: DataViewProps) {
                 className="h-8 w-auto text-xs"
               >
                 <option value="">{field.label}: all</option>
-                {(field.options ? OPTIONS[field.options] : Object.entries(field.refLabels ?? {}).map(([value, label]) => ({ value, label })))
+                {fieldOptions(field)
                   .filter((option) => rows.some((row) => String(row[field.key] ?? "") === option.value))
                   .map((option) => (
                     <option key={option.value} value={option.value}>
@@ -287,6 +414,51 @@ export function DataView(props: DataViewProps) {
         </div>
       </div>
 
+      {canEdit && selected.size > 0 && view === "grid" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-highlight-soft/40 px-3 py-2 text-xs" data-testid="bulk-bar">
+          <span className="font-medium">{selected.size} selected</span>
+          <span className="text-muted-foreground">Set for all:</span>
+          {bulkFields.map((field) =>
+            field.type === "date" ? (
+              <label key={field.key} className="flex items-center gap-1.5">
+                {field.label}
+                <Input type="date" className="h-7 w-36 text-xs" onChange={(event) => event.target.value && bulkPatch(field.key, event.target.value)} />
+              </label>
+            ) : (
+              <Combobox
+                key={field.key}
+                aria-label={`Set ${field.label.toLowerCase()} for the selected rows`}
+                options={fieldOptions(field)}
+                value={null}
+                onChange={(value) => bulkPatch(field.key, value)}
+                allowClear={false}
+                pills={field.type === "select"}
+                placeholder={field.label}
+                className="h-7 w-40 text-xs"
+              />
+            ),
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {canDelete && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs text-destructive hover:bg-destructive/10"
+                onClick={() => {
+                  if (window.confirm(`Delete ${selected.size} ${selected.size === 1 ? noun : `${noun}s`}${parentField ? " and their subtasks" : ""}? This can't be undone.`)) remove([...selected]);
+                }}
+                data-testid="bulk-delete"
+              >
+                <Trash2 className="size-3.5" /> Delete
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSelected(new Set())}>
+              Clear selection
+            </Button>
+          </div>
+        </div>
+      )}
+
       {error && (
         <p className="flex items-center justify-between rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
           {error}
@@ -296,23 +468,44 @@ export function DataView(props: DataViewProps) {
         </p>
       )}
 
-      {view !== "form" && visibleRows.length === 0 ? (
+      {view !== "form" && visibleRows.length === 0 && !(view === "grid" && canEdit && canCreate && rows.length === 0) ? (
         <p className="rounded-lg border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
           {rows.length ? "Nothing matches those filters." : emptyText}
         </p>
       ) : view === "grid" ? (
         <GridView
           rows={visibleRows}
+          allRows={rows}
           fields={fields}
           titleField={titleField}
           groupBy={groupBy ? (byKey.get(groupBy) ?? null) : null}
           sort={sort ?? null}
-          onSort={(key) => setSort((current) => (current?.key === key ? (current.dir === "asc" ? { key, dir: "desc" } : null) : { key, dir: "asc" }))}
+          onSort={(key: string) => setSort((current) => (current?.key === key ? (current.dir === "asc" ? { key, dir: "desc" as const } : null) : { key, dir: "asc" as const }))}
           onOpen={onOpen}
           compact={props.compact}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          onPatch={patchField}
+          onDelete={remove}
+          onError={setError}
+          parentField={parentField}
+          completeToggle={completeToggle}
+          quickAdd={canEdit && canCreate ? { noun, onAdd: quickCreate, missing: missingForQuickAdd } : undefined}
+          selected={selected}
+          onSelect={selectToggle}
         />
       ) : view === "kanban" && kanban ? (
-        <KanbanView rows={visibleRows} fields={fields} field={kanban} titleField={titleField} canEdit={canEdit} onMove={move} onOpen={onOpen} />
+        <KanbanView
+          rows={visibleRows}
+          fields={fields}
+          field={kanban}
+          titleField={titleField}
+          canEdit={canEdit}
+          onMove={move}
+          onOpen={onOpen}
+          noun={noun}
+          onAdd={canCreate && missingForQuickAdd.length === 0 ? quickCreate : undefined}
+        />
       ) : view === "calendar" && date ? (
         <CalendarView rows={visibleRows} dateField={date} titleField={titleField} toneField={toneField} onOpen={onOpen} />
       ) : view === "gantt" && start && end ? (
@@ -330,8 +523,16 @@ export function DataView(props: DataViewProps) {
         fields={fields}
         titleField={titleField}
         canEdit={canEdit}
+        canDelete={canDelete}
+        onDelete={(id: string) => remove([id])}
         onClose={() => setOpenId(null)}
-        onPatched={patchLocal}
+        onPatch={patchField}
+        onOpenRow={(row: Record<string, unknown>) => setOpenId(String(row.id))}
+        allRows={rows}
+        parentField={parentField}
+        completeToggle={completeToggle}
+        onAddSub={canCreate ? quickCreate : undefined}
+        onError={setError}
         clientComments={props.clientComments}
       />
     </div>

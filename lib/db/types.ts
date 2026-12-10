@@ -938,6 +938,15 @@ export type SavedView = Audit & {
   config: Record<string, unknown>;
 };
 
+/** An option the team added to a dropdown (lib/labels EXTENDABLE_SETS). */
+export type CustomOptionRow = Audit & {
+  optionSet: string;
+  value: string;
+  label: string;
+  tone: "neutral" | "good" | "warn" | "bad" | "muted" | "info" | "accent";
+  position: number;
+};
+
 export type Backup = Audit & {
   runAt: IsoDateTime;
   kind: "weekly" | "manual";

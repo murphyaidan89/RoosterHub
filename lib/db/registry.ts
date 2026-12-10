@@ -708,6 +708,13 @@ export const REGISTRY = {
     shared: "bool",
     config: "json",
   }),
+  customOptions: def("Dropdown option", "label", {
+    optionSet: "text",
+    value: "text",
+    label: "text",
+    tone: "text",
+    position: "int",
+  }),
   backups: def("Backup", "runAt", {
     runAt: "timestamptz",
     kind: "text",
@@ -805,6 +812,7 @@ export type Rows = {
   activityLog: T.ActivityEntry;
   comments: T.Comment;
   savedViews: T.SavedView;
+  customOptions: T.CustomOptionRow;
   backups: T.Backup;
   integrations: T.Integration;
   restoreTests: T.RestoreTest;

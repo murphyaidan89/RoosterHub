@@ -335,6 +335,7 @@ const READ: Partial<Record<TableName, string>> = {
   activityLog: `public.is_leadership() or (public.is_staff() and record_table not in (${LEADERSHIP_NAMES}))`,
   comments: `public.is_leadership() or (public.is_staff() and record_table not in (${LEADERSHIP_NAMES}, 'invoices')) or (public.is_client() and audience = 'client' and project_id is not null and public.can_see_project(project_id))`,
   savedViews: "user_id = auth.uid() or (public.is_staff() and shared)",
+  customOptions: "auth.uid() is not null",
 };
 
 type Ops = { insert?: string; update?: string; delete?: string };
@@ -398,6 +399,7 @@ const WRITE: Partial<Record<TableName, Ops>> = {
     delete: "public.is_staff() and (author_id = auth.uid() or public.is_leadership())",
   },
   savedViews: all("user_id = auth.uid()"),
+  customOptions: all("public.is_staff()"),
   activityLog: {},
 };
 

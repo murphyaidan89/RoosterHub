@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/form";
 import { Prose } from "@/components/ui/prose";
 import { formatDate } from "@/lib/dates";
-import { OPTIONS } from "@/lib/labels";
+import { optionsFor } from "@/lib/labels";
 import { QuickDialog, type QuickKind } from "./quick-forms";
 
 /** The morning digest, written by the digest agent from your records. */
@@ -72,7 +72,7 @@ export function CheckInCard({ checkInId, kind, tasks }: { checkInId: string; kin
               </span>
             </span>
             <Select aria-label={`Status of ${task.title}`} className="h-8 w-auto text-xs" value={statuses[task.id]} onChange={(e) => setStatuses((prev) => ({ ...prev, [task.id]: e.target.value }))}>
-              {OPTIONS.taskStatus.map((option) => (
+              {optionsFor("taskStatus").map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

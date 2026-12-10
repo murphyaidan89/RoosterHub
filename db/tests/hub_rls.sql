@@ -67,12 +67,19 @@ select pg_temp.assert(not pg_temp.blocked($$update public.profiles set phone = '
 select pg_temp.assert(not pg_temp.blocked($$update public.tasks set status = 'done' where id = 't-2'$$), 'employee can complete a task');
 select pg_temp.assert(exists (select 1 from public.activity_log where record_table = 'tasks' and record_id = 't-2' and field = 'status' and actor_name = 'Cian Doyle'), 'the change is in the activity log with who made it');
 select pg_temp.assert(pg_temp.blocked($$insert into public.activity_log (record_table, record_id, action, actor_name, summary) values ('tasks', 't-2', 'deleted', 'x', 'x')$$), 'nobody writes the activity log directly');
+select pg_temp.assert(not pg_temp.blocked($$insert into public.custom_options (option_set, value, label, tone, position) values ('taskStatus', 'waiting_on_client', 'Waiting on client', 'warn', 0)$$), 'employee can add a status to a dropdown');
+select pg_temp.assert(pg_temp.blocked($$insert into public.clients (name, kind, brands, billing_address, payment_terms_days, currency) values ('Quick Club', 'golf', '{}', '', 30, 'EUR')$$), 'employee cannot add a client from a dropdown');
+select pg_temp.assert(not pg_temp.blocked($$insert into public.tasks (id, title, project_id, phase, status, priority, parent_id) values ('t-sub-test', 'Subtask', (select project_id from public.tasks where id = 't-2'), 'pre_production', 'todo', 'normal', 't-2')$$), 'employee can add a subtask');
+select pg_temp.assert(not pg_temp.blocked($$delete from public.tasks where id = 't-sub-test'$$), 'employee can delete a task');
+select pg_temp.assert(pg_temp.blocked($$delete from public.projects where id = (select project_id from public.tasks where id = 't-2')$$), 'employee cannot delete a project');
 reset role;
 
 -- Freelancer: own bookings, call sheets and shoot-day deck ----------------
 select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000003');
 select pg_temp.assert((select count(*) from public.crew_rates) = 0, 'freelancer never sees a rate');
 select pg_temp.assert((select count(*) from public.project_financials) = 0, 'freelancer sees no budgets');
+select pg_temp.assert(pg_temp.blocked($$insert into public.custom_options (option_set, value, label, tone, position) values ('taskStatus', 'x', 'X', 'neutral', 1)$$), 'freelancer cannot add dropdown options');
+select pg_temp.assert(exists (select 1 from public.custom_options where value = 'waiting_on_client'), 'freelancer can read dropdown labels');
 select pg_temp.assert((select count(*) from public.invoices) = 0, 'freelancer sees no client invoices');
 select pg_temp.assert((select count(*) from public.estimates) = 0, 'freelancer sees no estimates');
 select pg_temp.assert(not exists (select 1 from public.profiles where role in ('freelance', 'client') and id <> auth.uid()), 'freelancer sees no other portal users');

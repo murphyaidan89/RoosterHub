@@ -1354,6 +1354,21 @@ create table public."saved_views" (
 );
 comment on table public."saved_views" is 'Saved view';
 
+create table public."custom_options" (
+  id text primary key default gen_random_uuid()::text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  updated_by uuid,
+  actor_type public.actor_type not null default 'person',
+  "option_set" text not null,
+  "value" text not null,
+  "label" text not null,
+  "tone" text not null,
+  "position" integer not null
+);
+comment on table public."custom_options" is 'Dropdown option';
+
 create table public."backups" (
   id text primary key default gen_random_uuid()::text,
   created_at timestamptz not null default now(),
@@ -1964,6 +1979,9 @@ create trigger comments_activity after insert or update or delete on public."com
 create trigger saved_views_audit before insert or update on public."saved_views" for each row execute function public.set_audit_columns();
 create trigger saved_views_guard before update on public."saved_views" for each row execute function public.guard_columns('', '');
 create trigger saved_views_activity after insert or update or delete on public."saved_views" for each row execute function public.log_activity('savedViews', 'Saved view', 'name');
+create trigger custom_options_audit before insert or update on public."custom_options" for each row execute function public.set_audit_columns();
+create trigger custom_options_guard before update on public."custom_options" for each row execute function public.guard_columns('', '');
+create trigger custom_options_activity after insert or update or delete on public."custom_options" for each row execute function public.log_activity('customOptions', 'Dropdown option', 'label');
 create trigger backups_audit before insert or update on public."backups" for each row execute function public.set_audit_columns();
 create trigger backups_guard before update on public."backups" for each row execute function public.guard_columns('', '');
 create trigger backups_activity after insert or update or delete on public."backups" for each row execute function public.log_activity('backups', 'Backup', 'run_at');
@@ -2522,6 +2540,15 @@ revoke all on public."saved_views" from anon;
 grant select, insert, update, delete on public."saved_views" to authenticated;
 grant all on public."saved_views" to service_role;
 
+alter table public."custom_options" enable row level security;
+create policy "custom_options: read" on public."custom_options" for select to authenticated using (auth.uid() is not null);
+create policy "custom_options: add" on public."custom_options" for insert to authenticated with check (public.is_staff());
+create policy "custom_options: change" on public."custom_options" for update to authenticated using (public.is_staff()) with check (public.is_staff());
+create policy "custom_options: remove" on public."custom_options" for delete to authenticated using (public.is_staff());
+revoke all on public."custom_options" from anon;
+grant select, insert, update, delete on public."custom_options" to authenticated;
+grant all on public."custom_options" to service_role;
+
 alter table public."backups" enable row level security;
 create policy "backups: read" on public."backups" for select to authenticated using (public.is_leadership());
 create policy "backups: add" on public."backups" for insert to authenticated with check (public.is_leadership());
@@ -2567,7 +2594,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  tables text[] := array['staff_rates', 'clients', 'contacts', 'leads', 'estimates', 'estimate_lines', 'rate_card', 'packages', 'package_prices', 'case_studies', 'pitches', 'projects', 'project_financials', 'budget_lines', 'tasks', 'check_ins', 'briefs', 'decks', 'deck_sections', 'shots', 'locations', 'shoot_days', 'weather_checks', 'call_sheets', 'call_sheet_confirmations', 'offload_logs', 'incidents', 'equipment', 'kit_bookings', 'crew', 'crew_rates', 'crew_availability', 'crew_bookings', 'crew_searches', 'crew_search_results', 'suppliers', 'deliverables', 'review_rounds', 'review_comments', 'footage_clips', 'licences', 'invoices', 'billing_milestones', 'freelancer_invoices', 'purchase_orders', 'expenses', 'usage_buyouts', 'contracts', 'client_feedback', 'time_entries', 'leave', 'assignments', 'knowledge_docs', 'email_threads', 'agent_runs', 'agent_settings', 'approvals', 'notifications', 'activity_log', 'comments', 'saved_views', 'backups', 'integrations', 'restore_tests'];
+  tables text[] := array['staff_rates', 'clients', 'contacts', 'leads', 'estimates', 'estimate_lines', 'rate_card', 'packages', 'package_prices', 'case_studies', 'pitches', 'projects', 'project_financials', 'budget_lines', 'tasks', 'check_ins', 'briefs', 'decks', 'deck_sections', 'shots', 'locations', 'shoot_days', 'weather_checks', 'call_sheets', 'call_sheet_confirmations', 'offload_logs', 'incidents', 'equipment', 'kit_bookings', 'crew', 'crew_rates', 'crew_availability', 'crew_bookings', 'crew_searches', 'crew_search_results', 'suppliers', 'deliverables', 'review_rounds', 'review_comments', 'footage_clips', 'licences', 'invoices', 'billing_milestones', 'freelancer_invoices', 'purchase_orders', 'expenses', 'usage_buyouts', 'contracts', 'client_feedback', 'time_entries', 'leave', 'assignments', 'knowledge_docs', 'email_threads', 'agent_runs', 'agent_settings', 'approvals', 'notifications', 'activity_log', 'comments', 'saved_views', 'custom_options', 'backups', 'integrations', 'restore_tests'];
   tbl text;
 begin
   set constraints all deferred;
