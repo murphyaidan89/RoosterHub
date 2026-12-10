@@ -23,6 +23,7 @@ export default async function NewProjectPage() {
         locations={locations.map((row) => ({ id: row.id, name: row.name, address: row.address }))}
         packages={packages.map((row) => ({ template: row.template, tier: row.tier, name: row.name, positioning: row.positioning, shootDays: row.shootDays, deliverables: row.deliverables.reduce((sum, d) => sum + d.count, 0) }))}
         me={hub.user.id}
+        canAddClient={hub.isLeadership}
       />
     </PageBody>
   );

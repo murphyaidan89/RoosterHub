@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from "date-fns";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/form";
-import { OPTIONS, optionTone } from "@/lib/labels";
+import { optionsFor, optionTone } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { Cell, displayText } from "./format";
 import { FieldInput } from "./field-input";
@@ -19,72 +19,6 @@ type Row = Record<string, unknown>;
 /* Grid                                                                */
 /* ------------------------------------------------------------------ */
 
-export function GridView({
-  rows,
-  fields,
-  titleField,
-  groupBy,
-  sort,
-  onSort,
-  onOpen,
-  compact,
-}: {
-  rows: Row[];
-  fields: FieldDef[];
-  titleField: string;
-  groupBy: FieldDef | null;
-  sort: { key: string; dir: "asc" | "desc" } | null;
-  onSort: (key: string) => void;
-  onOpen: (row: Row) => void;
-  compact?: boolean;
-}) {
-  const visible = fields.filter((field) => !field.hidden);
-  const groups = useMemo(() => groupRows(rows, groupBy), [rows, groupBy]);
-  return (
-    <div className="overflow-x-auto rounded-lg border bg-card" data-testid="grid-view">
-      <table className="w-full min-w-[40rem] border-collapse text-sm">
-        <thead>
-          <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-            {visible.map((field) => (
-              <th key={field.key} className={cn("whitespace-nowrap px-3 font-medium", compact ? "py-2" : "py-2.5")} style={{ width: field.width }}>
-                <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => onSort(field.key)}>
-                  {field.label}
-                  {sort?.key === field.key && (sort.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.map((group) => (
-          <tbody key={group.key}>
-            {groupBy && (
-              <tr className="border-b bg-muted/20">
-                <td colSpan={visible.length} className="px-3 py-2 text-xs font-semibold">
-                  {group.label} <span className="font-normal text-muted-foreground">· {group.rows.length}</span>
-                </td>
-              </tr>
-            )}
-            {group.rows.map((row) => (
-              <tr
-                key={String(row.id)}
-                className="cursor-pointer border-b last:border-b-0 hover:bg-accent/50"
-                onClick={() => onOpen(row)}
-                data-testid="grid-row"
-              >
-                {visible.map((field) => (
-                  <td key={field.key} className={cn("px-3 align-top", compact ? "py-2" : "py-2.5", field.key === titleField && "font-medium")}>
-                    <Cell field={field} value={row[field.key]} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
-  );
-}
-
 export function groupRows(rows: Row[], field: FieldDef | null): { key: string; label: string; rows: Row[] }[] {
   if (!field) return [{ key: "all", label: "", rows }];
   const map = new Map<string, Row[]>();
@@ -95,7 +29,9 @@ export function groupRows(rows: Row[], field: FieldDef | null): { key: string; l
       map.set(key, [...(map.get(key) ?? []), row]);
     }
   }
-  const order = field.options ? OPTIONS[field.options].map((option) => option.value) : [...map.keys()].sort();
+  // Option lists keep their own order; anything else (a project, a person)
+  // follows the rows, so the group with the closest date comes first.
+  const order = field.options ? optionsFor(field.options).map((option) => option.value) : [...map.keys()];
   const keys = [...order.filter((key) => map.has(key)), ...[...map.keys()].filter((key) => !order.includes(key))];
   return keys.map((key) => ({
     key,
@@ -116,6 +52,8 @@ export function KanbanView({
   canEdit,
   onMove,
   onOpen,
+  onAdd,
+  noun = "card",
 }: {
   rows: Row[];
   fields: FieldDef[];
@@ -124,10 +62,13 @@ export function KanbanView({
   canEdit: boolean;
   onMove: (row: Row, value: string) => void;
   onOpen: (row: Row) => void;
+  /** Quick add at the foot of each column, in that column. */
+  onAdd?: (values: Row) => Promise<boolean>;
+  noun?: string;
 }) {
   const [over, setOver] = useState<string | null>(null);
   const columns = field.options
-    ? OPTIONS[field.options].map((option) => ({ value: option.value, label: option.label }))
+    ? optionsFor(field.options).map((option) => ({ value: option.value, label: option.label }))
     : Object.entries(field.refLabels ?? {}).map(([value, label]) => ({ value, label }));
   const meta = fields.filter((candidate) => !candidate.hidden && candidate.key !== titleField && candidate.key !== field.key).slice(0, 3);
 
@@ -180,11 +121,49 @@ export function KanbanView({
                   ))}
                 </button>
               ))}
+              {canEdit && onAdd && <KanbanAdd noun={noun} onAdd={(title) => onAdd({ [field.key]: column.value, [titleField]: title })} />}
             </div>
           </div>
         );
       })}
     </div>
+  );
+}
+
+function KanbanAdd({ noun, onAdd }: { noun: string; onAdd: (title: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+        <Plus className="size-3.5" aria-hidden /> Add {noun}
+      </button>
+    );
+  }
+  return (
+    <input
+      autoFocus
+      value={text}
+      disabled={busy}
+      aria-label={`Add ${noun}`}
+      placeholder={`Name, then Enter`}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={() => !text.trim() && setOpen(false)}
+      onKeyDown={async (event) => {
+        if (event.key === "Escape") {
+          setText("");
+          setOpen(false);
+        }
+        if (event.key === "Enter" && text.trim()) {
+          setBusy(true);
+          const ok = await onAdd(text.trim());
+          setBusy(false);
+          if (ok) setText("");
+        }
+      }}
+      className="rounded-md border bg-card px-2.5 py-2 text-sm outline-none focus:border-ring"
+    />
   );
 }
 

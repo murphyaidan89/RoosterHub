@@ -52,10 +52,57 @@ export async function createRecord(table: string, values: Record<string, unknown
   }
 }
 
-export async function deleteRecord(table: string, id: string, path?: string): Promise<ActionResult> {
+export async function deleteRecord(table: string, id: string, path?: string): Promise<ActionResult<{ deleted: number }>> {
+  return deleteRecords(table, [id], path);
+}
+
+/**
+ * Deletes one or more records. A task takes its subtasks with it, and other
+ * tasks that waited on it stop waiting, so nothing is left pointing nowhere.
+ */
+export async function deleteRecords(table: string, ids: string[], path?: string): Promise<ActionResult<{ deleted: number }>> {
   try {
     const { actor } = await currentActor();
-    await getStore().remove(actor, tableOf(table), id);
+    const name = tableOf(table);
+    const wanted = z.array(z.string().min(1)).min(1).max(500).parse(ids);
+    const store = getStore();
+    let doomed = new Set(wanted);
+    if (name === "tasks") {
+      const tasks = await store.list(actor.viewer, "tasks");
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const task of tasks) {
+          if (task.parentId && doomed.has(task.parentId) && !doomed.has(task.id)) {
+            doomed = new Set([...doomed, task.id]);
+            grew = true;
+          }
+        }
+      }
+      for (const task of tasks) {
+        if (!doomed.has(task.id) && task.dependsOn && doomed.has(task.dependsOn)) await store.update(actor, "tasks", task.id, { dependsOn: null });
+      }
+      // Children first, so a subtask never outlives its parent mid-way.
+      const order = tasks.filter((task) => doomed.has(task.id)).sort((a, b) => Number(Boolean(b.parentId)) - Number(Boolean(a.parentId)));
+      for (const task of order) await store.remove(actor, "tasks", task.id);
+    } else {
+      for (const id of doomed) await store.remove(actor, name, id);
+    }
+    revalidatePath(path ?? "/", "layout");
+    return { ok: true, data: { deleted: doomed.size } };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** The same change to several records at once (bulk edit in the grid). */
+export async function updateRecords(table: string, ids: string[], patch: Record<string, unknown>, path?: string): Promise<ActionResult> {
+  try {
+    const { actor } = await currentActor();
+    const name = tableOf(table);
+    const valid = validatePatch(name, patch) as never;
+    const store = getStore();
+    for (const id of z.array(z.string().min(1)).min(1).max(500).parse(ids)) await store.update(actor, name, id, valid);
     revalidatePath(path ?? "/", "layout");
     return { ok: true };
   } catch (error) {

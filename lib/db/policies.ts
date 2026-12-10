@@ -193,6 +193,8 @@ const READ: Partial<Record<TableName, Rule>> = {
     (isClient(ctx) && row.audience === "client" && Boolean(row.projectId) && ctx.projectIds.has(row.projectId)),
 
   savedViews: (row, ctx) => mine(ctx, row.userId) || (isStaff(ctx) && row.shared),
+  // Dropdown labels only: everyone signed in needs them to show a status.
+  customOptions: () => true,
 };
 
 function clientOfVisibleProject(clientId: string, ctx: PolicyContext & { projectClients?: Set<string> }) {
@@ -259,6 +261,7 @@ const WRITE: Partial<Record<TableName, (op: Op, row: AnyRow, ctx: PolicyContext)
     (isStaff(ctx) && (op === "insert" || mine(ctx, row.authorId) || isLeadership(ctx))) ||
     (isClient(ctx) && op === "insert" && row.audience === "client" && ctx.projectIds.has(row.projectId)),
   savedViews: (_op, row, ctx) => mine(ctx, row.userId),
+  customOptions: (_op, _row, ctx) => isStaff(ctx),
 };
 
 export function canWrite<N extends TableName>(table: N, op: Op, row: Row<N>, ctx: PolicyContext): boolean {

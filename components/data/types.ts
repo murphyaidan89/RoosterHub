@@ -1,5 +1,6 @@
 import type { TableName } from "@/lib/db/registry";
 import type { OptionSet } from "@/lib/labels";
+import type { NearestOrder } from "@/lib/order";
 
 /**
  * Serialisable descriptions of a table's fields, sent from a server page to
@@ -28,6 +29,12 @@ export type FieldDef = {
   /** For ref: id → label, and where a linked record lives. */
   refLabels?: Record<string, string>;
   refHref?: string;
+  /** For ref: the table it links to, so a dropdown can add a new one by name. */
+  refTable?: TableName;
+  /** For ref: the linked record is a person, shown with an avatar. */
+  person?: boolean;
+  /** Set by the table: the person may add a new option / linked record here. */
+  creatable?: boolean;
   editable?: boolean;
   /** Hidden from the grid by default (still in the drawer). */
   hidden?: boolean;
@@ -76,4 +83,17 @@ export type DataViewProps = {
   /** Comments in the drawer visible to clients too. */
   clientComments?: boolean;
   compact?: boolean;
+  /** Group the table by this field until the person picks another (Monday-style groups). */
+  defaultGroupBy?: string;
+  /** Closest-date-first ordering (lib/order.ts) unless a column sort is picked. */
+  order?: NearestOrder;
+  /** The column that makes a row a subtask of another (tasks: parentId). */
+  parentField?: string;
+  /** A tick-box on each row that flips this field between two values. */
+  completeToggle?: { key: string; done: string; open: string };
+  canDelete?: boolean;
+  /** Linked tables this person may add to from a dropdown (clients, locations…). */
+  creatableTables?: TableName[];
+  /** Words for one row in buttons, e.g. "task". */
+  noun?: string;
 };

@@ -1,12 +1,70 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
+import { createOption, quickCreate } from "@/app/actions/options";
+import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { Checkbox, Select, Textarea } from "@/components/ui/form";
-import { OPTIONS } from "@/lib/labels";
+import { Checkbox, Textarea } from "@/components/ui/form";
+import { addCustomOption, isExtendable, optionsFor } from "@/lib/labels";
 import { CURRENCIES, type Currency } from "@/lib/money";
+import { Select } from "@/components/ui/form";
+import { rememberLabel } from "./created-labels";
 import type { FieldDef } from "./types";
 
 type Money = { amountCents: number; currency: Currency };
+
+const NOUNS: Record<string, string> = { clients: "client", locations: "location", contacts: "contact" };
+
+/** The choices for a select or linked field, as the dropdown shows them. */
+export function fieldOptions(field: FieldDef): ComboOption[] {
+  if (field.type === "select" && field.options) return optionsFor(field.options).map((option) => ({ ...option }));
+  return Object.entries(field.refLabels ?? {})
+    .sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([value, label]) => ({ value, label }));
+}
+
+/**
+ * "+ Add" for a dropdown, where the person may: a new option in a status-style
+ * list, or a new client/location/contact from its name. Null when not allowed.
+ */
+export function useCreateFor(field: FieldDef, onError?: (message: string) => void): { onCreate?: (label: string) => Promise<ComboOption | null>; noun: string } {
+  const router = useRouter();
+  if (!field.creatable) return { noun: "option" };
+  if (field.type === "select" && isExtendable(field.options)) {
+    const set = field.options;
+    return {
+      noun: field.label.toLowerCase(),
+      onCreate: async (label) => {
+        const result = await createOption({ set, label });
+        if (!result.ok) {
+          onError?.(result.error);
+          return null;
+        }
+        addCustomOption(result.data);
+        router.refresh();
+        return { value: result.data.value, label: result.data.label, tone: result.data.tone };
+      },
+    };
+  }
+  if (field.type === "ref" && field.refTable && NOUNS[field.refTable]) {
+    const table = field.refTable as "clients" | "locations" | "contacts";
+    return {
+      noun: NOUNS[table],
+      onCreate: async (label) => {
+        const result = await quickCreate({ table, name: label });
+        if (!result.ok) {
+          onError?.(result.error);
+          return null;
+        }
+        rememberLabel(result.data.id, result.data.label);
+        router.refresh();
+        return { value: result.data.id, label: result.data.label };
+      },
+    };
+  }
+  return { noun: "option" };
+}
 
 /** One editable control per field type, shared by the drawer and form view. */
 export function FieldInput({
@@ -15,37 +73,32 @@ export function FieldInput({
   onChange,
   id,
   autoFocus,
+  onError,
 }: {
   field: FieldDef;
   value: unknown;
   onChange: (value: unknown) => void;
   id?: string;
   autoFocus?: boolean;
+  onError?: (message: string) => void;
 }) {
+  const { onCreate, noun } = useCreateFor(field, onError);
   switch (field.type) {
     case "select":
-      return (
-        <Select id={id} value={String(value ?? "")} onChange={(event) => onChange(event.target.value || null)} autoFocus={autoFocus}>
-          {!field.required && <option value="">—</option>}
-          {(field.options ? OPTIONS[field.options] : []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      );
     case "ref":
       return (
-        <Select id={id} value={String(value ?? "")} onChange={(event) => onChange(event.target.value || null)} autoFocus={autoFocus}>
-          {!field.required && <option value="">—</option>}
-          {Object.entries(field.refLabels ?? {})
-            .sort((a, b) => a[1].localeCompare(b[1]))
-            .map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-        </Select>
+        <Combobox
+          id={id}
+          aria-label={field.label}
+          options={fieldOptions(field)}
+          value={value === null || value === undefined ? null : String(value)}
+          onChange={(next) => onChange(next)}
+          onCreate={onCreate}
+          createNoun={noun}
+          allowClear={!field.required}
+          pills={field.type === "select"}
+          placeholder={`Choose ${field.label.toLowerCase()}`}
+        />
       );
     case "date":
       return <Input id={id} type="date" value={String(value ?? "")} onChange={(event) => onChange(event.target.value || null)} autoFocus={autoFocus} />;
@@ -86,7 +139,7 @@ export function FieldInput({
       return (
         <Input
           id={id}
-          value={Array.isArray(value) ? value.join(", ") : ""}
+          defaultValue={Array.isArray(value) ? value.join(", ") : ""}
           placeholder="Comma-separated"
           onChange={(event) =>
             onChange(

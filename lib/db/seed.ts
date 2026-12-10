@@ -933,6 +933,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     activityLog: content.activityLog,
     comments,
     savedViews,
+    customOptions: [],
     backups,
     integrations,
     restoreTests,

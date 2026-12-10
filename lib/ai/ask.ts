@@ -48,11 +48,11 @@ export async function answerQuestion(actor: Actor, question: string): Promise<{ 
       }
     }
   }
-  if (/overdue|late|behind|blocked|task|to do|todo/.test(q)) {
+  if (/overdue|late|behind|blocked|stuck|task|to do|todo/.test(q)) {
     const late = tasks.filter((task) => task.status !== "done" && task.due && task.due < today() && scope(task.projectId)).slice(0, 6);
     const blocked = tasks.filter((task) => task.status === "blocked" && scope(task.projectId)).slice(0, 4);
     if (late.length) lines.push(`${late.length} task${late.length === 1 ? " is" : "s are"} past due:`, ...late.map((task) => `- ${task.title} (${projectName(task.projectId)}, due ${formatDate(task.due!)})`));
-    if (blocked.length) lines.push(`Blocked: ${blocked.map((task) => task.title).join("; ")}.`);
+    if (blocked.length) lines.push(`Stuck: ${blocked.map((task) => task.title).join("; ")}.`);
     for (const task of [...late, ...blocked].slice(0, 4)) sources.push({ label: task.title, href: `/projects/${task.projectId}?tab=tasks` });
   }
   if (/invoice|paid|owe|payment|money/.test(q)) {

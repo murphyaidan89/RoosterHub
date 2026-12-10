@@ -41,16 +41,18 @@ export const OPTIONS = {
     ["post", "Post", "info"],
     ["delivery", "Delivery & wrap", "good"],
   ]),
+  // Monday.com's default status and priority labels, so the team sees the same
+  // words in both tools (Aidan, 10/12/2026). Stored values are unchanged.
   taskStatus: opts([
-    ["todo", "To do", "muted"],
-    ["in_progress", "In progress", "info"],
-    ["blocked", "Blocked", "bad"],
+    ["todo", "Not started", "muted"],
+    ["in_progress", "Working on it", "warn"],
+    ["blocked", "Stuck", "bad"],
     ["done", "Done", "good"],
   ]),
   priority: opts([
-    ["low", "Low", "muted"],
-    ["normal", "Normal", "neutral"],
-    ["high", "High", "warn"],
+    ["low", "Low", "info"],
+    ["normal", "Medium", "accent"],
+    ["high", "High", "bad"],
   ]),
   leadStage: opts([
     ["new", "New", "muted"],
@@ -307,14 +309,89 @@ export const OPTIONS = {
 
 export type OptionSet = keyof typeof OPTIONS;
 
+/* ------------------------------------------------------------------ */
+/* Options the team adds themselves                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Option sets the team can add to from any dropdown ("+ Add option"). Only
+ * sets whose extra values behave sensibly everywhere: a new task status counts
+ * as "open", a new edit stage gets its own board column, and so on. Project
+ * stage, health, invoice and approval statuses drive dashboards, money and
+ * the portals, so they stay fixed.
+ */
+export const EXTENDABLE_SETS = [
+  "taskStatus",
+  "priority",
+  "phase",
+  "editStage",
+  "clientKind",
+  "contactKind",
+  "supplierKind",
+  "knowledgeKind",
+  "equipmentCategory",
+] as const satisfies readonly OptionSet[];
+export type ExtendableSet = (typeof EXTENDABLE_SETS)[number];
+
+export function isExtendable(set: string | undefined | null): set is ExtendableSet {
+  return Boolean(set) && (EXTENDABLE_SETS as readonly string[]).includes(set as string);
+}
+
+export type CustomOption = { optionSet: string; value: string; label: string; tone: Tone; position: number };
+
+/**
+ * Added options, kept in memory on both the server and the browser. Filled
+ * from the customOptions table by the hub layout on every page load, so every
+ * label below sees them; a newly added option is added here straight away.
+ */
+const custom = new Map<string, Option[]>();
+
+export function setCustomOptions(rows: CustomOption[]): void {
+  custom.clear();
+  for (const row of [...rows].sort((a, b) => a.position - b.position)) {
+    custom.set(row.optionSet, [...(custom.get(row.optionSet) ?? []), { value: row.value, label: row.label, tone: row.tone }]);
+  }
+}
+
+export function addCustomOption(row: CustomOption): void {
+  const list = custom.get(row.optionSet) ?? [];
+  if (list.some((option) => option.value === row.value)) return;
+  custom.set(row.optionSet, [...list, { value: row.value, label: row.label, tone: row.tone }]);
+}
+
+/** Built-in options followed by the team's own. */
+export function optionsFor(set: OptionSet): Option[] {
+  const extra = custom.get(set);
+  return extra?.length ? [...(OPTIONS[set] as Option[]), ...extra] : (OPTIONS[set] as Option[]);
+}
+
+/** "on_hold" → "On hold": for a stored value with no label (yet). */
+export function humanise(value: string): string {
+  const text = value.replace(/[_-]+/g, " ").trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : value;
+}
+
+/** A stored value for a new option's label: "On hold!" → "on_hold". */
+export function slugForOption(label: string): string {
+  return (
+    label
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 60) || "option"
+  );
+}
+
 export function optionLabel(set: OptionSet, value: string | null | undefined): string {
   if (!value) return "—";
-  return OPTIONS[set].find((option) => option.value === value)?.label ?? value;
+  return optionsFor(set).find((option) => option.value === value)?.label ?? humanise(value);
 }
 
 export function optionTone(set: OptionSet, value: string | null | undefined): Tone {
   if (!value) return "muted";
-  return (OPTIONS[set] as Option[]).find((option) => option.value === value)?.tone ?? "neutral";
+  return optionsFor(set).find((option) => option.value === value)?.tone ?? "neutral";
 }
 
 /** Package tier names differ by template; the stored value is the same three steps. */

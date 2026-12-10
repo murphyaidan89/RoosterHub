@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { inDublin } from "@/lib/dates";
 import type { HubStore } from "@/lib/db/store";
 import type { Assignment, Leave, Profile } from "@/lib/db/types";
+import { sortProjects, sortTasks } from "@/lib/order";
 import { weekDays } from "@/lib/resourcing";
 import type { HubDataSource } from "./source";
 import type { StaffCapacity } from "./types";
@@ -15,9 +16,9 @@ export function createStoreSource(store: HubStore, now: () => Date = () => new D
   return {
     today: () => format(inDublin(now()), "yyyy-MM-dd"),
     clients: (viewer) => store.list(viewer, "clients"),
-    projects: (viewer) => store.list(viewer, "projects"),
+    projects: async (viewer) => sortProjects(await store.list(viewer, "projects")),
     projectFinancials: (viewer) => store.list(viewer, "projectFinancials"),
-    tasks: (viewer) => store.list(viewer, "tasks"),
+    tasks: async (viewer) => sortTasks(await store.list(viewer, "tasks")),
     shootDays: (viewer) => store.list(viewer, "shootDays"),
     crew: (viewer) => store.list(viewer, "crew"),
     crewBookings: async (viewer) => {

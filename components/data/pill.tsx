@@ -58,3 +58,25 @@ export const TONE_BAR: Record<Tone, string> = {
   info: "bg-info",
   accent: "bg-highlight",
 };
+
+/** Monday-style full-colour cells (status, priority…): label text on solid colour. */
+export const TONE_BLOCK: Record<Tone, string> = {
+  neutral: "bg-secondary text-secondary-foreground",
+  good: "bg-success text-background",
+  warn: "bg-warning text-background",
+  bad: "bg-destructive text-background",
+  muted: "bg-muted-foreground/35 text-foreground",
+  info: "bg-info text-background",
+  accent: "bg-highlight text-background",
+};
+
+/** Group colours: the title text and the bar down the left of its rows. */
+export const TONE_GROUP: Record<Tone, { text: string; border: string }> = {
+  neutral: { text: "text-foreground", border: "border-l-muted-foreground/50" },
+  good: { text: "text-success", border: "border-l-success" },
+  warn: { text: "text-warning", border: "border-l-warning" },
+  bad: { text: "text-destructive", border: "border-l-destructive" },
+  muted: { text: "text-muted-foreground", border: "border-l-muted-foreground/40" },
+  info: { text: "text-info", border: "border-l-info" },
+  accent: { text: "text-highlight", border: "border-l-highlight" },
+};

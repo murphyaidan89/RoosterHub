@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { claimExpense, logTime, quickAddOptions, quickTask, requestLeave } from "@/app/actions/home";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Combobox } from "@/components/ui/combobox";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 
@@ -64,14 +65,13 @@ export function QuickDialog({ kind, onClose }: { kind: QuickKind | null; onClose
 
   const projectSelect = (required: boolean) => (
     <Field label={required ? "Project" : "Project (optional)"}>
-      <Select value={v("projectId")} onChange={set("projectId")}>
-        <option value="">{required ? "Choose a project" : "Not for a project"}</option>
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </Select>
+      <Combobox
+        aria-label="Project"
+        options={projects.map((project) => ({ value: project.id, label: project.name }))}
+        value={v("projectId") || null}
+        onChange={(value) => setValues((prev) => ({ ...prev, projectId: value ?? "" }))}
+        placeholder={required ? "Choose a project" : "Not for a project"}
+      />
     </Field>
   );
 

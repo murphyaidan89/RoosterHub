@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { TableBlock } from "@/components/data/table-block";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
+import { taskFields } from "@/lib/field-sets";
 import { f } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
 
@@ -19,8 +20,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const active = projects.filter((row) => row.stage !== "wrapped");
 
   const projectFields = [
-    f.text("name", "Project", { width: "18rem" }),
-    f.ref("clientId", "Client", names.clients, undefined, { editable: false }),
+    f.text("name", "Project", { width: "20rem" }),
+    f.ref("clientId", "Client", names.clients),
     f.sel("stage", "Stage", "projectStage"),
     f.sel("health", "Health", "health"),
     f.sel("template", "Template", "template", { editable: false }),
@@ -33,17 +34,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     f.long("summary", "Summary"),
   ];
 
-  const taskFields = [
-    f.text("title", "Task", { width: "20rem" }),
-    f.ref("projectId", "Project", names.projects, "/projects/{id}", { editable: false }),
-    f.sel("status", "Status", "taskStatus"),
-    f.sel("phase", "Phase", "phase"),
-    f.ref("assigneeId", "Owner", names.people),
-    f.date("due", "Due"),
-    f.date("start", "Start", { hidden: true }),
-    f.sel("priority", "Priority", "priority"),
-    f.long("notes", "Notes"),
-  ];
 
   return (
     <PageBody wide>
@@ -92,20 +82,26 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       )}
       {(tab === "tasks" || tab === "mine") && (
         <TableBlock
+          key={tab}
           hub={hub}
           table="tasks"
           tableKey={tab === "mine" ? "tasks:mine" : "tasks"}
           rows={plain(tab === "mine" ? tasks.filter((row) => row.assigneeId === hub.user.id) : tasks)}
-          fields={taskFields}
           titleField="title"
-          views={["grid", "kanban", "calendar", "gantt"]}
+          fields={taskFields(names)}
+          views={["grid", "kanban", "calendar", "gantt", "form"]}
+          defaultView="grid"
+          defaultGroupBy="projectId"
+          canCreate
+          createLabel="New task"
+          createDefaults={{ status: "todo", priority: "normal", phase: "pre_production", ...(tab === "mine" ? { assigneeId: hub.user.id } : {}) }}
           kanbanField="status"
           dateField="due"
           startField="start"
           endField="due"
           presets={[
             { name: "Open tasks", config: { filters: { status: "todo" } } },
-            { name: "Blocked", config: { filters: { status: "blocked" } } },
+            { name: "Stuck", config: { filters: { status: "blocked" } } },
             { name: "By project", config: { view: "grid", groupBy: "projectId" } },
           ]}
         />

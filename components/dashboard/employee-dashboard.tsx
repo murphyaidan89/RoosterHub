@@ -1,17 +1,11 @@
 import { formatDayDate, formatDate } from "@/lib/dates";
 import type { EmployeeDashboard as Data } from "@/lib/dashboards/employee";
-import type { TaskStatus } from "@/lib/data/types";
 import { HEALTH_LABELS } from "@/lib/dashboards/shared";
 import { HEALTH_TONE } from "./leadership-dashboard";
-import { BarList, DashboardGrid, Empty, List, ListRow, Panel, Pill, StatRow, StatTile, type PillTone } from "./parts";
+import { BarList, DashboardGrid, Empty, List, ListRow, Panel, Pill, StatRow, StatTile } from "./parts";
+import { StatusPill } from "@/components/data/pill";
 import { UpcomingShootsList } from "./upcoming-shoots";
 
-const TASK_STATUS: Record<TaskStatus, { label: string; tone: PillTone }> = {
-  todo: { label: "To do", tone: "muted" },
-  in_progress: { label: "In progress", tone: "neutral" },
-  blocked: { label: "Blocked", tone: "bad" },
-  done: { label: "Done", tone: "good" },
-};
 
 /** Employee home: projects, statuses and my work. No money anywhere. */
 export function EmployeeDashboard({ data }: { data: Data }) {
@@ -46,7 +40,7 @@ export function EmployeeDashboard({ data }: { data: Data }) {
                       <span className={task.overdue ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>
                         {task.overdue ? `Overdue · ${formatDate(task.due)}` : `Due ${formatDayDate(task.due)}`}
                       </span>
-                      <Pill tone={TASK_STATUS[task.status].tone}>{TASK_STATUS[task.status].label}</Pill>
+                      <StatusPill set="taskStatus" value={task.status} />
                     </>
                   }
                 />

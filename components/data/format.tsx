@@ -4,6 +4,8 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { optionLabel } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import type { Currency } from "@/lib/money";
+import { Avatar } from "@/components/ui/avatar";
+import { createdLabel } from "./created-labels";
 import { StatusPill } from "./pill";
 import type { FieldDef } from "./types";
 
@@ -16,7 +18,7 @@ export function displayText(field: FieldDef, value: unknown): string {
     case "select":
       return field.options ? optionLabel(field.options, String(value)) : String(value);
     case "ref":
-      return field.refLabels?.[String(value)] ?? "";
+      return field.refLabels?.[String(value)] ?? createdLabel(String(value)) ?? "";
     case "date":
       return formatDate(`${value}T12:00:00Z`);
     case "datetime":
@@ -52,7 +54,7 @@ export function Cell({ field, value }: { field: FieldDef; value: unknown }) {
     case "select":
       return field.options ? <StatusPill set={field.options} value={String(value)} /> : <span>{String(value)}</span>;
     case "ref": {
-      const label = field.refLabels?.[String(value)] ?? "";
+      const label = field.refLabels?.[String(value)] ?? createdLabel(String(value)) ?? "";
       if (field.refHref && label) {
         return (
           <Link
@@ -62,6 +64,14 @@ export function Cell({ field, value }: { field: FieldDef; value: unknown }) {
           >
             {label}
           </Link>
+        );
+      }
+      if (field.person && label) {
+        return (
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Avatar name={label} className="size-6 text-[10px]" />
+            <span className="truncate">{label}</span>
+          </span>
         );
       }
       return <span>{label || "—"}</span>;
