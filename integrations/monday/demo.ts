@@ -124,7 +124,8 @@ export function buildMondayDemo(seed: Pick<SeedData, "projects" | "tasks" | "cli
           .map((task) => ({
             name: task.title,
             values: {
-              status: task.id === MOVED_ON_IN_MONDAY.taskId ? MOVED_ON_IN_MONDAY.status : MONDAY_STATUS[task.status],
+              // A team's own statuses (added from any dropdown) go across under their own label.
+              status: task.id === MOVED_ON_IN_MONDAY.taskId ? MOVED_ON_IN_MONDAY.status : (MONDAY_STATUS[task.status] ?? optionLabel("taskStatus", task.status)),
               owner: personName.get(task.assigneeId ?? "") ?? "",
               due: task.due,
               phase: optionLabel("phase", task.phase),
