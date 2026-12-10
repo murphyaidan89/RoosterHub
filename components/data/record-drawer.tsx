@@ -234,7 +234,7 @@ export function RecordDrawer({
 
         <section className="mt-4 border-t px-6 py-5" aria-labelledby="comments-heading">
           <h3 id="comments-heading" className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <MessageSquare className="size-4 text-muted-foreground" /> Comments
+            <MessageSquare className="size-4 text-muted-foreground" /> Updates
           </h3>
           <ul className="flex flex-col gap-3">
             {extras?.comments.map((item) => (
@@ -249,13 +249,13 @@ export function RecordDrawer({
                 </div>
               </li>
             ))}
-            {extras && extras.comments.length === 0 && <li className="text-sm text-muted-foreground">No comments yet.</li>}
+            {extras && extras.comments.length === 0 && <li className="text-sm text-muted-foreground">No updates yet.</li>}
           </ul>
           <div className="mt-3 flex flex-col gap-2">
             <Textarea
               value={comment}
               onChange={(event) => setComment(event.target.value)}
-              placeholder="Add a comment. Type @ and a first name to mention someone."
+              placeholder="Write an update. Type @ and a first name to mention someone."
               className="min-h-16"
             />
             <div className="flex items-center justify-between gap-2">
@@ -268,7 +268,7 @@ export function RecordDrawer({
                 <span className="text-xs text-muted-foreground">Internal: only the team sees this</span>
               )}
               <Button size="sm" onClick={postComment} disabled={pending || !comment.trim()}>
-                Comment
+                Post update
               </Button>
             </div>
           </div>

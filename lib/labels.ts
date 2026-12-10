@@ -41,16 +41,18 @@ export const OPTIONS = {
     ["post", "Post", "info"],
     ["delivery", "Delivery & wrap", "good"],
   ]),
+  // Monday.com's default status and priority labels, so the team sees the same
+  // words in both tools (Aidan, 10/12/2026). Stored values are unchanged.
   taskStatus: opts([
-    ["todo", "To do", "muted"],
-    ["in_progress", "In progress", "info"],
-    ["blocked", "Blocked", "bad"],
+    ["todo", "Not started", "muted"],
+    ["in_progress", "Working on it", "warn"],
+    ["blocked", "Stuck", "bad"],
     ["done", "Done", "good"],
   ]),
   priority: opts([
-    ["low", "Low", "muted"],
-    ["normal", "Normal", "neutral"],
-    ["high", "High", "warn"],
+    ["low", "Low", "info"],
+    ["normal", "Medium", "accent"],
+    ["high", "High", "bad"],
   ]),
   leadStage: opts([
     ["new", "New", "muted"],

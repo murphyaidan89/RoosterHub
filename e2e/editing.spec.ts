@@ -45,17 +45,21 @@ test.describe("editing like a PM tool", () => {
   test("tasks are listed closest date first", async ({ page }) => {
     await signInAs(page, "leadership");
     await page.goto("/projects?tab=tasks");
-    // Top-level rows: subtasks sit under their parent whatever their own date.
-    const dues = await page.locator('[data-testid="grid-row"][data-depth="0"]').evaluateAll((rows) =>
-      rows
-        .slice(0, 15)
-        .map((row) => row.textContent ?? "")
-        .map((text) => text.match(/(\d{2})\/(\d{2})\/(\d{4})/))
-        .filter((match): match is RegExpMatchArray => Boolean(match))
-        .map((match) => `${match[3]}-${match[2]}-${match[1]}`),
+    // One group per project, as on the Monday board. Within each group, open
+    // top-level tasks run closest date first; the groups follow their first task.
+    const groups = await page.getByTestId("grid-group").evaluateAll((sections) =>
+      sections.map((section) =>
+        [...section.querySelectorAll('[data-testid="grid-row"][data-depth="0"]')]
+          .filter((row) => !row.querySelector('[aria-label="Mark as not done"]'))
+          .map((row) => (row.textContent ?? "").match(/(\d{2})\/(\d{2})\/(\d{4})/))
+          .filter((match): match is RegExpMatchArray => Boolean(match))
+          .map((match) => `${match[3]}-${match[2]}-${match[1]}`),
+      ),
     );
-    expect(dues.length).toBeGreaterThan(3);
-    expect([...dues].sort()).toEqual(dues);
+    expect(groups.length).toBeGreaterThan(1);
+    for (const dues of groups) expect([...dues].sort()).toEqual(dues);
+    const firsts = groups.filter((dues) => dues.length).map((dues) => dues[0]);
+    expect([...firsts].sort()).toEqual(firsts);
   });
 
   test("project details edit in place; only Leadership can add a client from the dropdown", async ({ page }) => {

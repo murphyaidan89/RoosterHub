@@ -20,7 +20,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const active = projects.filter((row) => row.stage !== "wrapped");
 
   const projectFields = [
-    f.text("name", "Project", { width: "18rem" }),
+    f.text("name", "Project", { width: "20rem" }),
     f.ref("clientId", "Client", names.clients),
     f.sel("stage", "Stage", "projectStage"),
     f.sel("health", "Health", "health"),
@@ -82,6 +82,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       )}
       {(tab === "tasks" || tab === "mine") && (
         <TableBlock
+          key={tab}
           hub={hub}
           table="tasks"
           tableKey={tab === "mine" ? "tasks:mine" : "tasks"}
@@ -90,6 +91,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           fields={taskFields(names)}
           views={["grid", "kanban", "calendar", "gantt", "form"]}
           defaultView="grid"
+          defaultGroupBy="projectId"
           canCreate
           createLabel="New task"
           createDefaults={{ status: "todo", priority: "normal", phase: "pre_production", ...(tab === "mine" ? { assigneeId: hub.user.id } : {}) }}
@@ -99,7 +101,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           endField="due"
           presets={[
             { name: "Open tasks", config: { filters: { status: "todo" } } },
-            { name: "Blocked", config: { filters: { status: "blocked" } } },
+            { name: "Stuck", config: { filters: { status: "blocked" } } },
             { name: "By project", config: { view: "grid", groupBy: "projectId" } },
           ]}
         />

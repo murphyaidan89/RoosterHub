@@ -5,7 +5,9 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Circle, CircleCheck, Cor
 
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
+import { optionsFor, optionTone, type Tone } from "@/lib/labels";
 import { fieldOptions, useCreateFor } from "./field-input";
+import { TONE_BAR, TONE_GROUP } from "./pill";
 import { InlineCell } from "./inline-cell";
 import type { FieldDef } from "./types";
 import { groupRows } from "./views";
@@ -46,6 +48,7 @@ export function GridView({
   quickAdd,
   selected,
   onSelect,
+  summaryKey,
 }: {
   rows: Row[];
   allRows: Row[];
@@ -66,12 +69,16 @@ export function GridView({
   quickAdd?: QuickAdd;
   selected: Set<string>;
   onSelect: (ids: string[], on: boolean) => void;
+  /** A status-style field summarised as a colour bar at the foot of each group. */
+  summaryKey?: string;
 }) {
   const visible = fields.filter((field) => !field.hidden);
   const groups = useMemo(() => groupRows(rows, groupBy), [rows, groupBy]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [addingUnder, setAddingUnder] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [foldedGroups, setFoldedGroups] = useState<Set<string>>(new Set());
+  const summaryField = summaryKey ? fields.find((field) => field.key === summaryKey && field.type === "select" && field.options) : undefined;
   const selectable = canEdit;
   const columns = visible.length + (selectable ? 1 : 0) + (canEdit ? 1 : 0);
 
@@ -89,7 +96,7 @@ export function GridView({
   const allIds = rows.map((row) => String(row.id));
   const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id));
 
-  const renderTree = (groupRowsList: Row[], groupValues: Row) => {
+  const renderTree = (groupRowsList: Row[], groupValues: Row, bar: string) => {
     const ids = new Set(groupRowsList.map((row) => String(row.id)));
     const children = new Map<string, Row[]>();
     const tops: Row[] = [];
@@ -102,7 +109,7 @@ export function GridView({
     const walk = (row: Row, depth: number) => {
       const id = String(row.id);
       const kids = children.get(id) ?? [];
-      out.push(renderRow(row, depth, kids.length > 0));
+      out.push(renderRow(row, depth, kids.length > 0, bar));
       if (!collapsed.has(id)) {
         for (const kid of kids) walk(kid, depth + 1);
         if (addingUnder === id && quickAdd) {
@@ -126,6 +133,7 @@ export function GridView({
               }
               onError={onError}
               leadingCells={selectable ? 1 : 0}
+              bar={bar}
             />,
           );
         }
@@ -144,13 +152,14 @@ export function GridView({
           onAdd={(values) => quickAdd.onAdd({ ...groupValues, ...values })}
           onError={onError}
           leadingCells={selectable ? 1 : 0}
+          bar={bar}
         />,
       );
     }
     return out;
   };
 
-  const renderRow = (row: Row, depth: number, hasKids: boolean) => {
+  const renderRow = (row: Row, depth: number, hasKids: boolean, bar: string) => {
     const id = String(row.id);
     const done = completeToggle ? row[completeToggle.key] === completeToggle.done : false;
     const kids = childrenAll.get(id) ?? [];
@@ -165,7 +174,7 @@ export function GridView({
         data-depth={depth}
       >
         {selectable && (
-          <td className="w-8 pl-3 align-middle">
+          <td className={cn("w-8 border-l-4 pl-2 align-middle", bar)}>
             <input
               type="checkbox"
               aria-label="Select row"
@@ -178,7 +187,16 @@ export function GridView({
         {visible.map((field) => {
           const isTitle = field.key === titleField;
           return (
-            <td key={field.key} className={cn("px-3 align-middle", compact ? "py-1" : "py-1.5", !isTitle && field.type !== "longtext" && "whitespace-nowrap", isTitle && "min-w-64")}>
+            <td
+              key={field.key}
+              className={cn(
+                "overflow-hidden border-r border-border/60 align-middle last:border-r-0",
+                isBlock(field) ? "h-9 w-36 p-0" : cn("px-3", compact ? "py-1" : "py-1.5"),
+                !isTitle && field.type !== "longtext" && "whitespace-nowrap",
+                isTitle && "min-w-64",
+                isTitle && !selectable && cn("border-l-4", bar),
+              )}
+            >
               {isTitle ? (
                 <div className="flex min-w-0 items-center gap-1" style={{ paddingLeft: `${depth * 1.4}rem` }}>
                   {parentField && (
@@ -264,7 +282,15 @@ export function GridView({
                   )}
                 </div>
               ) : (
-                <InlineCell field={field} value={row[field.key]} canEdit={canEdit} onSave={(value) => onPatch(row, field.key, value)} onError={onError} placeholder="—" />
+                <InlineCell
+                  field={field}
+                  value={row[field.key]}
+                  canEdit={canEdit}
+                  onSave={(value) => onPatch(row, field.key, value)}
+                  onError={onError}
+                  placeholder="—"
+                  block={isBlock(field)}
+                />
               )}
             </td>
           );
@@ -307,49 +333,141 @@ export function GridView({
     );
   };
 
+  const headerRow = (key: string) => (
+    <tr key={`head-${key}`} className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
+      {selectable && (
+        <th className="w-9 pl-3">
+          <input
+            type="checkbox"
+            aria-label="Select all"
+            className="size-3.5 accent-[var(--foreground)]"
+            checked={allSelected}
+            onChange={(event) => onSelect(allIds, event.target.checked)}
+          />
+        </th>
+      )}
+      {visible.map((field) => (
+        <th
+          key={field.key}
+          className={cn("whitespace-nowrap border-r border-border/60 px-3 font-medium last:border-r-0", compact ? "py-1.5" : "py-2", isBlock(field) && "text-center")}
+          style={{ width: columnWidth(field, titleField) }}
+        >
+          <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => onSort(field.key)}>
+            {field.label}
+            {sort?.key === field.key && (sort.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+          </button>
+        </th>
+      ))}
+      {canEdit && <th className="w-20" aria-label="Actions" />}
+    </tr>
+  );
+
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card" data-testid="grid-view">
-      <table className="w-full min-w-[40rem] border-collapse text-sm">
-        <thead>
-          <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-            {selectable && (
-              <th className="w-8 pl-3">
-                <input
-                  type="checkbox"
-                  aria-label="Select all"
-                  className="size-3.5 accent-[var(--foreground)]"
-                  checked={allSelected}
-                  onChange={(event) => onSelect(allIds, event.target.checked)}
-                />
-              </th>
+    <div className="flex flex-col gap-6" data-testid="grid-view">
+      {groups.map((group, index) => {
+        const groupValues: Row = groupBy && group.key !== "__none" && groupBy.type !== "tags" ? { [groupBy.key]: group.key } : {};
+        const tone = groupTone(groupBy, group.key, index);
+        const colours = TONE_GROUP[tone];
+        const folded = foldedGroups.has(group.key);
+        return (
+          <section key={group.key} className="flex flex-col gap-1.5" data-testid="grid-group">
+            {groupBy && (
+              <button
+                type="button"
+                className={cn("flex w-fit items-center gap-1.5 text-sm font-semibold", colours.text)}
+                aria-expanded={!folded}
+                onClick={() =>
+                  setFoldedGroups((current) => {
+                    const next = new Set(current);
+                    if (next.has(group.key)) next.delete(group.key);
+                    else next.add(group.key);
+                    return next;
+                  })
+                }
+              >
+                {folded ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+                {group.label}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {group.rows.length} {group.rows.length === 1 ? (quickAdd?.noun ?? "item") : `${quickAdd?.noun ?? "item"}s`}
+                </span>
+              </button>
             )}
-            {visible.map((field) => (
-              <th key={field.key} className={cn("whitespace-nowrap px-3 font-medium", compact ? "py-2" : "py-2.5")} style={{ width: field.width }}>
-                <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => onSort(field.key)}>
-                  {field.label}
-                  {sort?.key === field.key && (sort.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-                </button>
-              </th>
-            ))}
-            {canEdit && <th className="w-16" aria-label="Actions" />}
-          </tr>
-        </thead>
-        {groups.map((group) => {
-          const groupValues: Row = groupBy && group.key !== "__none" && groupBy.type !== "tags" ? { [groupBy.key]: group.key } : {};
-          return (
-            <tbody key={group.key}>
-              {groupBy && (
-                <tr className="border-b bg-muted/20">
-                  <td colSpan={columns} className="px-3 py-2 text-xs font-semibold">
-                    {group.label} <span className="font-normal text-muted-foreground">· {group.rows.length}</span>
-                  </td>
-                </tr>
-              )}
-              <Fragment>{renderTree(group.rows, groupValues)}</Fragment>
-            </tbody>
-          );
-        })}
-      </table>
+            {folded ? (
+              <div className={cn("flex items-center justify-between gap-3 rounded-md border border-l-4 bg-card px-3 py-2 text-xs text-muted-foreground", colours.border)}>
+                <span>{group.rows.length} hidden</span>
+                {summaryField && <SummaryBar field={summaryField} rows={group.rows} />}
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border bg-card">
+                <table className="w-full min-w-max table-fixed border-collapse text-sm">
+                  <thead>{headerRow(group.key)}</thead>
+                  <tbody>
+                    <Fragment>{renderTree(group.rows, groupValues, colours.border)}</Fragment>
+                  </tbody>
+                  {summaryField && group.rows.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t">
+                        {selectable && <td />}
+                        {visible.map((field) => (
+                          <td key={field.key} className="px-1 py-1.5">
+                            {field.key === summaryField.key && <SummaryBar field={summaryField} rows={group.rows} />}
+                          </td>
+                        ))}
+                        {canEdit && <td />}
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Fixed column widths, so every group's table lines up like one board. */
+function columnWidth(field: FieldDef, titleField: string): string | undefined {
+  if (field.width) return field.width;
+  if (field.key === titleField) return "20rem";
+  if (field.person) return "11rem";
+  if (field.type === "date") return "8.5rem";
+  if (field.type === "select") return "9.5rem";
+  if (field.type === "ref") return "12rem";
+  if (field.type === "number" || field.type === "bool") return "6rem";
+  return "11rem";
+}
+
+/** Status-style select fields fill their whole cell with colour, as in Monday.com. */
+function isBlock(field: FieldDef): boolean {
+  return field.type === "select" && Boolean(field.options) && optionsFor(field.options!).some((option) => option.tone && option.tone !== "neutral");
+}
+
+const GROUP_CYCLE: Tone[] = ["info", "accent", "good", "bad", "warn", "neutral"];
+
+/** A group's colour: its option's own colour, or the next in a fixed cycle. */
+function groupTone(field: FieldDef | null, key: string, index: number): Tone {
+  if (!field) return "info";
+  if (field.options && key !== "__none") {
+    const tone = optionTone(field.options, key);
+    if (tone !== "neutral" && tone !== "muted") return tone;
+  }
+  return GROUP_CYCLE[index % GROUP_CYCLE.length];
+}
+
+/** The colour bar at the foot of a group: how many rows are at each status. */
+function SummaryBar({ field, rows }: { field: FieldDef; rows: Row[] }) {
+  const options = optionsFor(field.options!);
+  const total = rows.length;
+  if (!total) return null;
+  const counts = options.map((option) => ({ ...option, count: rows.filter((row) => row[field.key] === option.value).length })).filter((option) => option.count > 0);
+  const title = counts.map((option) => `${option.label}: ${option.count}`).join(", ");
+  return (
+    <div className="flex h-5 min-w-28 overflow-hidden rounded-sm" title={title} aria-label={`${field.label}: ${title}`} role="img" data-testid="status-summary">
+      {counts.map((option) => (
+        <span key={option.value} className={TONE_BAR[option.tone ?? "neutral"]} style={{ width: `${(option.count / total) * 100}%` }} />
+      ))}
     </div>
   );
 }
@@ -366,6 +484,7 @@ export function QuickAddRow({
   onCancel,
   autoFocus,
   leadingCells,
+  bar,
 }: {
   columns: number;
   depth: number;
@@ -377,6 +496,8 @@ export function QuickAddRow({
   onCancel?: () => void;
   autoFocus?: boolean;
   leadingCells: number;
+  /** The group's colour bar down the left edge. */
+  bar?: string;
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -402,8 +523,8 @@ export function QuickAddRow({
 
   return (
     <tr className="border-b last:border-b-0" data-testid="quick-add-row">
-      {leadingCells > 0 && <td />}
-      <td colSpan={columns - leadingCells} className="px-3 py-1">
+      {leadingCells > 0 && <td className={cn("border-l-4 opacity-50", bar)} />}
+      <td colSpan={columns - leadingCells} className={cn("px-3 py-1", leadingCells === 0 && cn("border-l-4", bar))}>
         <div className="flex flex-wrap items-center gap-2" style={{ paddingLeft: `${depth * 1.4 + (depth ? 1.5 : 0)}rem` }}>
           <Plus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <input
@@ -422,7 +543,7 @@ export function QuickAddRow({
             onBlur={() => {
               if (!text.trim()) onCancel?.();
             }}
-            placeholder={`Add ${noun}: type a name and press Enter`}
+            placeholder={`Add ${noun}`}
             aria-label={`Add ${noun}`}
             className="h-7 min-w-48 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
           />

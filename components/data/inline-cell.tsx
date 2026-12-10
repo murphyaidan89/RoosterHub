@@ -5,8 +5,10 @@ import { useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 
 import { Combobox } from "@/components/ui/combobox";
+import { optionLabel, optionTone } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { Cell } from "./format";
+import { TONE_BLOCK } from "./pill";
 import { fieldOptions, useCreateFor } from "./field-input";
 import type { FieldDef } from "./types";
 
@@ -33,6 +35,7 @@ export function InlineCell({
   placeholder,
   emphasis,
   multiline,
+  block,
 }: {
   field: FieldDef;
   value: unknown;
@@ -46,6 +49,8 @@ export function InlineCell({
   emphasis?: boolean;
   /** Show long text in full (drawer, panels) rather than clipped (grid). */
   multiline?: boolean;
+  /** Monday-style: the whole cell is the status colour (select fields only). */
+  block?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const { onCreate, noun } = useCreateFor(field, onError);
@@ -89,6 +94,41 @@ export function InlineCell({
       node
     );
 
+  if (block && field.type === "select" && field.options) {
+    const tone = empty ? "muted" : optionTone(field.options, String(value));
+    const blockNode = (
+      <span
+        className={cn(
+          "flex h-full min-h-9 w-full items-center justify-center whitespace-nowrap px-2 text-center text-xs font-medium transition-[filter]",
+          empty ? "bg-muted/60 text-muted-foreground" : TONE_BLOCK[tone],
+          editable && "cursor-pointer hover:brightness-110",
+        )}
+      >
+        {empty ? "" : optionLabel(field.options, String(value))}
+      </span>
+    );
+    if (!editable) return blockNode;
+    return (
+      <Combobox
+        options={fieldOptions(field)}
+        value={empty ? null : String(value)}
+        onChange={(next) => {
+          if (next !== (empty ? null : String(value))) onSave(next);
+        }}
+        onCreate={onCreate}
+        createNoun={noun}
+        allowClear={!field.required}
+        pills
+        align="center"
+        trigger={
+          <button type="button" className="block h-full w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" aria-label={`Change ${field.label.toLowerCase()}`} onClick={(event) => event.stopPropagation()}>
+            {blockNode}
+          </button>
+        }
+      />
+    );
+  }
+
   if (!editable) return <div className={cn("min-w-0", emphasis && "font-medium", className)}>{shown}</div>;
 
   if (field.type === "select" || field.type === "ref") {
@@ -104,8 +144,8 @@ export function InlineCell({
         allowClear={!field.required}
         pills={field.type === "select"}
         trigger={
-          <button type="button" className={cn(shell, className)} aria-label={`Change ${field.label.toLowerCase()}`} onClick={(event) => event.stopPropagation()}>
-            {shown}
+          <button type="button" className={cn(shell, "overflow-hidden", className)} aria-label={`Change ${field.label.toLowerCase()}`} onClick={(event) => event.stopPropagation()}>
+            <span className="block min-w-0 truncate">{shown}</span>
           </button>
         }
       />

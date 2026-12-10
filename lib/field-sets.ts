@@ -18,7 +18,7 @@ export type Names = {
 export const taskFields = (n: Names, withProject = true): FieldDef[] =>
   inForm(
     [
-      f.text("title", "Task", { width: "20rem" }),
+      f.text("title", "Task", { width: "22rem" }),
       ...(withProject ? [f.ref("projectId", "Project", n.projects, "/projects/{id}")] : []),
       f.sel("status", "Status", "taskStatus"),
       f.sel("phase", "Phase", "phase"),

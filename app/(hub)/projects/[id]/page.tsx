@@ -242,6 +242,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           titleField="title"
           views={["grid", "kanban", "gantt", "calendar", "form"]}
           defaultView="grid"
+          defaultGroupBy="phase"
           kanbanField="status"
           dateField="due"
           startField="start"

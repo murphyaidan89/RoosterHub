@@ -31,9 +31,12 @@ import { CalendarView, FormView, GalleryView, GanttView, KanbanView } from "./vi
 /** Linked fields whose dropdown can add a new record by name. */
 const REF_TABLES: Record<string, TableName> = { clientId: "clients", locationId: "locations", contactId: "contacts" };
 
+/** Linked fields that hold a person, shown with an avatar. */
+const PERSON_KEYS = new Set(["assigneeId", "producerId", "editorId", "ownerId", "internalApprovedBy", "internalSignedOffBy", "userId"]);
+
 const VIEW_META: Record<ViewKind, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
-  grid: { label: "Grid", icon: Rows3 },
-  kanban: { label: "Board", icon: Columns3 },
+  grid: { label: "Main table", icon: Rows3 },
+  kanban: { label: "Kanban", icon: Columns3 },
   calendar: { label: "Calendar", icon: CalendarDays },
   gantt: { label: "Timeline", icon: GanttChart },
   gallery: { label: "Gallery", icon: LayoutGrid },
@@ -77,7 +80,7 @@ export function DataView(props: DataViewProps) {
         const refTable = field.refTable ?? (field.type === "ref" ? REF_TABLES[field.key] : undefined);
         const creatable =
           canEdit && ((field.type === "select" && isExtendable(field.options)) || (field.type === "ref" && Boolean(refTable) && creatableTables.includes(refTable!)));
-        return { ...field, refTable, creatable };
+        return { ...field, refTable, creatable, person: field.person ?? (field.type === "ref" && PERSON_KEYS.has(field.key)) };
       }),
     [props.fields, canEdit, creatableTables],
   );
@@ -94,7 +97,7 @@ export function DataView(props: DataViewProps) {
   const [view, setView] = useState<ViewKind>(props.defaultView ?? available[0] ?? "grid");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
-  const [groupBy, setGroupBy] = useState<string | null>(null);
+  const [groupBy, setGroupBy] = useState<string | null>(props.defaultGroupBy ?? null);
   const [sort, setSort] = useState<ViewConfig["sort"]>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -493,6 +496,7 @@ export function DataView(props: DataViewProps) {
           quickAdd={canEdit && canCreate ? { noun, onAdd: quickCreate, missing: missingForQuickAdd } : undefined}
           selected={selected}
           onSelect={selectToggle}
+          summaryKey={kanbanField}
         />
       ) : view === "kanban" && kanban ? (
         <KanbanView

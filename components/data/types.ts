@@ -31,6 +31,8 @@ export type FieldDef = {
   refHref?: string;
   /** For ref: the table it links to, so a dropdown can add a new one by name. */
   refTable?: TableName;
+  /** For ref: the linked record is a person, shown with an avatar. */
+  person?: boolean;
   /** Set by the table: the person may add a new option / linked record here. */
   creatable?: boolean;
   editable?: boolean;
@@ -81,6 +83,8 @@ export type DataViewProps = {
   /** Comments in the drawer visible to clients too. */
   clientComments?: boolean;
   compact?: boolean;
+  /** Group the table by this field until the person picks another (Monday-style groups). */
+  defaultGroupBy?: string;
   /** Closest-date-first ordering (lib/order.ts) unless a column sort is picked. */
   order?: NearestOrder;
   /** The column that makes a row a subtask of another (tasks: parentId). */

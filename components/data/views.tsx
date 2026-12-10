@@ -29,7 +29,9 @@ export function groupRows(rows: Row[], field: FieldDef | null): { key: string; l
       map.set(key, [...(map.get(key) ?? []), row]);
     }
   }
-  const order = field.options ? optionsFor(field.options).map((option) => option.value) : [...map.keys()].sort();
+  // Option lists keep their own order; anything else (a project, a person)
+  // follows the rows, so the group with the closest date comes first.
+  const order = field.options ? optionsFor(field.options).map((option) => option.value) : [...map.keys()];
   const keys = [...order.filter((key) => map.has(key)), ...[...map.keys()].filter((key) => !order.includes(key))];
   return keys.map((key) => ({
     key,
