@@ -1,5 +1,7 @@
 /**
- * Weather behind an adapter (CLAUDE.md rule 4). The mock gives a stable,
+ * Weather behind an adapter (CLAUDE.md rule 4). Live forecasts come from
+ * Open-Meteo, which is free and needs no key (WEATHER_PROVIDER=mock turns it
+ * off). If Open-Meteo can't be reached the mock answers instead. The mock gives a stable,
  * believable forecast per place and date, so the calendar, the 72h/24h
  * checks and the call sheet work with no key. Beyond 14 days it returns
  * typical weather for the date and place, clearly labelled.
@@ -61,7 +63,119 @@ export const mockWeather: WeatherAdapter = {
   },
 };
 
+const WMO: Record<number, { summary: string; icon: DayForecast["icon"] }> = {
+  0: { summary: "Clear and bright", icon: "sun" },
+  1: { summary: "Mainly clear", icon: "sun" },
+  2: { summary: "Sunny spells", icon: "cloud-sun" },
+  3: { summary: "Overcast", icon: "cloud" },
+  45: { summary: "Fog", icon: "cloud" },
+  48: { summary: "Freezing fog", icon: "cloud" },
+  51: { summary: "Light drizzle", icon: "rain" },
+  53: { summary: "Drizzle", icon: "rain" },
+  55: { summary: "Heavy drizzle", icon: "rain" },
+  56: { summary: "Freezing drizzle", icon: "rain" },
+  57: { summary: "Freezing drizzle", icon: "rain" },
+  61: { summary: "Light rain", icon: "rain" },
+  63: { summary: "Rain", icon: "rain" },
+  65: { summary: "Heavy rain", icon: "rain" },
+  66: { summary: "Freezing rain", icon: "rain" },
+  67: { summary: "Freezing rain", icon: "rain" },
+  71: { summary: "Light snow", icon: "cloud" },
+  73: { summary: "Snow", icon: "cloud" },
+  75: { summary: "Heavy snow", icon: "cloud" },
+  77: { summary: "Snow grains", icon: "cloud" },
+  80: { summary: "Light showers", icon: "rain" },
+  81: { summary: "Showers", icon: "rain" },
+  82: { summary: "Heavy showers", icon: "rain" },
+  85: { summary: "Snow showers", icon: "cloud" },
+  86: { summary: "Heavy snow showers", icon: "cloud" },
+  95: { summary: "Thunderstorms", icon: "rain" },
+  96: { summary: "Thunderstorms with hail", icon: "rain" },
+  99: { summary: "Thunderstorms with hail", icon: "rain" },
+};
+
+type OpenMeteoDaily = {
+  time: string[];
+  weather_code?: (number | null)[];
+  temperature_2m_max?: (number | null)[];
+  precipitation_probability_max?: (number | null)[];
+  precipitation_sum?: (number | null)[];
+  wind_speed_10m_max?: (number | null)[];
+  sunrise?: (string | null)[];
+  sunset?: (string | null)[];
+};
+
+const hhmm = (iso: string | null | undefined) => (iso ? iso.slice(11, 16) : "");
+const minus = (time: string, minutes: number) => {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m - minutes;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
+
+/** Turns one day of Open-Meteo data into the hub's forecast shape (exported for tests). */
+export function fromOpenMeteo(daily: OpenMeteoDaily, date: string, kind: DayForecast["kind"]): DayForecast | null {
+  const i = daily.time.indexOf(date);
+  if (i < 0) return null;
+  const code = daily.weather_code?.[i] ?? 3;
+  const wmo = WMO[code] ?? { summary: "Mixed", icon: "cloud" as const };
+  const windMph = Math.round(daily.wind_speed_10m_max?.[i] ?? 0);
+  // Past days have rainfall, not a probability: treat a wet day (1 mm+) as likely rain.
+  const rainPct =
+    daily.precipitation_probability_max?.[i] != null
+      ? Math.round(daily.precipitation_probability_max[i]!)
+      : (daily.precipitation_sum?.[i] ?? 0) >= 5 ? 80 : (daily.precipitation_sum?.[i] ?? 0) >= 1 ? 55 : (daily.precipitation_sum?.[i] ?? 0) > 0 ? 25 : 5;
+  const sunrise = hhmm(daily.sunrise?.[i]);
+  const sunset = hhmm(daily.sunset?.[i]);
+  const icon = windMph > 20 && wmo.icon !== "rain" ? "wind" : wmo.icon;
+  const summary = windMph > 20 && wmo.icon !== "rain" ? `${wmo.summary}, windy` : wmo.summary;
+  return {
+    date,
+    kind,
+    summary: kind === "typical" ? `Typically: ${summary.toLowerCase()} (same date last year)` : summary,
+    icon,
+    tempC: Math.round(daily.temperature_2m_max?.[i] ?? 0),
+    rainPct,
+    windMph,
+    sunrise,
+    sunset,
+    goldenHour: sunset ? `${minus(sunset, 60)}–${sunset}` : "",
+  };
+}
+
+const DAILY = "weather_code,temperature_2m_max,wind_speed_10m_max,sunrise,sunset";
+
+async function getJson(url: string): Promise<{ daily?: OpenMeteoDaily } | null> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(4000), next: { revalidate: 60 * 60 } } as RequestInit);
+  if (!response.ok) return null;
+  return (await response.json()) as { daily?: OpenMeteoDaily };
+}
+
+export const openMeteoWeather: WeatherAdapter = {
+  live: true,
+  async forecast(place, date, today) {
+    const days = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+    const where = `latitude=${place.lat.toFixed(4)}&longitude=${place.lng.toFixed(4)}&wind_speed_unit=mph&timezone=Europe%2FDublin`;
+    try {
+      if (days >= 0 && days <= 15) {
+        const data = await getJson(`https://api.open-meteo.com/v1/forecast?${where}&daily=${DAILY},precipitation_probability_max&start_date=${date}&end_date=${date}`);
+        const day = data?.daily && fromOpenMeteo(data.daily, date, "forecast");
+        if (day) return day;
+      } else {
+        // Too far out (or in the past) for a forecast: what the same date was like last year.
+        const lastYear = `${Number(date.slice(0, 4)) - (days > 15 ? 1 : 0)}${date.slice(4)}`;
+        const data = await getJson(`https://archive-api.open-meteo.com/v1/archive?${where}&daily=${DAILY},precipitation_sum&start_date=${lastYear}&end_date=${lastYear}`);
+        const day = data?.daily && fromOpenMeteo(data.daily, lastYear, days > 15 ? "typical" : "forecast");
+        if (day) return { ...day, date };
+      }
+    } catch (error) {
+      console.error("Open-Meteo unavailable; using the built-in forecast", error);
+    }
+    return mockWeather.forecast(place, date, today);
+  },
+};
+
 export function getWeatherAdapter(): WeatherAdapter {
-  // A live provider (e.g. Met Éireann or OpenWeather) plugs in here when WEATHER_API_KEY is set.
-  return mockWeather;
+  const provider = (process.env.WEATHER_PROVIDER ?? "open-meteo").trim().toLowerCase();
+  if (provider === "mock" || process.env.NODE_ENV === "test") return mockWeather;
+  return openMeteoWeather;
 }

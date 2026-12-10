@@ -47,6 +47,10 @@ export async function runDaily(now = new Date()) {
       recommendation: breached ? (day.backupDate ? `Move to the backup date, ${formatDate(day.backupDate)}.` : "Limits breached; no backup date set.") : "Go ahead.",
       action: breached ? "alerted" : "none",
     });
+    if (breached) {
+      const { getChatAdapter, hubUrl } = await import("@/integrations/chat");
+      await getChatAdapter().post(`Weather over limits for ${day.location} on ${formatDate(day.date)}: ${forecast.summary.toLowerCase()}, rain ${forecast.rainPct}%, wind ${forecast.windMph} mph.\n${hubUrl(`/production/${day.id}`)}`);
+    }
     if (breached && project?.producerId) {
       await store.systemInsert(actor, "notifications", { userId: project.producerId, kind: "weather", title: `Weather over limits for ${day.location} on ${formatDate(day.date)}`, body: "Open the shoot day and run a weather check to draft the move.", href: `/production/${day.id}`, readAt: null, aiGenerated: true });
     }

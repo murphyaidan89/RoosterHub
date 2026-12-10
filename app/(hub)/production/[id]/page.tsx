@@ -153,7 +153,14 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
         <Panel title="Call sheet" description={latestSheet ? `Version ${latestSheet.version}${latestSheet.sentAt ? `, sent ${formatDateTime(latestSheet.sentAt)}` : ", not sent yet"}` : "Not started."} href="/approvals" hrefLabel="Approvals">
           {latestSheet ? (
             <div className="flex flex-col gap-3 text-sm">
-              {latestSheet.notes && <p className="text-muted-foreground">{latestSheet.notes}</p>}
+              {latestSheet.notes?.startsWith("CALL SHEET") ? (
+                <details className="rounded-md border bg-muted/30 p-3" open={latestSheet.status === "draft"}>
+                  <summary className="cursor-pointer text-xs font-medium text-muted-foreground">The call sheet</summary>
+                  <pre className="mt-2 max-h-[28rem] overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{latestSheet.notes}</pre>
+                </details>
+              ) : (
+                latestSheet.notes && <p className="text-muted-foreground">{latestSheet.notes}</p>
+              )}
               {sheetConfirmations.length > 0 ? (
                 <>
                   <span className="text-xs font-medium text-muted-foreground">

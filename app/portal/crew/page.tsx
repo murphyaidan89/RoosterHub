@@ -67,6 +67,12 @@ export default async function Page() {
                           Version {sheet?.version} · call {day?.callTime}
                         </span>
                       </span>
+                      {sheet?.notes?.startsWith("CALL SHEET") && (
+                        <details className="basis-full">
+                          <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Read the call sheet</summary>
+                          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-relaxed">{sheet.notes}</pre>
+                        </details>
+                      )}
                       <ActionButton action={confirmCallSheet.bind(null, row.id)} label="I've read it" variant="default" />
                     </li>
                   );

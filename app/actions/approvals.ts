@@ -37,7 +37,15 @@ export async function decideApproval(input: z.input<typeof decisionSchema>): Pro
     });
 
     let message = "Rejected. Nothing was sent or changed.";
-    if (parsed.decision === "approve") message = await applyApproval(decided, actor);
+    if (parsed.decision === "approve") {
+      try {
+        message = await applyApproval(decided, actor);
+      } catch (error) {
+        // Put it back in the queue so nothing is lost (e.g. the email provider was down).
+        await store.update(actor, "approvals", approval.id, { status: "pending", decidedBy: null, decidedAt: null, payload: approval.payload }).catch(() => undefined);
+        throw error;
+      }
+    }
     else await rejectApproval(decided, actor);
 
     if (approval.runId) {

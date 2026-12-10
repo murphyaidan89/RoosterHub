@@ -4,6 +4,7 @@ import { backupNow, logRestoreTest, restoreStartingRecords } from "@/app/actions
 import { fillMondayWithDemo, syncFromMonday } from "@/app/actions/monday";
 import { AGENTS } from "@/agents";
 import { AgentControls } from "@/components/admin/agent-controls";
+import { IntegrationCard } from "@/components/admin/integration-card";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { Empty, List, ListRow, Meter, Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
@@ -18,16 +19,28 @@ import { formatDate, formatDateTime, isoInDays } from "@/lib/dates";
 import { getStore } from "@/lib/db";
 import { f } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
-import { liveStatus } from "@/lib/integrations-status";
+import { integrationCatalog } from "@/lib/integrations/catalog";
 import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Admin" };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+const CONNECT_RESULTS: Record<string, string> = {
+  connected: "is connected.",
+  cancelled: "wasn't connected: the sign-in was cancelled.",
+  "not-configured": "isn't set up yet. Add its keys in Vercel first (steps on its card).",
+  "no-organisation": "connected, but no organisation was picked. Press Connect again and choose one.",
+  "no-account": "connected, but no Frame.io account was found for that Adobe ID.",
+  error: "couldn't connect. Check the redirect address in its developer settings matches the one on its card, then try again.",
+};
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; frameio?: string; xero?: string }> }) {
   const hub = await staffHub();
   const blocked = guardSection(hub, "admin");
   if (blocked) return blocked;
-  const { tab = "agents" } = await searchParams;
+  const params = await searchParams;
+  const { tab = "agents" } = params;
+  const catalog = tab === "integrations" ? await integrationCatalog() : [];
+  const connectResult = params.frameio ? `Frame.io ${CONNECT_RESULTS[params.frameio] ?? "returned."}` : params.xero ? `Xero ${CONNECT_RESULTS[params.xero] ?? "returned."}` : null;
   const names = await lookups(hub);
   const [settings, runs, integrations, profiles, backups, restoreTests] = await Promise.all([
     hub.load("agentSettings"),
@@ -114,25 +127,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {tab === "log" && <ApprovalLog hub={hub} />}
 
       {tab === "integrations" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <MondayPanel lastSyncAt={integrations.find((row) => row.key === "monday")?.lastSyncAt ?? null} error={integrations.find((row) => row.key === "monday")?.error ?? null} />
-          {integrations.filter((row) => row.key !== "monday").map((row) => {
-            const status = liveStatus(row);
-            return (
-              <Card key={row.id} className="flex flex-col gap-2 p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold">{row.name}</h3>
-                  <StatusPill set="integrationStatus" value={status} />
-                </div>
-                <p className="text-sm text-muted-foreground">{row.purpose}</p>
-                <p className="text-xs text-muted-foreground">
-                  {status === "connected"
-                    ? `Connected${row.lastSyncAt ? `, last sync ${formatDateTime(row.lastSyncAt)}` : ""}.`
-                    : `Runs on the hub's built-in data until connected. Needs ${row.envKeys.map((key) => key).join(", ")} in the Vercel settings.`}
-                </p>
-              </Card>
-            );
-          })}
+        <div className="flex flex-col gap-4">
+          {connectResult && <p className="rounded-md border bg-muted/40 p-3 text-sm" data-testid="integration-result">{connectResult}</p>}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {catalog.map((entry) => (
+              <IntegrationCard key={entry.key} entry={entry} />
+            ))}
+            <MondayPanel lastSyncAt={integrations.find((row) => row.key === "monday")?.lastSyncAt ?? null} error={integrations.find((row) => row.key === "monday")?.error ?? null} />
+          </div>
         </div>
       )}
 

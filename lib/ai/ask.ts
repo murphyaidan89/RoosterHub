@@ -18,7 +18,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const words = (text: string) => text.toLowerCase().split(/[^a-z0-9áéíóú']+/).filter((word) => word.length > 2);
 const STOP = new Set(["what", "when", "where", "who", "the", "and", "are", "for", "this", "that", "with", "have", "has", "our", "any", "how", "much", "many", "next", "week", "show", "list", "tell", "about", "there", "does", "due"]);
 
-export async function answerQuestion(actor: Actor, question: string): Promise<{ text: string; sources: Source[]; context: string }> {
+export async function answerQuestion(actor: Actor, question: string): Promise<{ text: string; sources: Source[]; context: string; snapshot: string }> {
   const store = getStore();
   const viewer = actor.viewer;
   const [projects, tasks, shootDays, deliverables, invoices, crew, clients] = await Promise.all([
@@ -88,5 +88,20 @@ export async function answerQuestion(actor: Actor, question: string): Promise<{ 
   const text = lines.length
     ? lines.join("\n")
     : "I couldn't find anything on that in the records you can see. Try naming a project, client or crew role, or ask about shoots, tasks, deliverables or invoices.";
-  return { text, sources: sources.slice(0, 6), context: lines.join("\n") || "(no matching records)" };
+  // For the live model: a compact view of everything this person can see, so it can answer questions the keyword search misses.
+  const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? "";
+  const snapshot = [
+    `Today is ${formatDate(today())}. The person asking is ${viewer.role === "leadership" ? "in Leadership & Ops" : `a ${viewer.role}`}.`,
+    "PROJECTS:",
+    ...projects.slice(0, 40).map((p) => `- ${p.name} (${clientName(p.clientId)}): ${optionLabel("projectStage", p.stage)}, ${formatDate(p.startDate)} to ${formatDate(p.endDate)}. Next: ${p.nextMilestone}. Open tasks: ${tasks.filter((t) => t.projectId === p.id && t.status !== "done").length}.`),
+    "UPCOMING SHOOTS:",
+    ...shootDays.filter((d) => d.date >= today()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15).map((d) => `- ${formatDate(d.date)} ${projectName(d.projectId)} at ${d.location}, call ${d.callTime}, weather ${d.weatherRisk}`),
+    "OPEN TASKS (first 40):",
+    ...tasks.filter((t) => t.status !== "done").slice(0, 40).map((t) => `- ${t.title} (${projectName(t.projectId)}, ${t.status}${t.due ? `, due ${formatDate(t.due)}` : ""})`),
+    "DELIVERABLES IN PROGRESS:",
+    ...deliverables.filter((d) => d.status !== "delivered").slice(0, 25).map((d) => `- ${d.title} (${projectName(d.projectId)}): ${optionLabel("deliverableStatus", d.status)}, due ${formatDate(d.due)}`),
+    ...(invoices.length ? ["UNPAID INVOICES:", ...invoices.filter((i) => i.status !== "paid").slice(0, 20).map((i) => `- ${i.number} ${clientName(i.clientId)}: ${formatMoney(i.amount.amountCents, i.amount.currency)}, due ${formatDate(i.due)}, ${optionLabel("invoiceStatus", i.status)}`)] : []),
+    ...(crew.length && (viewer.role === "leadership" || viewer.role === "employee") ? ["CREW:", ...crew.slice(0, 40).map((c) => `- ${c.name}: ${c.roles.join(", ")}, ${c.baseTown}`)] : []),
+  ].join("\n");
+  return { text, sources: sources.slice(0, 6), context: lines.join("\n") || "(no matching records)", snapshot };
 }

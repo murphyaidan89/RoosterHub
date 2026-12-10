@@ -29,7 +29,7 @@ export async function signOffAndSend(deliverableId: string): Promise<Result> {
     if (!deliverable.qcPassed) throw new Error("Tick QC passed first (spelling, captions, safe areas, loudness).");
     const rounds = (await store.list(actor.viewer, "reviewRounds")).filter((row) => row.deliverableId === deliverableId);
     const round = Math.max(0, ...rounds.map((row) => row.round)) + 1;
-    const link = await getFrameioAdapter().createReviewLink(deliverable.title);
+    const link = await (await getFrameioAdapter()).createReviewLink(deliverable);
     await store.insert(actor, "reviewRounds", {
       deliverableId,
       projectId: deliverable.projectId,
@@ -113,6 +113,31 @@ export async function addReviewComment(roundId: string, timecode: string, body: 
     await store.insert(actor, "reviewComments", { roundId, projectId: round.projectId, author: user.fullName, timecode: timecode.trim() || "General", body: body.trim().slice(0, 2000), resolved: false, taskId: null });
     revalidatePath("/", "layout");
     return { ok: true, message: "Comment added." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Copies new Frame.io comments on a round's file into the hub (needs Frame.io connected). */
+export async function pullFrameioComments(roundId: string): Promise<Result> {
+  try {
+    const { user, actor } = await currentActor();
+    if (user.role !== "leadership" && user.role !== "employee") throw new PermissionError("Only the team can sync comments.");
+    const store = getStore();
+    const round = await store.get(actor.viewer, "reviewRounds", roundId);
+    if (!round) throw new Error("Review round not found.");
+    const frameio = await getFrameioAdapter();
+    if (!frameio.live) throw new Error("Connect Frame.io in Admin → Integrations to pull comments.");
+    const found = await frameio.comments(round.frameioId);
+    const existing = (await store.list(actor.viewer, "reviewComments")).filter((row) => row.roundId === roundId);
+    let added = 0;
+    for (const comment of found) {
+      if (existing.some((row) => row.body === comment.body && row.timecode === comment.timecode)) continue;
+      await store.insert(actor, "reviewComments", { roundId, projectId: round.projectId, author: comment.author, timecode: comment.timecode, body: comment.body, resolved: false, taskId: null });
+      added += 1;
+    }
+    revalidatePath("/reviews", "layout");
+    return { ok: true, message: added ? `${added} new comment${added === 1 ? "" : "s"} from Frame.io.` : "No new comments in Frame.io." };
   } catch (error) {
     return fail(error);
   }

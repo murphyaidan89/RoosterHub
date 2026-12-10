@@ -28,6 +28,8 @@ Goal: the whole site is navigable, and the core loop works end to end with zero 
 For each module in `docs/sitemap-index.md`, build every row with Phase = MVP, and swap mock adapters for real ones as keys arrive: Google Workspace (sign-in, Gmail, Calendar, Drive), Frame.io, Xero, Monday import + sync, Slack or Google Chat, Maps, weather, xAI.
 Gate: the team works in the hub instead of Monday.
 
+> 10/12/2026: real adapters for xAI (crew web search, call sheets, Ask the Hub, decks, review tasks), Open-Meteo weather, OpenStreetMap/Google place search, Resend email, Slack/Google Chat alerts, Frame.io (OAuth via Adobe) and Xero (OAuth). Each goes live when its keys are in Vercel; Admin → Integrations shows status and setup steps (`docs/setup-integrations.md`). Still mock or not built: e-signature, Drive backups, Sentry/PostHog.
+
 ## Phase 2 — Scale
 All v2 rows: portals in full, creative assist, meeting notes, estimate learning, copy and captions, compliance check, content credentials, pitch builder, portal assistant, voice notes, hub MCP server, KPI dashboards.
 Gate: leadership reviews KPI and AI ROI dashboards monthly.

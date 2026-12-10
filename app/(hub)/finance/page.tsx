@@ -41,7 +41,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const payables = freelancerInvoices.filter((row) => row.status === "submitted" || row.status === "approved");
   const month = today.slice(0, 7);
   const paidThisMonth = invoices.filter((row) => row.paidOn?.startsWith(month));
-  const lastSync = await getXeroAdapter().lastSync();
+  const xero = await getXeroAdapter();
+  const lastSync = await xero.lastSync();
 
   // Cash in over the next eight weeks: unpaid invoices by due date plus planned milestones.
   const weeks = Array.from({ length: 8 }, (_, i) => ({ start: isoInDays(i * 7), end: isoInDays(i * 7 + 6) }));
@@ -58,7 +59,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (
     <PageBody wide>
-      <PageHeader title="Finance" description={`Money in and money out. Xero is the source of truth for invoices; last sync ${formatDateTime(lastSync)}.`}>
+      <PageHeader title="Finance" description={`Money in and money out. Xero is the source of truth for invoices; ${lastSync ? `connected ${formatDateTime(lastSync)}` : "connect it in Admin → Integrations"}.`}>
         <Tabs
           base="/finance"
           active={tab}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { ExternalLink } from "lucide-react";
 
 import { draftReviewTasks } from "@/app/actions/agents";
+import { pullFrameioComments } from "@/app/actions/post";
+import { frameioConnected } from "@/integrations/frameio";
 import { Empty, Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
 import { StatusPill, TonePill } from "@/components/data/pill";
@@ -20,6 +22,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
   const { tab = "active" } = await searchParams;
   const names = await lookups(hub);
   const [rounds, comments] = await Promise.all([hub.load("reviewRounds"), hub.load("reviewComments")]);
+  const frameioLive = await frameioConnected();
   const active = rounds.filter((row) => row.status === "awaiting_client" || (row.status === "changes_requested" && !row.tasksCreated) || row.status === "internal_review");
 
   return (
@@ -52,6 +55,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                         Open in Frame.io <ExternalLink className="size-3" />
                       </a>
                     </Button>
+                    {frameioLive && <ActionButton action={pullFrameioComments.bind(null, round.id)} label="Pull comments" variant="ghost" />}
                   </div>
                   {roundComments.length > 0 ? (
                     <ul className="flex flex-col gap-1.5">

@@ -45,10 +45,32 @@ function promptFor(id: string): string {
 
 const monthStart = () => new Date().toISOString().slice(0, 7);
 
+/**
+ * Checks an agent may run (not paused, budget left) and which model it uses,
+ * before a caller spends tokens on a live call of its own.
+ */
+export async function agentReady(agentId: AgentId): Promise<{ ok: true; model: string; system: string } | { ok: false; error: string }> {
+  const config = agentConfig(agentId);
+  const store = getStore();
+  const settings = (await store.systemList("agentSettings")).find((row) => row.agent === agentId);
+  const budgetCents = settings?.monthlyBudget.amountCents ?? config.monthlyBudgetCents;
+  const spent = (await store.systemList("agentRuns")).filter((run) => run.agent === agentId && run.date.startsWith(monthStart())).reduce((sum, run) => sum + run.cost.amountCents, 0);
+  if (settings?.paused) return { ok: false, error: `${config.name} is paused. Leadership can turn it back on in Admin → Agents.` };
+  if (spent >= budgetCents) return { ok: false, error: `${config.name} has used its monthly budget, so it's paused until next month.` };
+  return { ok: true, model: settings?.model ?? config.model, system: promptFor(agentId) };
+}
+
 export async function runAgent(
   agentId: AgentId,
   actor: Actor,
-  options: { trigger: "manual" | "schedule" | "event"; inputRef: string | null; prompt: string; draft: () => AgentDraft },
+  options: {
+    trigger: "manual" | "schedule" | "event";
+    inputRef: string | null;
+    prompt: string;
+    draft: () => AgentDraft;
+    /** A live model result the caller already has (structured or web output), so the run isn't charged twice. */
+    precomputed?: { text: string; tokens: number } | null;
+  },
 ): Promise<RunResult> {
   const config = agentConfig(agentId);
   const store = getStore();
@@ -63,7 +85,9 @@ export async function runAgent(
   if (spent >= budgetCents) return { ok: false, error: `${config.name} has used its monthly budget, so it's paused until next month.` };
 
   const draft = options.draft();
-  const result = await callModel({ system: promptFor(agentId), prompt: `${options.prompt}\n\nStarting draft:\n${draft.text ?? draft.summary}`, model }, () => draft.text ?? draft.summary, config.typicalTokens);
+  const result = options.precomputed
+    ? { text: options.precomputed.text, tokens: options.precomputed.tokens || config.typicalTokens, mock: false }
+    : await callModel({ system: promptFor(agentId), prompt: `${options.prompt}\n\nStarting draft:\n${draft.text ?? draft.summary}`, model }, () => draft.text ?? draft.summary, config.typicalTokens);
   const cents = result.mock ? costCents(model, config.typicalTokens) : costCents(model, result.tokens);
   const now = new Date().toISOString();
   const agentActor: Actor = { viewer: actor.viewer, name: `${config.name} (AI)`, type: "agent" };
@@ -92,7 +116,7 @@ export async function runAgent(
   let approvalId: string | null = null;
   if (needsApproval && draft.approval) {
     const payload = { ...draft.approval.payload };
-    if (!result.mock && typeof payload.message === "string") payload.message = result.text;
+    if (!result.mock && !options.precomputed && typeof payload.message === "string") payload.message = result.text;
     const approval = await store.systemInsert(agentActor, "approvals", {
       agent: agentId,
       runId: run.id,
@@ -112,6 +136,8 @@ export async function runAgent(
     });
     approvalId = approval.id;
     await store.systemUpdate(agentActor, "agentRuns", run.id, { approvalId });
+    const { getChatAdapter, hubUrl } = await import("@/integrations/chat");
+    await getChatAdapter().post(`New in Approvals (AI draft from ${config.name}): ${draft.approval.title}\n${hubUrl("/approvals")}`);
   }
 
   // Budget alert at 80%.

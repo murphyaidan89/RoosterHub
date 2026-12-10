@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getEmailAdapter, withAiFooter } from "@/integrations/email";
+import { getEmailAdapter, withAiFooter, type SendResult } from "@/integrations/email";
 import { getStore } from "@/lib/db";
 import type { Actor } from "@/lib/db/store";
 import type { Approval } from "@/lib/db/types";
@@ -19,10 +19,39 @@ async function notifyCrew(actor: Actor, crewIds: string[], title: string, body: 
   }
 }
 
-async function sendEmail(approval: Approval, fallbackTo: string[]) {
+async function sendEmail(approval: Approval, fallbackTo: string[], body?: string) {
   const payload = approval.payload as { to?: string | string[]; subject?: string; message?: string };
   const to = payload.to ? (Array.isArray(payload.to) ? payload.to : [payload.to]) : fallbackTo;
-  return getEmailAdapter().send(withAiFooter({ to, subject: payload.subject ?? approval.title, body: payload.message ?? approval.summary, aiDrafted: approval.aiGenerated }));
+  return getEmailAdapter().send(withAiFooter({ to, subject: payload.subject ?? approval.title, body: body ?? payload.message ?? approval.summary, aiDrafted: approval.aiGenerated }));
+}
+
+/** For approvals that change records first: a failed email is reported, not thrown, so the change isn't half-undone. */
+async function softSend(approval: Approval, fallbackTo: string[], body?: string): Promise<SendResult & { error?: string }> {
+  try {
+    return await sendEmail(approval, fallbackTo, body);
+  } catch (error) {
+    return { id: "failed", provider: "resend", error: error instanceof Error ? error.message : "The email didn't send." };
+  }
+}
+
+/** One line on where an email went, for the approval toast. */
+function sentLine(result: SendResult & { error?: string }, fallback: string): string {
+  if (result.error) return result.error.replace("Nothing was changed.", "Send it by hand.");
+  if (result.provider === "mock") return fallback;
+  if (result.skipped?.length && result.id.startsWith("skipped")) return "No real email address on file, so nothing was emailed. It's logged on the record.";
+  return `Emailed${result.skipped?.length ? ` (skipped ${result.skipped.length} without a real address)` : ""}.`;
+}
+
+async function crewEmails(crewIds: string[]): Promise<string[]> {
+  const crew = await getStore().systemList("crew");
+  return crew.filter((row) => crewIds.includes(row.id) && row.email).map((row) => row.email!);
+}
+
+async function clientEmails(projectId: string): Promise<string[]> {
+  const store = getStore();
+  const project = (await store.systemList("projects")).find((row) => row.id === projectId);
+  if (!project) return [];
+  return (await store.systemList("contacts")).filter((row) => row.clientId === project.clientId && row.email).map((row) => row.email!);
 }
 
 export async function applyApproval(approval: Approval, actor: Actor): Promise<string> {
@@ -57,9 +86,10 @@ export async function applyApproval(approval: Approval, actor: Actor): Promise<s
       if (project && project.nextMilestone.startsWith("Shoot day")) {
         await store.update(actor, "projects", project.id, { nextMilestone: `Shoot day on ${newDate.split("-").reverse().join("/")}` });
       }
-      await sendEmail(approval, []);
+      const moved = bookings.filter((b) => b.backup || b.status === "confirmed").map((b) => b.crewId);
+      const sent = await softSend(approval, [...(await crewEmails(moved)), ...(await clientEmails(shoot.projectId))]);
       await notifyCrew(actor, bookings.filter((b) => b.backup).map((b) => b.crewId), "Shoot moved to the backup date", `${shoot.location}: now ${newDate.split("-").reverse().join("/")}, same call time.`, "/portal/crew");
-      return "Shoot moved. Crew holds, the call sheet and the project timeline are updated, and the message went to the crew and client.";
+      return `Shoot moved. Crew holds, the call sheet and the project timeline are updated. ${sentLine(sent, "The message went to the crew and client.")}`;
     }
     case "call_sheet": {
       const sheetId = String(p.callSheetId);
@@ -77,19 +107,20 @@ export async function applyApproval(approval: Approval, actor: Actor): Promise<s
         await store.systemInsert(actor, "callSheetConfirmations", { callSheetId: sheetId, crewId: booking.crewId, name: member?.name ?? "Crew", openedAt: null, confirmedAt: null });
       }
       await notifyCrew(actor, bookings.map((b) => b.crewId), `Call sheet v${sheet.version} is ready`, "Open it in your jobs and confirm you've read it.", "/portal/crew");
-      return `Call sheet v${sheet.version} sent to ${bookings.length} crew and the client contacts. Confirmations are being tracked.`;
+      const sent = sheet.notes?.startsWith("CALL SHEET") ? await softSend(approval, await crewEmails(bookings.map((b) => b.crewId)), sheet.notes) : null;
+      return `Call sheet v${sheet.version} sent to ${bookings.length} crew. Confirmations are being tracked.${sent ? ` ${sentLine(sent, "")}` : ""}`.trim();
     }
     case "crew_email":
     case "email":
     case "client_message": {
       const result = await sendEmail(approval, []);
       if (approval.recordTable === "emailThreads" && approval.recordId) await store.update(actor, "emailThreads", approval.recordId, { status: "replied", needsReply: false });
-      return result.provider === "mock" ? "Sent. It's logged on the record." : "Sent from your mailbox.";
+      return sentLine(result, "Sent. It's logged on the record.");
     }
     case "invoice_reminder": {
-      await sendEmail(approval, []);
+      const sent = await softSend(approval, []);
       await store.update(actor, "invoices", String(p.invoiceId), { lastReminderOn: today() });
-      return "Reminder sent and logged on the invoice.";
+      return `Reminder logged on the invoice. ${sentLine(sent, "")}`.trim();
     }
     case "freelancer_invoice": {
       await store.update(actor, "freelancerInvoices", String(p.freelancerInvoiceId), { status: "approved", approvedBy: actor.viewer.id });
@@ -126,8 +157,8 @@ export async function applyApproval(approval: Approval, actor: Actor): Promise<s
     }
     case "estimate": {
       await store.update(actor, "estimates", String(p.estimateId), { status: "sent", sentOn: today() });
-      await sendEmail(approval, []);
-      return "Estimate sent to the client. They can approve it in their portal.";
+      const sent = await softSend(approval, []);
+      return `Estimate sent to the client. They can approve it in their portal. ${sentLine(sent, "")}`.trim();
     }
     case "status_change": {
       if (p.leaveId) {

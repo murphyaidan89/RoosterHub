@@ -6,10 +6,12 @@ import { z } from "zod";
 import { draftDeckSections } from "@/agents/deck/draft";
 import { getMapsAdapter } from "@/integrations/maps";
 import { getWeatherAdapter } from "@/integrations/weather";
-import { runAgent } from "@/lib/ai/run";
+import { agentReady, runAgent } from "@/lib/ai/run";
+import { extractJson, generateLive } from "@/lib/ai/router";
 import { agentActorFor, currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
-import { WEB_CREW } from "@/lib/db/seed-crew";
+import { findCrewOnWeb } from "@/lib/crew/web-search";
+import { buildCallSheet } from "@/lib/production/call-sheet";
 import type { Actor } from "@/lib/db/store";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -121,28 +123,80 @@ export async function draftCallSheet(shootDayId: string): Promise<Result> {
     const store = getStore();
     const shoot = await store.get(actor.viewer, "shootDays", shootDayId);
     if (!shoot) throw new Error("Shoot day not found.");
+    const ready = await agentReady("call-sheet");
+    if (!ready.ok) return ready;
+    const [project, location, allBookings, crew, profiles] = await Promise.all([
+      store.get(actor.viewer, "projects", shoot.projectId),
+      shoot.locationId ? store.get(actor.viewer, "locations", shoot.locationId) : Promise.resolve(null),
+      store.list(actor.viewer, "crewBookings"),
+      store.list(actor.viewer, "crew"),
+      store.systemList("profiles"),
+    ]);
+    const client = project ? await store.get(actor.viewer, "clients", project.clientId) : null;
+    const bookings = allBookings.filter((row) => row.shootDayId === shootDayId && row.status === "confirmed" && !row.backup);
+    const place = { name: location?.name ?? shoot.location, lat: location?.lat ?? 53.35, lng: location?.lng ?? -6.26 };
+    const forecast = await getWeatherAdapter().forecast(place, shoot.date, today());
+    const producer = profiles.find((row) => row.id === project?.producerId) ?? null;
+
+    // Live: Grok writes the safety notes and finds the nearest A&E on the web.
+    const live = await generateLive({
+      model: ready.model,
+      system: ready.system,
+      webSearch: !location?.nearestAe,
+      maxOutputTokens: 1200,
+      prompt: `Shoot at ${location?.name ?? shoot.location}${location?.address ? `, ${location.address}` : ""} on ${shoot.date}, ${shoot.outdoor ? "outdoors" : "indoors"}. Forecast: ${forecast.summary}, rain ${forecast.rainPct}%, wind ${forecast.windMph} mph, sunset ${forecast.sunset}.
+Running order: ${shoot.runningOrder.map((item) => `${item.time} ${item.item}`).join("; ") || "not set"}.
+Crew roles: ${bookings.map((row) => row.role).join(", ") || "not confirmed yet"}.
+Site rules: ${location?.rules ?? "none given"}.
+
+Reply with JSON only: {"nearestAe": "${location?.nearestAe ? "leave null" : "name and address of the nearest hospital emergency department (A&E) to the location, from the web"}", "notes": "4 to 7 short bullet lines (each starting with '- ') of practical safety and on-the-day notes for the crew: weather and kit, drones if any, working around golfers or guests, light, travel. No rates, budgets or internal notes."}`,
+    });
+    const parsed = live ? (extractJson(live.text) as { notes?: unknown; nearestAe?: unknown } | null) : null;
+    const aiNotes = typeof parsed?.notes === "string" && parsed.notes.trim() ? `${parsed.notes.trim()}\n(Notes drafted with AI and checked by the producer.)` : null;
+    const nearestAe = typeof parsed?.nearestAe === "string" && parsed.nearestAe.trim() && !/^(null|leave null)$/i.test(parsed.nearestAe.trim()) ? parsed.nearestAe.trim() : null;
+    const fallbackNotes = [
+      shoot.outdoor ? "- Outdoor day: waterproofs, warm layers and sun cream. Keep kit covered between set-ups." : "- Indoor day: keep cables taped down and walkways clear.",
+      forecast.windMph > 18 ? `- Wind around ${forecast.windMph} mph: sandbag stands; drone flights only within the pilot's limits.` : null,
+      "- Stay clear of play and guests; follow the site contact's directions.",
+      `- Golden hour ${forecast.goldenHour}: be set up 20 minutes before.`,
+      "- Report any accident or near miss to the producer straight away.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
     const sheets = (await store.list(actor.viewer, "callSheets")).filter((row) => row.shootDayId === shootDayId);
-    let sheet = sheets.sort((a, b) => b.version - a.version)[0];
-    if (!sheet) {
-      sheet = await store.insert(actor, "callSheets", { shootDayId, projectId: shoot.projectId, version: 1, status: "draft", sentAt: null, recipients: 0, notes: "Drafted by the call sheet agent." });
-    } else if (sheet.status === "sent") {
-      sheet = await store.insert(actor, "callSheets", { shootDayId, projectId: shoot.projectId, version: sheet.version + 1, status: "draft", sentAt: null, recipients: 0, notes: `v${sheet.version + 1}: updated after changes.` });
-    }
+    const latest = sheets.sort((a, b) => b.version - a.version)[0];
+    const version = !latest ? 1 : latest.status === "sent" ? latest.version + 1 : latest.version;
+    const body = buildCallSheet({
+      version,
+      project,
+      clientName: client?.name ?? null,
+      shoot,
+      location,
+      crew: bookings.map((booking) => ({ booking, member: crew.find((row) => row.id === booking.crewId) ?? null })),
+      producer,
+      forecast,
+      notes: aiNotes ?? fallbackNotes,
+      nearestAe,
+    });
+    const sheet = !latest || latest.status === "sent"
+      ? await store.insert(actor, "callSheets", { shootDayId, projectId: shoot.projectId, version, status: "draft", sentAt: null, recipients: 0, notes: body })
+      : await store.update(actor, "callSheets", latest.id, { notes: body });
     if (shoot.callSheet === "not_started") await store.update(actor, "shootDays", shootDayId, { callSheet: "draft" });
-    const bookings = (await store.list(actor.viewer, "crewBookings")).filter((row) => row.shootDayId === shootDayId && row.status === "confirmed" && !row.backup);
     const sheetId = sheet.id;
-    const version = sheet.version;
     const run = await runAgent("call-sheet", actor, {
       trigger: "manual",
       inputRef: `callSheets/${sheetId}`,
       prompt: `Call sheet for ${shoot.location} on ${shoot.date}, call ${shoot.callTime}.`,
+      precomputed: live ? { text: body, tokens: live.tokens } : null,
       draft: () => ({
         summary: `Call sheet v${version} for ${shoot.location} on ${dmy(shoot.date)}, ${bookings.length} crew.`,
+        text: body,
         approval: {
           kind: "call_sheet",
           title: `Send call sheet v${version}: ${shoot.location}, ${dmy(shoot.date)}`,
-          summary: `Call ${shoot.callTime}, ${shoot.runningOrder.length} items in the running order, ${bookings.length} confirmed crew. Approving sends it and starts tracking confirmations.`,
-          payload: { callSheetId: sheetId },
+          summary: `Call ${shoot.callTime}, ${shoot.runningOrder.length} items in the running order, ${bookings.length} confirmed crew. Approving emails it to the crew and starts tracking confirmations.`,
+          payload: { callSheetId: sheetId, subject: `Call sheet v${version}: ${project?.name ?? shoot.location}, ${dmy(shoot.date)}` },
           recordTable: "callSheets",
           recordId: sheetId,
           projectId: shoot.projectId,
@@ -150,7 +204,7 @@ export async function draftCallSheet(shootDayId: string): Promise<Result> {
       }),
     });
     if (!run.ok) return run;
-    return done("Call sheet drafted. It's waiting in Approvals to be sent.", ["/production", "/approvals"]);
+    return done("Call sheet built. Check it on the shoot day, then send it from Approvals.", ["/production", "/approvals"]);
   } catch (error) {
     return fail(error);
   }
@@ -190,6 +244,18 @@ export async function runCrewSearch(input: z.input<typeof searchSchema>): Promis
     });
 
     const lower = (text: string) => text.toLowerCase();
+    const ready = await agentReady("crew-finder");
+    if (!ready.ok) return ready;
+    const web = await findCrewOnWeb({
+      roles: data.roles,
+      centreName: data.centreName,
+      centre: data,
+      radiusMiles: data.radiusMiles,
+      exclude: crew.map((member) => member.name),
+      maps,
+      system: ready.system,
+      model: ready.model,
+    });
     type Draft = Omit<Parameters<typeof store.insert<"crewSearchResults">>[2], "searchId" | "rank">;
     const results: Draft[] = [];
     for (const role of data.roles) {
@@ -227,10 +293,12 @@ export async function runCrewSearch(input: z.input<typeof searchSchema>): Promis
         .filter((row) => row.distanceMiles <= data.radiusMiles * 1.25)
         .sort((a, b) => (a.availability === "free" ? 0 : 1) - (b.availability === "free" ? 0 : 1) || a.distanceMiles - b.distanceMiles)
         .slice(0, 5);
-      const fromWeb = WEB_CREW.filter((person) => lower(person.role).includes(lower(role)) || lower(role).includes(lower(person.role)))
+      const fromWeb = web.candidates
+        .filter((person) => lower(person.role).includes(lower(role)) || lower(role).includes(lower(person.role)))
         .filter((person) => !crew.some((member) => member.name === person.name))
         .map((person) => {
-          const miles = Math.round(maps.miles(data, person) * 10) / 10;
+          const located = Number.isFinite(person.lat) && Number.isFinite(person.lng);
+          const miles = located ? Math.round(maps.miles(data, person) * 10) / 10 : 0;
           return {
             crewId: null,
             name: person.name,
@@ -239,17 +307,18 @@ export async function runCrewSearch(input: z.input<typeof searchSchema>): Promis
             distanceMiles: miles,
             inDatabase: false,
             availability: "unknown" as const,
-            email: null,
-            phone: null,
+            email: person.email,
+            phone: person.phone,
             portfolioUrl: person.url,
             experience: person.experience,
             workedWithUs: false,
             sourceUrl: person.url,
             note: "Found on the web. Check their work before contacting them.",
-            flags: [...(miles > data.radiusMiles ? ["Outside radius"] : []), "Unverified contact"],
+            flags: [...(miles > data.radiusMiles ? ["Outside radius"] : []), ...(!located ? ["Distance unknown"] : []), "Unverified contact"],
             action: "none" as const,
           };
-        });
+        })
+        .filter((row) => row.distanceMiles <= data.radiusMiles * 1.5);
       results.push(...fromDb, ...fromWeb);
     }
     const byRole = new Map<string, number>();
@@ -259,12 +328,13 @@ export async function runCrewSearch(input: z.input<typeof searchSchema>): Promis
       await store.insert(actor, "crewSearchResults", { ...row, searchId: search.id, rank, note: row.note ?? (rank === 1 && row.inDatabase ? "Top pick: closest available match." : null) });
     }
     const dbCount = results.filter((row) => row.inDatabase).length;
-    const summary = `${results.length} matches across ${data.roles.length} role${data.roles.length === 1 ? "" : "s"}: ${dbCount} from the crew database, ${results.length - dbCount} from the web.`;
+    const summary = `${results.length} matches across ${data.roles.length} role${data.roles.length === 1 ? "" : "s"}: ${dbCount} from the crew database, ${results.length - dbCount} from ${web.live ? "a live web search" : "the built-in web examples"}.`;
     const run = await runAgent("crew-finder", actor, {
       trigger: "manual",
       inputRef: `crewSearches/${search.id}`,
       prompt: `Find ${data.roles.join(", ")} within ${data.radiusMiles} miles of ${data.centreName}.`,
       draft: () => ({ summary }),
+      precomputed: web.live ? { text: summary, tokens: web.tokens } : null,
     });
     await store.update(actor, "crewSearches", search.id, { status: "complete", summary, agentRunId: run.ok ? run.runId : null });
     return done(summary, ["/crew", "/projects"], search.id);
@@ -357,12 +427,26 @@ export async function draftReviewTasks(roundId: string): Promise<Result> {
     const deliverable = await store.get(actor.viewer, "deliverables", round.deliverableId);
     const comments = (await store.list(actor.viewer, "reviewComments")).filter((row) => row.roundId === roundId && !row.resolved && !row.taskId);
     if (!comments.length) return { ok: true, message: "No open comments to turn into tasks." };
-    const tasks = comments.map((comment) => {
+    const ready = await agentReady("review-feedback");
+    if (!ready.ok) return ready;
+    const builtIn = comments.map((comment) => {
       const body = comment.body.replace(/\s+/g, " ").trim().replace(/[.!]$/, "");
       const verb = /^(can|could|please|maybe|i think|we|it)/i.test(body) ? `Address: ${body}` : body.charAt(0).toUpperCase() + body.slice(1);
       return `${comment.timecode} ${verb} (${deliverable?.title ?? "cut"})`;
     });
+    // Live: Grok turns each client comment into a clear editor instruction.
+    const live = await generateLive({
+      model: ready.model,
+      system: ready.system,
+      maxOutputTokens: 1500,
+      prompt: `Client comments on "${deliverable?.title ?? "the cut"}", review round ${round.round}:\n${comments.map((c, i) => `${i + 1}. [${c.timecode}] ${c.author}: ${c.body}`).join("\n")}\n\nTurn each into one short, specific editor task starting with a verb and the timecode, e.g. "00:12 Trim the opening wide by a second". Merge duplicates. Reply with a JSON array of strings only.`,
+    });
+    const fromModel = live ? extractJson(live.text) : null;
+    const tasks = Array.isArray(fromModel) && fromModel.length && fromModel.every((row) => typeof row === "string")
+      ? (fromModel as string[]).slice(0, 30).map((task) => `${task.trim()} (${deliverable?.title ?? "cut"})`)
+      : builtIn;
     const run = await runAgent("review-feedback", actor, {
+      precomputed: live && tasks !== builtIn ? { text: tasks.join("\n"), tokens: live.tokens } : null,
       trigger: "manual",
       inputRef: `reviewRounds/${roundId}`,
       prompt: `Turn ${comments.length} client comments into editor tasks.`,
@@ -520,9 +604,27 @@ export async function draftDeck(projectId: string): Promise<Result> {
       platforms: brief?.platforms ?? [],
     });
     const agent = agentActorFor(user, "Deck builder");
+    const ready = await agentReady("deck");
+    if (!ready.ok) return ready;
+    const targets = sections.filter((row) => row.deckId === deck.id && row.source === "ai" && row.status === "ai_draft");
+    // Live: Grok rewrites each AI section from the brief, using the built-in draft as the structure.
+    const live = targets.length
+      ? await generateLive({
+          model: ready.model,
+          system: ready.system,
+          maxOutputTokens: 6000,
+          prompt: `Project: ${project.name} for ${client?.name ?? "the client"} (${tierName(project.template, project.tier) ?? project.template}) at ${location?.name ?? "their venue"}.
+Brief: objective "${brief?.objective ?? ""}"; key messages "${brief?.keyMessages ?? ""}"; audience "${brief?.audience ?? ""}"; must-haves "${brief?.mustHaves ?? ""}"; tone ${brief?.toneWords?.join(", ") || "calm, premium"}; platforms ${brief?.platforms?.join(", ") || "Instagram, TikTok, YouTube"}.
+
+Rewrite these deck sections so they are specific to this client and brief. Keep the same markdown style (bold lead-ins, short bullets), Irish/UK English, no prices or budgets. Reply with JSON only, keys exactly as given:
+${JSON.stringify(Object.fromEntries(targets.map((row) => [row.kind, drafted[row.kind] ?? ""])))}`,
+        })
+      : null;
+    const liveSections = live ? (extractJson(live.text) as Record<string, unknown> | null) : null;
     let count = 0;
-    for (const section of sections.filter((row) => row.deckId === deck.id && row.source === "ai" && row.status === "ai_draft")) {
-      const content = drafted[section.kind];
+    for (const section of targets) {
+      const fromModel = liveSections?.[section.kind];
+      const content = typeof fromModel === "string" && fromModel.trim().length > 40 ? fromModel.trim() : drafted[section.kind];
       if (!content) continue;
       await store.update(agent, "deckSections", section.id, { content });
       count += 1;
@@ -531,6 +633,7 @@ export async function draftDeck(projectId: string): Promise<Result> {
       trigger: "manual",
       inputRef: `decks/${deck.id}`,
       prompt: `Redraft the AI sections of the ${project.name} deck.`,
+      precomputed: live && liveSections ? { text: `Redrafted ${count} sections`, tokens: live.tokens } : null,
       draft: () => ({ summary: `Redrafted ${count} AI sections of the ${project.name} deck from the brief.` }),
     });
     if (!run.ok) return run;
@@ -677,7 +780,7 @@ export async function askHub(question: string): Promise<{ ok: true; answer: stri
     const run = await runAgent("ask-hub", actor, {
       trigger: "manual",
       inputRef: null,
-      prompt: `Question from ${user.fullName}: ${q}\n\nRecords:\n${answer.context}`,
+      prompt: `Question from ${user.fullName}: ${q}\n\nMost relevant records:\n${answer.context}\n\nEverything they can see (summary):\n${answer.snapshot}\n\nAnswer only from these records, in a few short lines. If the records don't cover it, say so.`,
       draft: () => ({ summary: `Answered: ${q.slice(0, 80)}`, text: answer.text }),
     });
     if (!run.ok) return run;

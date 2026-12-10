@@ -27,6 +27,9 @@ export default defineConfig({
       DEMO_SESSION_SECRET: "e2e-secret",
       NEXT_PUBLIC_SUPABASE_URL: "",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
+      // Keeps the starting records' scripted forecasts, so the tests don't depend on the real weather.
+      WEATHER_PROVIDER: "mock",
+      MAPS_PROVIDER: "mock",
     },
   },
 });

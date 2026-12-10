@@ -23,16 +23,27 @@ export async function raiseMilestoneInvoice(milestoneId: string): Promise<Result
     const invoices = await store.list(actor.viewer, "invoices");
     const next = Math.max(1000, ...invoices.map((row) => Number(row.number.replace(/\D/g, "")) || 0)) + 1;
     const number = `MAV-${next}`;
-    const { accountingId } = await getXeroAdapter().raiseInvoice(number);
     const issued = new Date().toISOString().slice(0, 10);
     const due = new Date(Date.now() + (client?.paymentTermsDays ?? 30) * 86400000).toISOString().slice(0, 10);
+    const xero = await getXeroAdapter();
+    const vatRatePct = milestone.amount.currency === "GBP" ? 20 : 23;
+    const { accountingId } = await xero.raiseInvoice({
+      number,
+      contactName: client?.name ?? project.name,
+      description: `${project.name}: ${milestone.label}`,
+      amountCents: milestone.amount.amountCents,
+      currency: milestone.amount.currency,
+      issued,
+      due,
+      vatRatePct,
+    });
     const invoice = await store.insert(actor, "invoices", {
       number,
       clientId: project.clientId,
       projectId: project.id,
       kind: milestone.kind,
       amount: milestone.amount,
-      vatRatePct: milestone.amount.currency === "GBP" ? 20 : 23,
+      vatRatePct,
       issued,
       due,
       status: "issued",
@@ -42,7 +53,7 @@ export async function raiseMilestoneInvoice(milestoneId: string): Promise<Result
     });
     await store.update(actor, "billingMilestones", milestoneId, { status: "raised", invoiceId: invoice.id });
     revalidatePath("/finance", "layout");
-    return { ok: true, message: `${number} raised${getXeroAdapter().live ? " in Xero" : ""} and visible in the client's portal.` };
+    return { ok: true, message: `${number} raised${xero.live ? " in Xero as a draft (approve it there to send)" : ""} and visible in the client's portal.` };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." };
   }
