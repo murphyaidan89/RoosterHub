@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { backupNow, logRestoreTest, restoreStartingRecords } from "@/app/actions/admin";
-import { fillMondayWithDemo, syncFromMonday } from "@/app/actions/monday";
+import { enableMondayAutoSync, fillMondayWithDemo, syncFromMonday } from "@/app/actions/monday";
 import { AGENTS } from "@/agents";
 import { AgentControls } from "@/components/admin/agent-controls";
 import { ApprovalCard } from "@/components/approvals/approval-card";
@@ -19,6 +19,7 @@ import { getStore } from "@/lib/db";
 import { f } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
 import { liveStatus } from "@/lib/integrations-status";
+import { autoSyncStatus } from "@/lib/monday/webhook";
 import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -245,6 +246,16 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
   } catch (caught) {
     problem = caught instanceof Error ? caught.message : "Couldn't read Monday.com.";
   }
+  // Which linked boards already send their changes to the hub.
+  let auto: { on: string[]; off: string[] } | null = null;
+  if (monday.live && !problem) {
+    try {
+      const status = await autoSyncStatus(monday);
+      auto = { on: status.filter((row) => row.missing.length === 0).map((row) => row.board.name), off: status.filter((row) => row.missing.length > 0).map((row) => row.board.name) };
+    } catch {
+      auto = null;
+    }
+  }
   const order = { projects: 0, tasks: 1, other: 2 } as const;
   const shown = [...boards].sort((a, b) => order[a.kind] - order[b.kind]).slice(0, 8);
   return (
@@ -254,7 +265,7 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
       testId="monday-panel"
       description={
         monday.live
-          ? `Reading ${account?.name ?? "your Monday account"}${account ? ` as ${account.userName}` : ""}. Boards with "Projects" or "Tasks" in the name are linked to the hub; Monday wins on task status while the team moves over.`
+          ? `Reading ${account?.name ?? "your Monday account"}${account ? ` as ${account.userName}` : ""}. Boards with "Projects" or "Tasks" in the name are linked to the hub. Changes go both ways: edits in Monday come into the hub, and edits to linked tasks and projects in the hub go back to Monday.`
           : "Not connected to your Monday account yet, so this shows the hub's built-in copy of the Rooster boards, which match the starting records. Add MONDAY_API_TOKEN in Vercel to read your own Monday account (docs/setup-monday.md)."
       }
     >
@@ -263,6 +274,8 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
           <TonePill tone={problem ? "bad" : monday.live ? "good" : "neutral"}>{problem ? "Can't reach Monday" : monday.live ? "Connected" : "Built-in boards"}</TonePill>
           <span>{lastSyncAt ? `Last synced ${formatDateTime(lastSyncAt)}` : "Not synced yet"}</span>
           {error && !problem && <span className="text-destructive">Last sync failed: {error}</span>}
+          {auto && auto.on.length > 0 && auto.off.length === 0 && <TonePill tone="good">Automatic updates on</TonePill>}
+          {auto && auto.off.length > 0 && <TonePill tone="warn">Automatic updates off{auto.on.length ? ` for ${auto.off.join(", ")}` : ""}</TonePill>}
         </div>
         {problem ? (
           <p className="text-sm text-destructive">{problem}</p>
@@ -281,9 +294,12 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
         )}
         <div className="flex flex-wrap gap-3">
           <ActionButton action={syncFromMonday} label="Sync from Monday" variant="default" />
+          {auto && auto.off.length > 0 && <ActionButton action={enableMondayAutoSync} label="Turn on automatic updates" variant="default" />}
           {monday.live && <ActionButton action={fillMondayWithDemo} label="Add Rooster boards to Monday" confirm="Add two boards, Rooster · Projects and Rooster · Tasks, filled with the hub's starting projects and tasks, to your Monday account? Boards with those names already there are left alone." />}
         </div>
-        <p className="text-xs text-muted-foreground">Sync links each Monday item to its hub project or task by its Monday ID, so nothing is duplicated, and adds tasks that only exist in Monday. Nothing in the hub is deleted.</p>
+        <p className="text-xs text-muted-foreground">
+          With automatic updates on, Monday tells the hub about each change within seconds, and a catch-up sync runs early every morning in case one was missed. Items are matched by their Monday ID, so nothing is duplicated, and tasks that only exist in Monday are added. Nothing in the hub is deleted.
+        </p>
       </div>
     </Panel>
   );

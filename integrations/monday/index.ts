@@ -35,7 +35,7 @@ export function createMockMonday(now: Date = new Date()): MondayAdapter {
           columns[column.title.toLowerCase()] = typeof value === "object" ? `${value.from} - ${value.to}` : value;
         }
         const id = String(Number(boardId) + n);
-        items.push({ id, boardId, name: item.name, group: group.title, url: null, updatedAt: updated, columns });
+        items.push({ id, boardId, boardName: spec.name, name: item.name, group: group.title, url: null, updatedAt: updated, columns });
       }
     }
     boards.push({ id: boardId, name: spec.name, kind: spec.kind, items: n, url: null, updatedAt: updated });
@@ -57,9 +57,18 @@ export function createMockMonday(now: Date = new Date()): MondayAdapter {
       return items.filter((item) => wanted.has(item.id));
     },
     async createBoards(input) {
-      // The sample account already holds the demo boards.
+      // The built-in account already holds the Rooster boards.
       return { created: [], skipped: input.map((spec) => spec.name) };
     },
+    // The built-in boards are read-only: nothing is sent anywhere without a token.
+    async updateItem() {},
+    async createItem() {
+      return { id: "" };
+    },
+    async webhookEvents() {
+      return [];
+    },
+    async createWebhook() {},
   };
 }
 

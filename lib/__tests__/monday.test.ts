@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 import { buildMondayDemo, createMockMonday, hubTaskStatus, MONDAY_PROJECTS_BOARD, MONDAY_TASKS_BOARD } from "@/integrations/monday";
 import { createLiveMonday, MONDAY_API_VERSION, MondayError } from "@/integrations/monday/live";
 import { buildSeed } from "@/lib/db/seed";
@@ -46,11 +48,15 @@ describe("Sync from Monday", () => {
   }
 
   function apply(plan: SyncPlan, projects: Project[], tasks: Task[]) {
-    const p = projects.map((row) => ({ ...row, mondayId: plan.linkProjects.find((link) => link.projectId === row.id)?.mondayId ?? row.mondayId }));
+    const p = projects.map((row) => ({
+      ...row,
+      mondayId: plan.linkProjects.find((link) => link.projectId === row.id)?.mondayId ?? row.mondayId,
+      ...plan.updateProjects.find((change) => change.id === row.id)?.patch,
+    }));
     const t = tasks.map((row) => ({
       ...row,
       mondayId: plan.linkTasks.find((link) => link.taskId === row.id)?.mondayId ?? row.mondayId,
-      status: plan.updateTasks.find((change) => change.taskId === row.id)?.to ?? row.status,
+      ...plan.updateTasks.find((change) => change.id === row.id)?.patch,
     }));
     for (const task of plan.newTasks) t.push({ ...t[0], id: `new-${task.mondayId}`, ...task, start: null, parentId: null, dependsOn: null, notes: null, lastConfirmedAt: null, snoozedUntil: null });
     return { projects: p, tasks: t };
@@ -62,7 +68,8 @@ describe("Sync from Monday", () => {
     // Kilbrannagh summer film already carries its Monday ID in the starting records.
     expect(plan.linkProjects.map((row) => row.projectId)).not.toContain("pr-kil-summer");
     expect(plan.linkProjects).toHaveLength(seed.projects.length - 1);
-    expect(plan.updateTasks).toEqual([expect.objectContaining({ taskId: "t-6", from: "todo", to: "in_progress" })]);
+    expect(plan.updateTasks).toEqual([expect.objectContaining({ id: "t-6", patch: { status: "in_progress" }, changes: ["status"] })]);
+    expect(plan.updateProjects).toEqual([]);
     expect(plan.newTasks.map((row) => row.title)).toEqual(expect.arrayContaining(["Order branded tee markers for the shoot", "Confirm finish-line camera position with the organisers"]));
     expect(plan.newTasks.every((row) => row.assigneeId)).toBe(true);
     expect(plan.unmatched).toEqual([]);
@@ -78,6 +85,7 @@ describe("Sync from Monday", () => {
     expect(second.linkTasks).toEqual([]);
     expect(second.newTasks).toEqual([]);
     expect(second.updateTasks).toEqual([]);
+    expect(second.updateProjects).toEqual([]);
     expect(describePlan(second)).toBe("Everything already matches Monday.");
   });
 
@@ -150,5 +158,152 @@ describe("Live Monday adapter", () => {
     expect(result.created).toEqual([{ name: MONDAY_TASKS_BOARD, url: "https://x.monday.com/boards/200", items: specs[1].groups.flatMap((group) => group.items).length }]);
     expect(queries.filter((query) => query.includes("create_board"))).toHaveLength(1);
     expect(queries.some((query) => query.includes("delete_group"))).toBe(true);
+  });
+});
+
+describe("Changes made in Monday", () => {
+  const seed = buildSeed(NOW);
+  const tasksBoard = { id: "b2", name: MONDAY_TASKS_BOARD, kind: "tasks" as const, items: 1, url: null, updatedAt: null };
+  const projectsBoard = { id: "b1", name: MONDAY_PROJECTS_BOARD, kind: "projects" as const, items: 1, url: null, updatedAt: null };
+  const linked = seed.tasks.map((row) => (row.id === "t-2" ? { ...row, mondayId: "900" } : row));
+  const cian = seed.profiles.find((row) => row.fullName === "Cian Doyle")!;
+  const sinead = seed.profiles.find((row) => row.fullName === "Sinéad Walsh")!;
+
+  it("a renamed, re-dated, reassigned task comes across", () => {
+    const plan = planSync({
+      boards: [tasksBoard],
+      items: [{ id: "900", boardId: "b2", name: "Send call sheet (v2)", group: null, url: null, updatedAt: null, columns: { status: "Done", due: "2026-12-20", owner: sinead.fullName, priority: "Low" } }],
+      projects: seed.projects,
+      tasks: linked,
+      people: seed.profiles,
+    });
+    expect(plan.updateTasks).toEqual([
+      expect.objectContaining({ id: "t-2", patch: { title: "Send call sheet (v2)", status: "done", due: "2026-12-20", assigneeId: sinead.id, priority: "low" } }),
+    ]);
+    expect(cian.id).not.toBe(sinead.id);
+  });
+
+  it("the team's own statuses map back by label instead of becoming Not started", () => {
+    const plan = planSync({
+      boards: [tasksBoard],
+      items: [{ id: "900", boardId: "b2", name: linked.find((row) => row.id === "t-2")!.title, group: null, url: null, updatedAt: null, columns: { status: "Waiting on client" } }],
+      projects: seed.projects,
+      tasks: linked,
+      people: seed.profiles,
+      extra: { taskStatus: [{ value: "waiting_on_client", label: "Waiting on client" }] },
+    });
+    expect(plan.updateTasks[0].patch).toEqual({ status: "waiting_on_client" });
+  });
+
+  it("a project's stage, health and next milestone come across; unknown labels are left alone", () => {
+    const plan = planSync({
+      boards: [projectsBoard],
+      items: [{ id: "4412001", boardId: "b1", name: "Kilbrannagh · Summer membership film", group: null, url: null, updatedAt: null, columns: { stage: "Post", health: "Somewhere odd", "next milestone": "First cut" } }],
+      projects: seed.projects,
+      tasks: [],
+      people: seed.profiles,
+    });
+    expect(plan.updateProjects).toEqual([expect.objectContaining({ id: "pr-kil-summer", patch: { stage: "post", nextMilestone: "First cut" } })]);
+  });
+});
+
+describe("Hub edits go back to Monday", () => {
+  async function setup() {
+    const { createMemoryStore, resetMemoryStoreForTests } = await import("@/lib/db/memory-store");
+    const { withMondayMirror } = await import("@/lib/monday/mirror");
+    const { viaMonday } = await import("@/lib/monday/run");
+    resetMemoryStoreForTests();
+    const calls: { kind: string; args: unknown[] }[] = [];
+    const fake = {
+      ...createMockMonday(NOW),
+      live: true,
+      async boards() {
+        return [{ id: "b2", name: MONDAY_TASKS_BOARD, kind: "tasks" as const, items: 0, url: null, updatedAt: null }];
+      },
+      async updateItem(...args: unknown[]) {
+        calls.push({ kind: "update", args });
+      },
+      async createItem(...args: unknown[]) {
+        calls.push({ kind: "create", args });
+        return { id: "777" };
+      },
+    };
+    const store = withMondayMirror(createMemoryStore(() => NOW), () => fake);
+    const { demoUserForRole } = await import("@/lib/auth/demo-users");
+    const lead = demoUserForRole("leadership");
+    const actor = { viewer: { id: lead.id, role: "leadership" as const }, name: lead.fullName, type: "person" as const };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+    return { store, calls, actor, settle, viaMonday };
+  }
+
+  it("a status change on a linked task updates its Monday item", async () => {
+    const { store, calls, actor, settle } = await setup();
+    await store.update(actor, "projects", "pr-kil-summer", { mondayId: "4412001" });
+    await store.update(actor, "tasks", "t-1", { mondayId: "501" });
+    calls.length = 0;
+    await store.update(actor, "tasks", "t-1", { status: "done" });
+    await settle();
+    expect(calls).toEqual([{ kind: "update", args: ["501", expect.objectContaining({ status: "Done", project: "Kilbrannagh · Summer membership film" }), "Confirm backup date with Kilbrannagh"] }]);
+  });
+
+  it("changes that came from Monday, or that Monday doesn't show, aren't sent back", async () => {
+    const { store, calls, actor, settle, viaMonday } = await setup();
+    await store.update(actor, "tasks", "t-1", { mondayId: "501" });
+    calls.length = 0;
+    await store.update(viaMonday(actor), "tasks", "t-1", { status: "done" });
+    await store.update(actor, "tasks", "t-1", { lastConfirmedAt: NOW.toISOString() });
+    await settle();
+    expect(calls).toEqual([]);
+  });
+
+  it("a new task on a project that's on Monday is added to the tasks board and linked", async () => {
+    const { store, calls, actor, settle } = await setup();
+    const task = await store.insert(actor, "tasks", {
+      title: "Book the drone",
+      projectId: "pr-kil-summer", // already on Monday in the starting records
+      phase: "production",
+      assigneeId: null,
+      start: null,
+      due: "2026-12-12",
+      status: "todo",
+      priority: "high",
+      parentId: null,
+      dependsOn: null,
+      notes: null,
+      lastConfirmedAt: null,
+      snoozedUntil: null,
+      mondayId: null,
+    });
+    await settle();
+    expect(calls).toEqual([{ kind: "create", args: ["b2", "Kilbrannagh · Summer membership film", "Book the drone", expect.objectContaining({ status: "Not started", due: "2026-12-12", priority: "High" })] }]);
+    expect((await store.get(actor.viewer, "tasks", task.id))?.mondayId).toBe("777");
+  });
+});
+
+describe("Monday webhook key", () => {
+  it("is tied to the token and refuses anything else", async () => {
+    const { isValidWebhookKey, webhookKey } = await import("@/lib/monday/webhook");
+    const key = webhookKey("token-a")!;
+    expect(isValidWebhookKey(key, "token-a")).toBe(true);
+    expect(isValidWebhookKey(key, "token-b")).toBe(false);
+    expect(isValidWebhookKey(null, "token-a")).toBe(false);
+    expect(isValidWebhookKey("short", "token-a")).toBe(false);
+    expect(webhookKey("")).toBeNull();
+  });
+});
+
+describe("Monday webhook endpoint", () => {
+  it("echoes Monday's challenge with the right key and turns everyone else away", async () => {
+    const { webhookKey } = await import("@/lib/monday/webhook");
+    const { NextRequest } = await import("next/server");
+    const { POST } = await import("@/app/api/integrations/monday/webhook/route");
+    vi.stubEnv("MONDAY_API_TOKEN", "token-a");
+    const call = (key: string, body: unknown) => POST(new NextRequest(`https://hub.example/api/integrations/monday/webhook?key=${key}`, { method: "POST", body: JSON.stringify(body) }));
+    const ok = await call(webhookKey("token-a")!, { challenge: "abc" });
+    expect(await ok.json()).toEqual({ challenge: "abc" });
+    expect((await call("wrong", { challenge: "abc" })).status).toBe(401);
+    const deleted = await call(webhookKey("token-a")!, { event: { type: "delete_pulse", pulseId: 5 } });
+    expect(await deleted.json()).toEqual({ ok: true, ignored: true });
+    vi.unstubAllEnvs();
   });
 });

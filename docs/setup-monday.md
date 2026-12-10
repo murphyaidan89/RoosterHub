@@ -47,18 +47,37 @@ Vercel only uses new keys on a new deployment.
 4. Click **Sync from Monday**. The hub links each Monday item to its project or task and says what changed.
 5. Open any project (for example Leinster Coastal Classic). The **Monday.com** panel shows the item and an **Open in Monday** link.
 
-To see the sync working, change a task's status in Monday (say, to **Done**), then press **Sync from Monday** again.
+## 5. Turn on automatic updates (1 minute)
+
+Do this on the **live hub** at [rooster-hub.vercel.app](https://rooster-hub.vercel.app), not a preview: Monday has to be able to reach the hub, and previews sit behind the Vercel sign-in.
+
+1. Sign in as **Leadership & Ops** and go to **Admin** → **Integrations**.
+2. In the Monday.com panel, click **Turn on automatic updates**.
+3. The panel now shows **Automatic updates on**.
+
+From then on:
+
+- **Monday → hub:** when someone adds, renames or changes an item on the Rooster boards, Monday tells the hub and the change appears within a few seconds. Refresh the page to see it.
+- **Hub → Monday:** when someone changes a linked task or project in the hub (name, status, due date, owner, phase, priority; for projects stage, health, producer, dates, next milestone), the Monday item is updated straight away. A new task on a project that's on Monday is added to the Rooster · Tasks board in that project's group.
+- **Every morning** a catch-up sync runs in case Monday missed telling the hub about something.
+
+To try it: change a task's status in Monday to **Done**, wait a few seconds, then refresh the project page in the hub.
+
+To turn automatic updates off, open the board in Monday, click **Integrate** at the top right, and remove the **Webhooks** entries.
 
 ## What the sync does
 
 - Boards with **Projects** or **Tasks** in their name are read; other boards are listed but left alone.
 - Projects match by Monday ID, then the **Hub ref** column, then the exact name.
 - Tasks match by Monday ID, then by title within the project named in the **Project** column (or the group).
-- While the team moves over, **Monday wins on task status**. Tasks that only exist in Monday are added to the hub.
+- Whichever side changed last wins. Tasks that only exist in Monday are added to the hub.
+- Money, rates and internal notes never go to Monday.
 - Nothing in the hub is deleted, and every change is in the activity log under your name.
-- Until the Supabase database is connected, the hub's records reset when it redeploys; just press **Sync from Monday** again.
+- Until the Supabase database is connected, the hub keeps records in the memory of whichever Vercel server answers, so an update from Monday may not show on every page load and records reset when the hub redeploys. Press **Sync from Monday** to catch up. Once the database is connected, automatic updates are dependable.
 
 ## If something goes wrong
 
 - **"Monday.com didn't accept the token"**: make a new token (step 1, click **Regenerate**), replace the value in Vercel (step 2, click the **⋯** next to the key → **Edit**) and redeploy (step 3).
+- **"Monday couldn't reach the hub"** when turning on automatic updates: press it on rooster-hub.vercel.app, not on a preview link.
+- **"Last sync failed: Couldn't update Monday"**: the hub couldn't send an edit to Monday (often a column was renamed in Monday). The edit is safe in the hub; fix the column name or press **Sync from Monday**.
 - **Panel still says "Built-in boards"**: the key name must be exactly `MONDAY_API_TOKEN`, and you need to redeploy after adding it.
