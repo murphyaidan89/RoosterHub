@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { backupNow, logRestoreTest, restoreStartingRecords } from "@/app/actions/admin";
+import { fillMondayWithDemo, syncFromMonday } from "@/app/actions/monday";
 import { AGENTS } from "@/agents";
 import { AgentControls } from "@/components/admin/agent-controls";
 import { ApprovalCard } from "@/components/approvals/approval-card";
@@ -114,7 +115,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {tab === "integrations" && (
         <div className="grid gap-4 lg:grid-cols-2">
-          {integrations.map((row) => {
+          <MondayPanel lastSyncAt={integrations.find((row) => row.key === "monday")?.lastSyncAt ?? null} error={integrations.find((row) => row.key === "monday")?.error ?? null} />
+          {integrations.filter((row) => row.key !== "monday").map((row) => {
             const status = liveStatus(row);
             return (
               <Card key={row.id} className="flex flex-col gap-2 p-5">
@@ -206,7 +208,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <ActionButton action={restoreStartingRecords} label="Restore starting records" confirm="Put every record back to the starting set? Changes made since will be lost." />
             </div>
           </Panel>
-          <MondayImport />
           <Panel title="AI use policy">
             <ul className="ml-4 list-disc space-y-1.5 text-sm">
               <li>Agents draft, people decide. Anything sent to a client or crew, anything that moves money and any change to usage rights waits for approval.</li>
@@ -234,16 +235,56 @@ async function ApprovalLog({ hub }: { hub: Awaited<ReturnType<typeof staffHub>> 
   );
 }
 
-async function MondayImport() {
-  const boards = await getMondayAdapter().boards();
+async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; error: string | null }) {
+  const monday = getMondayAdapter();
+  let account: Awaited<ReturnType<typeof monday.account>> | null = null;
+  let boards: Awaited<ReturnType<typeof monday.boards>> = [];
+  let problem: string | null = null;
+  try {
+    [account, boards] = await Promise.all([monday.account(), monday.boards()]);
+  } catch (caught) {
+    problem = caught instanceof Error ? caught.message : "Couldn't read Monday.com.";
+  }
+  const order = { projects: 0, tasks: 1, other: 2 } as const;
+  const shown = [...boards].sort((a, b) => order[a.kind] - order[b.kind]).slice(0, 8);
   return (
-    <Panel title="Import from Monday.com" description="One-off move of the old boards. Each item becomes a project or task with its owner and dates.">
-      <List>
-        {boards.map((board) => (
-          <ListRow key={board.id} title={board.name} meta={`${board.items} items · ${board.owners} owners · updated ${formatDate(board.lastUpdated)}`} />
-        ))}
-      </List>
-      <p className="mt-3 text-xs text-muted-foreground">The import runs once the Monday token is added in Integrations. Items already imported keep their Monday ID so nothing is duplicated.</p>
+    <Panel
+      title="Monday.com"
+      className="lg:col-span-2"
+      testId="monday-panel"
+      description={
+        monday.live
+          ? `Reading ${account?.name ?? "your Monday account"}${account ? ` as ${account.userName}` : ""}. Boards with "Projects" or "Tasks" in the name are linked to the hub; Monday wins on task status while the team moves over.`
+          : "Not connected to your Monday account yet, so this shows the hub's built-in copy of the Rooster boards, which match the starting records. Add MONDAY_API_TOKEN in Vercel to read your own Monday account (docs/setup-monday.md)."
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <TonePill tone={problem ? "bad" : monday.live ? "good" : "neutral"}>{problem ? "Can't reach Monday" : monday.live ? "Connected" : "Built-in boards"}</TonePill>
+          <span>{lastSyncAt ? `Last synced ${formatDateTime(lastSyncAt)}` : "Not synced yet"}</span>
+          {error && !problem && <span className="text-destructive">Last sync failed: {error}</span>}
+        </div>
+        {problem ? (
+          <p className="text-sm text-destructive">{problem}</p>
+        ) : (
+          <List>
+            {shown.map((board) => (
+              <ListRow
+                key={board.id}
+                title={board.url ? <a href={board.url} target="_blank" rel="noreferrer" className="hover:underline">{board.name}</a> : board.name}
+                meta={`${board.items} item${board.items === 1 ? "" : "s"}${board.updatedAt ? ` · updated ${formatDate(board.updatedAt)}` : ""}`}
+                aside={<TonePill tone={board.kind === "other" ? "neutral" : "info"} icon={false}>{board.kind === "projects" ? "Projects" : board.kind === "tasks" ? "Tasks" : "Not linked"}</TonePill>}
+              />
+            ))}
+            {shown.length === 0 && <Empty>No boards in this Monday account yet. Use “Add Rooster boards to Monday” to add the hub’s projects and tasks.</Empty>}
+          </List>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <ActionButton action={syncFromMonday} label="Sync from Monday" variant="default" />
+          {monday.live && <ActionButton action={fillMondayWithDemo} label="Add Rooster boards to Monday" confirm="Add two boards, Rooster · Projects and Rooster · Tasks, filled with the hub's starting projects and tasks, to your Monday account? Boards with those names already there are left alone." />}
+        </div>
+        <p className="text-xs text-muted-foreground">Sync links each Monday item to its hub project or task by its Monday ID, so nothing is duplicated, and adds tasks that only exist in Monday. Nothing in the hub is deleted.</p>
+      </div>
     </Panel>
   );
 }

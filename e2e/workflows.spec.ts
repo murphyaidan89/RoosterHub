@@ -33,6 +33,19 @@ test.describe("day-to-day work", () => {
     await expect(page.getByText("Restore starting records")).toBeVisible();
   });
 
+  test("Leadership syncs from the built-in Monday boards and the project shows its Monday item", async ({ page }) => {
+    await signInAs(page, "leadership");
+    await page.goto("/admin?tab=integrations");
+    const panel = page.getByTestId("monday-panel");
+    await expect(panel.getByText("Rooster · Projects")).toBeVisible();
+    await panel.getByRole("button", { name: "Sync from Monday" }).click();
+    await expect(panel.getByText(/Synced from the built-in Monday boards/)).toBeVisible();
+    await page.goto("/projects/pr-leinster");
+    await expect(page.getByTestId("project-monday")).toContainText("Shoot week");
+    await page.goto("/projects/pr-leinster?tab=tasks");
+    await expect(page.getByText("Confirm finish-line camera position with the organisers").first()).toBeVisible();
+  });
+
   test("a freelancer sees their shoot-day deck without rates", async ({ page }) => {
     await signInAs(page, "freelance");
     await page.goto("/portal/crew/deck");

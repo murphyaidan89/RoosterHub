@@ -20,6 +20,7 @@ import { f, inForm } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
 import { optionLabel, tierName } from "@/lib/labels";
 import { formatMoneyWhole } from "@/lib/money";
+import { getMondayAdapter, type MondayItem } from "@/integrations/monday";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -57,6 +58,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const delivered = dels.filter((row) => row.status === "delivered" || row.status === "approved").length;
   const brief = briefs.find((row) => row.projectId === id);
   const base = `/projects/${id}`;
+  const monday = project.mondayId ? await mondayItem(project.mondayId) : null;
 
   const tabs = [
     { id: "overview", label: "Overview" },
@@ -90,6 +92,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <Button asChild size="sm" variant="outline">
                 <a href={project.driveUrl} target="_blank" rel="noreferrer">
                   Drive <ExternalLink className="size-3" />
+                </a>
+              </Button>
+            )}
+            {monday?.item?.url && (
+              <Button asChild size="sm" variant="outline">
+                <a href={monday.item.url} target="_blank" rel="noreferrer">
+                  Monday <ExternalLink className="size-3" />
                 </a>
               </Button>
             )}
@@ -197,6 +206,25 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   ))}
               </List>
             </Panel>
+            {monday && (
+              <Panel title="Monday.com" href={monday.item?.url ?? undefined} hrefLabel="Open in Monday" testId="project-monday">
+                {monday.item ? (
+                  <div className="flex flex-col gap-1 text-sm">
+                    <span className="font-medium">{monday.item.name}</span>
+                    <span className="text-muted-foreground">
+                      {[monday.item.group, monday.item.columns["stage"], monday.item.columns["health"]].filter(Boolean).join(" · ")}
+                    </span>
+                    {monday.item.columns["next milestone"] && <span>Next in Monday: {monday.item.columns["next milestone"]}</span>}
+                    <span className="text-xs text-muted-foreground">
+                      {projectTasks.filter((row) => row.mondayId).length} of {projectTasks.length} tasks linked{monday.item.updatedAt ? ` · updated in Monday ${formatDate(monday.item.updatedAt)}` : ""}
+                      {monday.live ? "" : " · built-in board"}
+                    </span>
+                  </div>
+                ) : (
+                  <Empty>{monday.problem ?? "This project's Monday item wasn't found. It may have been deleted or moved; sync again from Admin → Integrations."}</Empty>
+                )}
+              </Panel>
+            )}
             {hub.isLeadership && fin && (
               <Panel title="Budget" href={`${base}?tab=budget`}>
                 <Meter pct={(fin.actualCost.amountCents / Math.max(1, fin.budget.amountCents)) * 100} label="Spent of budget" />
@@ -355,4 +383,15 @@ async function DeckTab({ hub, projectId }: { hub: Awaited<ReturnType<typeof staf
       <DeckView sections={deck.sections} projectId={projectId} mode="staff" />
     </div>
   );
+}
+
+/** The project's Monday item, read live. A Monday outage never breaks the page. */
+async function mondayItem(mondayId: string): Promise<{ item: MondayItem | null; live: boolean; problem: string | null }> {
+  const adapter = getMondayAdapter();
+  try {
+    const [item] = await adapter.itemsById([mondayId]);
+    return { item: item ?? null, live: adapter.live, problem: null };
+  } catch (error) {
+    return { item: null, live: adapter.live, problem: error instanceof Error ? error.message : "Couldn't reach Monday.com." };
+  }
 }
