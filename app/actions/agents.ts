@@ -691,7 +691,8 @@ export async function runDigest(): Promise<Result> {
   try {
     const { user, actor } = await staffActor();
     const { buildDigest } = await import("@/lib/ai/digest");
-    const digest = await buildDigest(actor);
+    const { loadGoogleDay } = await import("@/integrations/google/day");
+    const digest = await buildDigest(actor, await loadGoogleDay(user));
     const run = await runAgent("digest", actor, { trigger: "manual", inputRef: null, prompt: digest, draft: () => ({ summary: `Digest for ${user.fullName}`, text: digest }) });
     if (!run.ok) return run;
     return done(run.text, ["/home"]);

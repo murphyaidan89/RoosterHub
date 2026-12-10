@@ -5,7 +5,9 @@ import { ApprovalCard } from "@/components/approvals/approval-card";
 import { EmployeeDashboard } from "@/components/dashboard/employee-dashboard";
 import { LeadershipDashboard } from "@/components/dashboard/leadership-dashboard";
 import { DashboardHeader } from "@/components/dashboard/parts";
+import { GoogleSummary } from "@/components/home/google-summary";
 import { CheckInCard, DigestCard, QuickActions } from "@/components/home/today";
+import { loadGoogleDay } from "@/integrations/google/day";
 import { buildDigest } from "@/lib/ai/digest";
 import { approvalCards } from "@/lib/approvals/cards";
 import { getEmployeeDashboard } from "@/lib/dashboards/employee";
@@ -16,13 +18,15 @@ import { staffHub } from "@/lib/hub";
 export const metadata: Metadata = { title: "Home" };
 
 /** Staff home: today's digest, check-in and approvals, then the role dashboard. */
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
   const hub = await staffHub();
+  const { google: notice } = await searchParams;
   const { user, viewer } = hub;
   const source = getDataSource();
   const firstName = user.fullName.split(" ")[0];
+  const googleDay = await loadGoogleDay(user);
   const [digest, cards, checkIns, tasks, projects] = await Promise.all([
-    buildDigest(hub.actor),
+    buildDigest(hub.actor, googleDay),
     approvalCards(hub, (row) => row.status === "pending"),
     hub.load("checkIns"),
     hub.load("tasks"),
@@ -61,6 +65,7 @@ export default async function HomePage() {
             </div>
           ) : null}
         </div>
+        <GoogleSummary day={googleDay} notice={typeof notice === "string" ? notice : undefined} />
         {checkIn && waiting.length > 0 && (
           <div className="flex flex-col gap-3" data-testid="waiting-on-me">
             <div className="flex items-center justify-between">

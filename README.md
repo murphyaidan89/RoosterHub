@@ -38,7 +38,7 @@ PLAIN_POSTGRES=1 SUPABASE_DB_URL=postgres://… npm run test:db   # permission t
 
 | Role | Person | Lands on |
 | --- | --- | --- |
-| Leadership & Ops | Niamh Gallagher, Managing Director | `/home` |
+| Leadership & Ops | Aidan Murphy, Managing Director | `/home` |
 | Employee | Cian Doyle, Producer | `/home` |
 | Freelance | Tom Ashworth, Camera Operator | `/portal/crew` |
 | Client | Aoife Brennan, Kilbrannagh Golf & Country Club | `/portal/client` |
@@ -50,7 +50,7 @@ Six more of the team (Sinéad, Darragh, Orla, Ruairí, Fiona and a second client
 - `app/(hub)/…` staff sections, `app/portal/client` and `app/portal/crew` the portals, `app/login` sign-in, `app/api/cron` scheduled jobs
 - `components/data` grid, kanban, calendar, Gantt, gallery and form views, record drawer · `components/shell` app shell, nav, ⌘K, Ask the Hub
 - `lib/db` registry, permission rules, memory and Supabase stores, starting records · `lib/auth` roles and sessions · `lib/jobs` daily and backup jobs
-- `agents/<name>` prompt, config and tools for each of the 13 agents · `integrations/<tool>` adapters, each with a mock
+- `agents/<name>` prompt, config and tools for each of the 13 agents · `integrations/<tool>` adapters, each with a mock (`integrations/google` reads your own Gmail and Calendar)
 - `db/supabase` config, migrations and seed · `db/tests` RLS permission tests · `scripts/` schema generator and record loader
 - `docs/` specs, `docs/build-plan.md` progress, `docs/decisions.md` decisions
 
@@ -67,5 +67,6 @@ Environment variables in Vercel → Settings → Environment Variables:
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | from the Supabase project (EU) | keeping records in the database |
 | `CRON_SECRET` | any long random string | scheduled jobs |
 | `XAI_API_KEY` | from xAI | real AI drafts instead of the built-in ones |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client, see [docs/setup-google.md](docs/setup-google.md) | your own Gmail and Calendar on Home |
 
 After changing a variable, redeploy so the preview picks it up.

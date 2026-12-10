@@ -8,7 +8,7 @@ export const config: AgentConfig = {
   touchesMoneyOrMessages: false,
   model: DEFAULT_MODEL,
   monthlyBudgetCents: 1000,
-  tools: ["tasks.read", "shootDays.read", "emailThreads.read", "approvals.read"],
+  tools: ["tasks.read", "shootDays.read", "emailThreads.read", "approvals.read", "google.calendar.read", "google.gmail.read"],
   schedule: "0 7 * * 1-5",
   owner: "Leadership & Ops",
   typicalTokens: 3500,

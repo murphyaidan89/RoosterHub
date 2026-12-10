@@ -3,9 +3,11 @@ import "server-only";
 import { getStore } from "@/lib/db";
 import type { Actor } from "@/lib/db/store";
 import { formatDate } from "@/lib/dates";
+import type { GoogleDay } from "@/integrations/google/day";
+import { googleDigestLines } from "@/integrations/google/digest-lines";
 
 /** The morning digest's facts for one person, as short bullets. */
-export async function buildDigest(actor: Actor): Promise<string> {
+export async function buildDigest(actor: Actor, google?: GoogleDay | null): Promise<string> {
   const store = getStore();
   const viewer = actor.viewer;
   const now = new Date();
@@ -31,6 +33,7 @@ export async function buildDigest(actor: Actor): Promise<string> {
     shoots.length ? `Shoots in the next 72 hours: ${shoots.map((d) => `${name(d.projectId)} ${formatDate(d.date)}${d.weatherRisk === "poor" ? " (weather poor)" : ""}`).join("; ")}.` : "No shoots in the next 72 hours.",
     waiting.length ? `${waiting.length} approval${waiting.length === 1 ? "" : "s"} waiting on you.` : "Nothing waiting for your approval.",
     reviewSoon.length ? `Get ahead: ${reviewSoon.length} cut${reviewSoon.length === 1 ? " is" : "s are"} with clients for review.` : "",
+    ...googleDigestLines(google, now),
   ].filter(Boolean);
   return bullets.map((line) => `- ${line}`).join("\n");
 }

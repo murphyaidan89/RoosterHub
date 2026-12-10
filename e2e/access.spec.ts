@@ -13,7 +13,7 @@ test.describe("sign-in and role routing", () => {
 
   test("each role lands where it belongs", async ({ page }) => {
     await signInAs(page, "leadership");
-    await expect(page.getByTestId("greeting")).toContainText("Niamh");
+    await expect(page.getByTestId("greeting")).toContainText("Aidan");
     await page.context().clearCookies();
 
     await signInAs(page, "employee");

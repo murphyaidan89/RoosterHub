@@ -16,6 +16,7 @@ export type IconName =
   | "briefcase"
   | "folder"
   | "calendarRange"
+  | "calendarDays"
   | "clapperboard"
   | "film"
   | "library"
@@ -74,6 +75,16 @@ export const SECTIONS: readonly Section[] = [
     group: "Work",
     module: "03-inbox",
     summary: "Mail linked to clients and projects, with drafted replies for you to edit and send.",
+    roles: STAFF,
+  },
+  {
+    id: "calendar",
+    title: "Calendar",
+    href: "/calendar",
+    icon: "calendarDays",
+    group: "Work",
+    module: "02-home",
+    summary: "Your calendar in one place: see the week, add, change and remove meetings, and join calls.",
     roles: STAFF,
   },
   {

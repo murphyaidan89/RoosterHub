@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateTime, formatLongDate, greeting } from "@/lib/dates";
+import { dayLabel, formatDate, formatDateTime, formatLongDate, formatTime, greeting, startOfDublinDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
 describe("dates", () => {
@@ -27,5 +27,16 @@ describe("money", () => {
 
   it("refuses fractional cents", () => {
     expect(() => formatMoney(10.5)).toThrow();
+  });
+});
+
+describe("day labels", () => {
+  it("labels today, tomorrow and later in Irish time", () => {
+    const now = "2026-12-07T10:00:00Z";
+    expect(dayLabel("2026-12-07T23:30:00Z", now)).toBe("Today");
+    expect(dayLabel("2026-12-08T09:00:00Z", now)).toBe("Tomorrow");
+    expect(dayLabel("2026-12-09T09:00:00Z", now)).toBe("Wed 09/12");
+    expect(formatTime("2026-07-07T13:30:00Z")).toBe("14:30");
+    expect(startOfDublinDay("2026-07-07T13:30:00Z").toISOString()).toBe("2026-07-06T23:00:00.000Z");
   });
 });

@@ -2637,7 +2637,7 @@ delete from auth.users where id in (
 
 with people (id, email, role, full_name, title, company, team, phone, client_id, weekly_hours, two_factor) as (
   values
-    ('00000000-0000-4000-8000-000000000001'::uuid, 'niamh.gallagher@rooster.example', 'leadership'::public.app_role, 'Niamh Gallagher', 'Managing Director', null::text, 'Leadership'::text, '+353 1 555 0101'::text, null::text, 37.5::float8, true),
+    ('00000000-0000-4000-8000-000000000001'::uuid, 'aidan.murphy@rooster.example', 'leadership'::public.app_role, 'Aidan Murphy', 'Managing Director', null::text, 'Leadership'::text, '+353 1 555 0101'::text, null::text, 37.5::float8, true),
     ('00000000-0000-4000-8000-000000000002'::uuid, 'cian.doyle@rooster.example', 'employee'::public.app_role, 'Cian Doyle', 'Producer', null::text, 'Production'::text, '+353 87 555 0102'::text, null::text, 37.5::float8, true),
     ('00000000-0000-4000-8000-000000000003'::uuid, 'tom.ashworth@crew.example', 'freelance'::public.app_role, 'Tom Ashworth', 'Camera Operator · Freelance', null::text, null::text, null::text, null::text, 37.5::float8, false),
     ('00000000-0000-4000-8000-000000000004'::uuid, 'aoife.brennan@kilbrannagh.example', 'client'::public.app_role, 'Aoife Brennan', 'Marketing Manager', 'Kilbrannagh Golf & Country Club'::text, null::text, null::text, 'cl-kilbrannagh'::text, 37.5::float8, false),

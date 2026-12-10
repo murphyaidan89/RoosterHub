@@ -19,7 +19,7 @@ import type * as T from "./types";
  */
 export type SeedData = { [N in TableName]: Row<N>[] };
 
-export const [NIAMH, CIAN, TOM, AOIFE] = DEMO_USERS.map((user) => user.id);
+export const [AIDAN, CIAN, TOM, AOIFE] = DEMO_USERS.map((user) => user.id);
 export const SINEAD = "10000000-0000-4000-8000-000000000011";
 export const DARRAGH = "10000000-0000-4000-8000-000000000012";
 export const ORLA = "10000000-0000-4000-8000-000000000013";
@@ -31,7 +31,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   const { day, dmy, at } = calendar(now);
   const stamp = at(-30);
   const R = <N extends TableName>(defaults: Partial<Row<N>>, items: (Partial<Row<N>> & { id: string })[]) =>
-    rowsFor<N>(stamp, NIAMH, defaults, items);
+    rowsFor<N>(stamp, AIDAN, defaults, items);
 
   /* ---------------------------------------------------------------- */
   /* People                                                            */
@@ -39,7 +39,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   const profiles = R<"profiles">(
     { active: true, accessExpiresAt: null, clientId: null, company: null, weeklyHours: 37.5, twoFactor: true, phone: null, team: null, lastSignIn: at(-1, 9, 2) },
     [
-      { id: NIAMH, role: "leadership", fullName: "Niamh Gallagher", email: "niamh.gallagher@rooster.example", title: "Managing Director", team: "Leadership", phone: "+353 1 555 0101" },
+      { id: AIDAN, role: "leadership", fullName: "Aidan Murphy", email: "aidan.murphy@rooster.example", title: "Managing Director", team: "Leadership", phone: "+353 1 555 0101" },
       { id: CIAN, role: "employee", fullName: "Cian Doyle", email: "cian.doyle@rooster.example", title: "Producer", team: "Production", phone: "+353 87 555 0102" },
       { id: TOM, role: "freelance", fullName: "Tom Ashworth", email: "tom.ashworth@crew.example", title: "Camera Operator · Freelance", team: null, accessExpiresAt: day(40), twoFactor: false },
       { id: AOIFE, role: "client", fullName: "Aoife Brennan", email: "aoife.brennan@kilbrannagh.example", title: "Marketing Manager", clientId: "cl-kilbrannagh", company: "Kilbrannagh Golf & Country Club", twoFactor: false },
@@ -53,7 +53,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   );
 
   const staffRates = R<"staffRates">({}, [
-    { id: "sr-niamh", userId: NIAMH, dayRate: eur(520) },
+    { id: "sr-niamh", userId: AIDAN, dayRate: eur(520) },
     { id: "sr-cian", userId: CIAN, dayRate: eur(340) },
     { id: "sr-sinead", userId: SINEAD, dayRate: eur(380) },
     { id: "sr-darragh", userId: DARRAGH, dayRate: eur(320) },
@@ -67,7 +67,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   /* ---------------------------------------------------------------- */
   const kit = (colours: string[], fonts: string[], handles: string[], dos: string[], donts: string[]): T.BrandKit => ({ colours, fonts, handles, dos, donts });
   const clients = R<"clients">(
-    { brands: [], currency: "EUR", paymentTermsDays: 30, accountingId: null, ownerId: NIAMH, website: null, brandKit: null, seasonMonth: null },
+    { brands: [], currency: "EUR", paymentTermsDays: 30, accountingId: null, ownerId: AIDAN, website: null, brandKit: null, seasonMonth: null },
     [
       { id: "cl-kilbrannagh", name: "Kilbrannagh Golf & Country Club", kind: "golf", brands: ["Kilbrannagh Golf", "The Glen Bar"], billingAddress: "Kilbrannagh, Roundwood, Co. Wicklow", accountingId: "XRO-C-1001", website: "https://kilbrannagh.example", seasonMonth: 4, brandKit: kit(["#1F3B2D", "#C8A96A", "#F4F1EA"], ["Cormorant Garamond", "Inter"], ["@kilbrannaghgolf"], ["Show the mountains in every hero shot", "Members' names only with consent"], ["No drinking shots on the course", "Never show the old clubhouse"]) },
       { id: "cl-ballyfane", name: "Ballyfane Links", kind: "golf", brands: ["Ballyfane Links"], billingAddress: "Ballyfane, Ballybunion Road, Co. Kerry", accountingId: "XRO-C-1002", website: "https://ballyfanelinks.example", seasonMonth: 5, ownerId: RUAIRI, brandKit: kit(["#0E2A47", "#E9E4D8"], ["Playfair Display"], ["@ballyfanelinks"], ["Lead with the Atlantic"], ["No crowded tee shots"]) },
@@ -178,7 +178,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
       { id: "pr-carrigmore", name: "Carrigmore · New members' social series", clientId: "cl-carrigmore", template: "golf", tier: "birdie", producerId: CIAN, stage: "estimate_sent", health: "on_track", startDate: day(4), endDate: day(50), nextMilestone: "Estimate approval", locationId: "lo-carrigmore", reviewRounds: 1 },
       { id: "pr-rathcoole", name: "Rathcoole Castle · Resort hero film", clientId: "cl-rathcoole", template: "golf", tier: "albatross", producerId: SINEAD, stage: "post", health: "off_track", startDate: day(-48), endDate: day(3), nextMilestone: "Grade and sound mix", locationId: "lo-rathcoole", reviewRounds: 3, frameioUrl: "https://app.frame.io/projects/rathcoole" },
       { id: "pr-dunlewey", name: "Dunlewey Bay · Winter golf breaks", clientId: "cl-dunlewey", template: "golf", tier: "eagle", producerId: CIAN, stage: "pre_production", health: "on_track", startDate: day(-6), endDate: day(30), nextMilestone: "Deck sign-off", locationId: "lo-dunlewey" },
-      { id: "pr-ashgrove", name: "Ashgrove Park · Pro-am", clientId: "cl-ashgrove", template: "golf", tier: "eagle", producerId: NIAMH, stage: "lead", health: "on_track", startDate: day(20), endDate: day(60), nextMilestone: "Discovery call", locationId: "lo-ashgrove" },
+      { id: "pr-ashgrove", name: "Ashgrove Park · Pro-am", clientId: "cl-ashgrove", template: "golf", tier: "eagle", producerId: AIDAN, stage: "lead", health: "on_track", startDate: day(20), endDate: day(60), nextMilestone: "Discovery call", locationId: "lo-ashgrove" },
       { id: "pr-glenmara", name: "Glenmara · Spa season campaign", clientId: "cl-glenmara", template: "hospitality", tier: "eagle", producerId: SINEAD, stage: "delivered", health: "on_track", startDate: day(-70), endDate: day(-5), nextMilestone: "Final invoice", locationId: "lo-glenmara" },
       { id: "pr-harbour", name: "Harbour House · Christmas dining reels", clientId: "cl-harbour", template: "hospitality", tier: "birdie", producerId: CIAN, stage: "post", health: "at_risk", startDate: day(-21), endDate: day(5), nextMilestone: "Client review", locationId: "lo-harbour", reviewRounds: 1, frameioUrl: "https://app.frame.io/projects/harbour-xmas" },
       { id: "pr-leinster", name: "Leinster Coastal Classic · Race day coverage", clientId: "cl-leinster-classic", template: "sports_event", tier: "eagle", producerId: CIAN, stage: "shoot_week", health: "on_track", startDate: day(-14), endDate: day(18), nextMilestone: `Race day on ${dmy(4)}`, locationId: "lo-bray" },
@@ -260,7 +260,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     return day(-dow);
   })();
   const checkIns = R<"checkIns">({ snoozedUntil: null, completedAt: null, tasksReviewed: 0, tasksChanged: 0 }, [
-    { id: "ci-1", userId: NIAMH, kind: "monday", weekOf: monday, status: "done", completedAt: at(-((new Date(`${day(0)}T12:00:00Z`).getUTCDay() + 6) % 7), 9, 12), tasksReviewed: 6, tasksChanged: 2 },
+    { id: "ci-1", userId: AIDAN, kind: "monday", weekOf: monday, status: "done", completedAt: at(-((new Date(`${day(0)}T12:00:00Z`).getUTCDay() + 6) % 7), 9, 12), tasksReviewed: 6, tasksChanged: 2 },
     { id: "ci-2", userId: SINEAD, kind: "monday", weekOf: monday, status: "done", completedAt: at(-((new Date(`${day(0)}T12:00:00Z`).getUTCDay() + 6) % 7), 9, 40), tasksReviewed: 9, tasksChanged: 4 },
     { id: "ci-3", userId: DARRAGH, kind: "monday", weekOf: monday, status: "done", completedAt: at(-((new Date(`${day(0)}T12:00:00Z`).getUTCDay() + 6) % 7), 10, 5), tasksReviewed: 5, tasksChanged: 1 },
     { id: "ci-4", userId: CIAN, kind: "monday", weekOf: monday, status: "pending" },
@@ -307,7 +307,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     { id: "cs-kil-clubhouse", shootDayId: "sd-kil-clubhouse", projectId: "pr-kil-clubhouse", version: 1, status: "sent", sentAt: at(-22, 17), recipients: 3 },
   ]);
 
-  const { crew, crewRates } = buildCrew(stamp, NIAMH, TOM, day(40));
+  const { crew, crewRates } = buildCrew(stamp, AIDAN, TOM, day(40));
 
   const B = (id: string, crewId: string, shootDayId: string, projectId: string, role: string, status: T.CrewBooking["status"], holdExpires: string | null = null, backup = false) =>
     ({ id, crewId, shootDayId, projectId, role, status, holdExpires, backup }) as const;
@@ -406,15 +406,15 @@ export function buildSeed(now: Date = new Date()): SeedData {
   const deliverables = R<"deliverables">(
     { aspect: "9:16", durationSec: 30, captions: true, version: 1, editStage: "assembly", editorId: DARRAGH, reviewRound: null, reviewSentOn: null, internalApprovedBy: null, qcPassed: false, aiAssisted: false, fileUrl: null },
     [
-      { id: "dl-1", projectId: "pr-kil-clubhouse", title: "Reopening reel · 9:16", platform: "Instagram", due: day(4), status: "client_review", editStage: "fine_cut", version: 2, reviewRound: 2, reviewSentOn: day(-2), internalApprovedBy: NIAMH },
-      { id: "dl-2", projectId: "pr-kil-clubhouse", title: "Members' welcome · 16:9", platform: "YouTube", aspect: "16:9", durationSec: 90, due: day(6), status: "client_review", editStage: "fine_cut", reviewRound: 1, reviewSentOn: day(-1), internalApprovedBy: NIAMH },
+      { id: "dl-1", projectId: "pr-kil-clubhouse", title: "Reopening reel · 9:16", platform: "Instagram", due: day(4), status: "client_review", editStage: "fine_cut", version: 2, reviewRound: 2, reviewSentOn: day(-2), internalApprovedBy: AIDAN },
+      { id: "dl-2", projectId: "pr-kil-clubhouse", title: "Members' welcome · 16:9", platform: "YouTube", aspect: "16:9", durationSec: 90, due: day(6), status: "client_review", editStage: "fine_cut", reviewRound: 1, reviewSentOn: day(-1), internalApprovedBy: AIDAN },
       { id: "dl-3", projectId: "pr-kil-clubhouse", title: "Bar and terrace teaser · 1:1", platform: "Facebook", aspect: "1:1", durationSec: 20, due: day(6), status: "in_edit", editStage: "rough_cut" },
       { id: "dl-4", projectId: "pr-rathcoole", title: "Resort hero film · 16:9", platform: "Website", aspect: "16:9", durationSec: 150, due: day(3), status: "internal_review", editStage: "grade_sound", editorId: ORLA, version: 3 },
       { id: "dl-5", projectId: "pr-rathcoole", title: "Hero cut-downs · 9:16", platform: "Instagram", due: day(5), status: "in_edit", editStage: "fine_cut" },
-      { id: "dl-6", projectId: "pr-harbour", title: "Christmas menu reel", platform: "Instagram", due: day(5), status: "client_review", editStage: "fine_cut", reviewRound: 1, reviewSentOn: day(-3), internalApprovedBy: NIAMH, aiAssisted: true },
+      { id: "dl-6", projectId: "pr-harbour", title: "Christmas menu reel", platform: "Instagram", due: day(5), status: "client_review", editStage: "fine_cut", reviewRound: 1, reviewSentOn: day(-3), internalApprovedBy: AIDAN, aiAssisted: true },
       { id: "dl-6b", projectId: "pr-harbour", title: "Festive cocktails reel", platform: "TikTok", due: day(5), status: "in_edit", editStage: "rough_cut" },
-      { id: "dl-7", projectId: "pr-glenmara", title: "Spa season film · 16:9", platform: "Website", aspect: "16:9", durationSec: 90, due: day(-8), status: "delivered", editStage: "delivered", version: 3, internalApprovedBy: NIAMH, qcPassed: true, fileUrl: "https://drive.google.com/file/d/glenmara-spa-final" },
-      { id: "dl-7b", projectId: "pr-glenmara", title: "Spa rituals reels (x6)", platform: "Instagram", due: day(-8), status: "delivered", editStage: "delivered", version: 2, internalApprovedBy: NIAMH, qcPassed: true, fileUrl: "https://drive.google.com/drive/folders/glenmara-reels" },
+      { id: "dl-7", projectId: "pr-glenmara", title: "Spa season film · 16:9", platform: "Website", aspect: "16:9", durationSec: 90, due: day(-8), status: "delivered", editStage: "delivered", version: 3, internalApprovedBy: AIDAN, qcPassed: true, fileUrl: "https://drive.google.com/file/d/glenmara-spa-final" },
+      { id: "dl-7b", projectId: "pr-glenmara", title: "Spa rituals reels (x6)", platform: "Instagram", due: day(-8), status: "delivered", editStage: "delivered", version: 2, internalApprovedBy: AIDAN, qcPassed: true, fileUrl: "https://drive.google.com/drive/folders/glenmara-reels" },
       { id: "dl-8", projectId: "pr-kil-autumn", title: "Autumn open highlights", platform: "YouTube", aspect: "16:9", durationSec: 120, due: day(-55), status: "delivered", editStage: "delivered", qcPassed: true, internalApprovedBy: SINEAD, fileUrl: "https://drive.google.com/file/d/kil-autumn-final" },
       { id: "dl-9", projectId: "pr-kil-summer", title: "Summer membership film · 16:9", platform: "YouTube", aspect: "16:9", durationSec: 75, due: day(18), status: "in_edit", editStage: "ingest" },
       { id: "dl-10", projectId: "pr-kil-summer", title: "Summer social cut-downs · 9:16 (x8)", platform: "Instagram", due: day(20), status: "in_edit", editStage: "ingest" },
@@ -424,7 +424,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     ],
   );
 
-  const reviewRounds = R<"reviewRounds">({ internalSignedOffBy: NIAMH, decidedBy: null, decidedOn: null, tasksCreated: false }, [
+  const reviewRounds = R<"reviewRounds">({ internalSignedOffBy: AIDAN, decidedBy: null, decidedOn: null, tasksCreated: false }, [
     { id: "rr-1", deliverableId: "dl-1", projectId: "pr-kil-clubhouse", round: 1, frameioUrl: "https://app.frame.io/reviews/kil-reopen-r1", frameioId: "fio-8812", status: "changes_requested", sentOn: day(-9), decidedBy: "Aoife Brennan", decidedOn: day(-7), tasksCreated: true },
     { id: "rr-2", deliverableId: "dl-1", projectId: "pr-kil-clubhouse", round: 2, frameioUrl: "https://app.frame.io/reviews/kil-reopen-r2", frameioId: "fio-8845", status: "awaiting_client", sentOn: day(-2) },
     { id: "rr-3", deliverableId: "dl-2", projectId: "pr-kil-clubhouse", round: 1, frameioUrl: "https://app.frame.io/reviews/kil-welcome-r1", frameioId: "fio-8851", status: "awaiting_client", sentOn: day(-1) },
@@ -527,7 +527,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   /* ---------------------------------------------------------------- */
   /* Sales                                                             */
   /* ---------------------------------------------------------------- */
-  const leads = R<"leads">({ clientId: null, expectedStart: null, ownerId: NIAMH, template: "golf", tier: null, brief: null, projectId: null, source: "Referral" }, [
+  const leads = R<"leads">({ clientId: null, expectedStart: null, ownerId: AIDAN, template: "golf", tier: null, brief: null, projectId: null, source: "Referral" }, [
     { id: "ld-1", name: "Ashgrove Park · Pro-am", company: "Ashgrove Park Golf Club", clientId: "cl-ashgrove", stage: "qualified", value: eur(12000), probability: 40, source: "Inbound email", expectedStart: day(20), tier: "eagle", projectId: "pr-ashgrove", brief: "Pro-am weekend in June: highlights and sponsor content." },
     { id: "ld-2", name: "Carrigmore · Social series", company: "Carrigmore Golf Club", clientId: "cl-carrigmore", stage: "estimate_sent", value: eur(7800), probability: 60, expectedStart: day(4), tier: "birdie", projectId: "pr-carrigmore", brief: "Six reels to attract new members aged 25 to 40." },
     { id: "ld-3", name: "Strandhill Links Lodge · Summer stays", company: "Strandhill Links Lodge", clientId: "cl-strand", stage: "new", value: eur(9500), probability: 15, template: "hospitality", source: "Website form", expectedStart: day(60) },
@@ -623,8 +623,8 @@ export function buildSeed(now: Date = new Date()): SeedData {
         id: `ds-${plan.deckId}-${spec.kind}`,
         createdAt: stamp,
         updatedAt: stamp,
-        createdBy: NIAMH,
-        updatedBy: NIAMH,
+        createdBy: AIDAN,
+        updatedBy: AIDAN,
         actorType: spec.source === "ai" ? "agent" : "person",
         deckId: plan.deckId,
         projectId: plan.projectId,
@@ -636,7 +636,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
           drafted[spec.kind] ??
           (spec.kind === "talent" ? "- Declan Hughes, head professional: first tee and a tip on the 7th\n- Two long-standing members: the welcome, the view from the terrace\n- Releases: to be signed on the day" : ""),
         source: spec.source,
-        ownerId: spec.owner.includes("Creative") ? FIONA : spec.owner === "Leadership & Ops" ? NIAMH : project.producerId,
+        ownerId: spec.owner.includes("Creative") ? FIONA : spec.owner === "Leadership & Ops" ? AIDAN : project.producerId,
         status,
         clientVisible: spec.clientVisible,
         crewVisible: spec.crewVisible,
@@ -710,12 +710,12 @@ export function buildSeed(now: Date = new Date()): SeedData {
     { id: "te-5", userId: ORLA, projectId: "pr-rathcoole", date: day(-1), hours: 7.5 },
     { id: "te-6", userId: SINEAD, projectId: "pr-ballyfane", date: day(-1), hours: 6 },
     { id: "te-7", userId: FIONA, projectId: "pr-dunlewey", date: day(-1), hours: 4, note: "Concept routes" },
-    { id: "te-8", userId: NIAMH, projectId: "pr-ashgrove", date: day(-2), hours: 1.5, billable: false, note: "Discovery call prep" },
+    { id: "te-8", userId: AIDAN, projectId: "pr-ashgrove", date: day(-2), hours: 1.5, billable: false, note: "Discovery call prep" },
   ]);
   const leave = R<"leave">({ approverId: null, note: null }, [
     { id: "lv-1", userId: DARRAGH, kind: "annual", start: day(15), end: day(19), status: "requested", note: "Family wedding" },
-    { id: "lv-2", userId: SINEAD, kind: "annual", start: day(30), end: day(34), status: "approved", approverId: NIAMH },
-    { id: "lv-3", userId: CIAN, kind: "training", start: day(9), end: day(9), status: "approved", approverId: NIAMH, note: "Drone A2 CofC course" },
+    { id: "lv-2", userId: SINEAD, kind: "annual", start: day(30), end: day(34), status: "approved", approverId: AIDAN },
+    { id: "lv-3", userId: CIAN, kind: "training", start: day(9), end: day(9), status: "approved", approverId: AIDAN, note: "Drone A2 CofC course" },
     { id: "lv-4", userId: ORLA, kind: "sick", start: day(-6), end: day(-5), status: "approved", approverId: RUAIRI },
   ]);
   const A = (id: string, kind: T.Assignment["kind"], personId: string, personName: string, projectId: string, start: number, end: number, hoursPerDay: number, note: string | null = null) =>
@@ -729,7 +729,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     A("as-6", "staff", ORLA, "Orla Hegarty", "pr-rathcoole", 0, 3, 6),
     A("as-7", "staff", FIONA, "Fiona Clarke", "pr-dunlewey", 0, 3, 4),
     A("as-8", "staff", FIONA, "Fiona Clarke", "pr-ballyfane", 2, 6, 3),
-    A("as-9", "staff", NIAMH, "Niamh Gallagher", "pr-ashgrove", 1, 2, 2),
+    A("as-9", "staff", AIDAN, "Aidan Murphy", "pr-ashgrove", 1, 2, 2),
     A("as-10", "crew", "cr-tom", "Tom Ashworth", "pr-kil-summer", 2, 3, 10),
     A("as-11", "crew", "cr-grainne", "Gráinne Keogh", "pr-kil-summer", 2, 2, 10),
     A("as-12", "crew", "cr-grainne", "Gráinne Keogh", "pr-leinster", 4, 4, 9, "Pencil"),
@@ -777,7 +777,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     run("ar-review-1", "review-feedback", -2, "succeeded", 0.64, { trigger: "event", inputRef: "reviewRounds/rr-1", output: "1 editor task from 1 comment." }),
     run("ar-review-2", "review-feedback", -4, "failed", 0.08, { trigger: "event", inputRef: "reviewRounds/rr-4", output: "Frame.io returned a timeout; retried next run." }),
     run("ar-review-3", "review-feedback", -1, "awaiting_approval", 0.58, { trigger: "event", inputRef: "reviewRounds/rr-4", output: "3 editor tasks from 3 comments.", approvalId: "ap-review" }),
-    run("ar-estimate-1", "estimate", -9, "succeeded", 0.9, { trigger: "manual", inputRef: "leads/ld-2", output: "Drafted 6 lines for Carrigmore.", requestedBy: NIAMH }),
+    run("ar-estimate-1", "estimate", -9, "succeeded", 0.9, { trigger: "manual", inputRef: "leads/ld-2", output: "Drafted 6 lines for Carrigmore.", requestedBy: AIDAN }),
     run("ar-cs-1", "call-sheet", 0, "awaiting_approval", 0.31, { trigger: "manual", inputRef: "shootDays/sd-kil-1", output: "Call sheet v1 ready for 7 people.", requestedBy: CIAN, approvalId: "ap-callsheet" }),
     run("ar-inv-1", "invoice-chaser", -1, "awaiting_approval", 0.05, { inputRef: "invoices/in-8", output: "Reminder drafted for MAV-1049.", approvalId: "ap-invoice" }),
     run("ar-email-1", "email", 0, "succeeded", 0.22, { output: "Summarised 7 threads, drafted 4 replies." }),
@@ -795,7 +795,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     { id: "ap-invoice", agent: "invoice-chaser", runId: "ar-inv-1", kind: "invoice_reminder", title: "Reminder for MAV-1049 (Harbour House, 15 days overdue)", summary: "Friendly first reminder to Matt Kiernan for €4,450.00.", payload: { invoiceId: "in-8", to: "matt@harbourhouse.example", subject: "Invoice MAV-1049", message: "Hi Matt,\n\nA quick note that invoice MAV-1049 for €4,450.00 (Christmas dining reels, deposit) was due 15 days ago. Could you let us know when it's scheduled for payment? A copy is attached.\n\nMany thanks,\nRuairí" }, recordTable: "invoices", recordId: "in-8", projectId: "pr-harbour", audience: "leadership", assigneeId: RUAIRI },
     { id: "ap-fi", agent: null, kind: "freelancer_invoice", title: "Approve Tom Ashworth's invoice TA-035 (€650.00)", summary: "Camera operator, 1 day on the Harbour House shoot. Matches the booking.", payload: { freelancerInvoiceId: "fi-4" }, recordTable: "freelancerInvoices", recordId: "fi-4", projectId: "pr-harbour", audience: "leadership", aiGenerated: false },
     { id: "ap-leave", agent: null, kind: "status_change", title: "Leave request: Darragh Kenny", summary: `Annual leave ${dmy(15)} to ${dmy(19)} (family wedding). No shoots that week; the Rathcoole cut-downs are due before.`, payload: { leaveId: "lv-1" }, recordTable: "leave", recordId: "lv-1", audience: "leadership", aiGenerated: false },
-    { id: "ap-growth", agent: "growth", kind: "email", title: "Rebooking: Ardmore Head season launch", summary: "Their season starts in about eight weeks. Draft email offers an Eagle package with last year's dates.", payload: { to: "secretary@ardmorehead.example", subject: "Your season launch film", message: "Hi there,\n\nWith the new season about eight weeks away, we'd love to get your launch film in the diary. Last year's dates worked well; shall we pencil the same week?\n\nBest,\nNiamh" }, recordTable: "leads", recordId: "ld-9", audience: "leadership", status: "rejected", decidedBy: NIAMH, decidedAt: at(-6) },
+    { id: "ap-growth", agent: "growth", kind: "email", title: "Rebooking: Ardmore Head season launch", summary: "Their season starts in about eight weeks. Draft email offers an Eagle package with last year's dates.", payload: { to: "secretary@ardmorehead.example", subject: "Your season launch film", message: "Hi there,\n\nWith the new season about eight weeks away, we'd love to get your launch film in the diary. Last year's dates worked well; shall we pencil the same week?\n\nBest,\nAidan" }, recordTable: "leads", recordId: "ld-9", audience: "leadership", status: "rejected", decidedBy: AIDAN, decidedAt: at(-6) },
   ]);
 
   const notifications = R<"notifications">({ readAt: null, body: null, href: null, aiGenerated: false }, [
@@ -804,16 +804,16 @@ export function buildSeed(now: Date = new Date()): SeedData {
     { id: "nt-3", userId: CIAN, kind: "review", title: "Matt Kiernan requested changes", body: "Christmas menu reel, round 1: 3 comments.", href: "/reviews/rr-4" },
     { id: "nt-4", userId: CIAN, kind: "overdue", title: "Chase music licence for dining reels is 4 days overdue", href: "/projects/pr-harbour?tab=tasks", aiGenerated: true },
     { id: "nt-5", userId: CIAN, kind: "mention", title: "Fiona mentioned you on the Dunlewey deck", body: "“@Cian can we get the lodge fire lit for the evening shots?”", href: "/projects/pr-dunlewey?tab=deck", readAt: at(-1) },
-    { id: "nt-6", userId: NIAMH, kind: "approval", title: "Invoice reminder ready for MAV-1049", body: "Harbour House, 15 days overdue.", href: "/approvals", aiGenerated: true },
-    { id: "nt-7", userId: NIAMH, kind: "system", title: "Rathcoole is forecast 9% over budget", body: "Post costs are running over. See the budget tab.", href: "/projects/pr-rathcoole?tab=budget" },
-    { id: "nt-8", userId: NIAMH, kind: "approval", title: "Darragh Kenny requested leave", href: "/people" },
+    { id: "nt-6", userId: AIDAN, kind: "approval", title: "Invoice reminder ready for MAV-1049", body: "Harbour House, 15 days overdue.", href: "/approvals", aiGenerated: true },
+    { id: "nt-7", userId: AIDAN, kind: "system", title: "Rathcoole is forecast 9% over budget", body: "Post costs are running over. See the budget tab.", href: "/projects/pr-rathcoole?tab=budget" },
+    { id: "nt-8", userId: AIDAN, kind: "approval", title: "Darragh Kenny requested leave", href: "/people" },
     { id: "nt-9", userId: TOM, kind: "reminder", title: "Two holds waiting for your answer", body: "Dunlewey Bay and Ballyfane Links.", href: "/portal/crew" },
     { id: "nt-10", userId: AOIFE, kind: "review", title: "Cut 2 of the reopening reel is ready", href: "/portal/client/reviews" },
     { id: "nt-11", userId: DARRAGH, kind: "reminder", title: "Cut 1 of dining reels is due tomorrow", href: "/post", aiGenerated: true },
   ]);
 
   const comments = R<"comments">({ mentions: [], audience: "internal", projectId: null }, [
-    { id: "cm-1", recordTable: "projects", recordId: "pr-kil-summer", projectId: "pr-kil-summer", authorId: NIAMH, authorName: "Niamh Gallagher", body: "If we move day 1, let's keep the interview slot on day 2 so Declan isn't asked twice." },
+    { id: "cm-1", recordTable: "projects", recordId: "pr-kil-summer", projectId: "pr-kil-summer", authorId: AIDAN, authorName: "Aidan Murphy", body: "If we move day 1, let's keep the interview slot on day 2 so Declan isn't asked twice." },
     { id: "cm-2", recordTable: "projects", recordId: "pr-kil-summer", projectId: "pr-kil-summer", authorId: CIAN, authorName: "Cian Doyle", body: "Agreed. Aoife's fine with either date; she just needs 24 hours' notice for the members' email." },
     { id: "cm-3", recordTable: "deckSections", recordId: "ds-dk-kil-summer-concepts", projectId: "pr-kil-summer", authorId: AOIFE, authorName: "Aoife Brennan", body: "Route A is lovely. Could we include a little of Route B, the welcome in the clubhouse?", audience: "client" },
     { id: "cm-4", recordTable: "deckSections", recordId: "ds-dk-kil-summer-concepts", projectId: "pr-kil-summer", authorId: FIONA, authorName: "Fiona Clarke", body: "Yes: we'll close the hero film on the terrace welcome. Updated the route.", audience: "client" },
@@ -823,7 +823,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   ]);
 
   const savedViews = R<"savedViews">({ shared: true }, [
-    { id: "sv-1", userId: NIAMH, tableKey: "shootDays", name: "My shoots this week", config: { filter: { mine: true }, view: "calendar" } },
+    { id: "sv-1", userId: AIDAN, tableKey: "shootDays", name: "My shoots this week", config: { filter: { mine: true }, view: "calendar" } },
     { id: "sv-2", userId: SINEAD, tableKey: "deliverables", name: "Post by editor", config: { view: "kanban", groupBy: "editorId" } },
   ]);
 

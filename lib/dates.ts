@@ -30,6 +30,28 @@ export function greeting(date: Date | string | number = new Date()): string {
   return "Good evening";
 }
 
+/** 24-hour time in Irish time, e.g. 14:30. */
+export function formatTime(date: Date | string | number): string {
+  return format(inDublin(date), "HH:mm");
+}
+
+/** "Today", "Tomorrow" or "Wed 09/12" for a date relative to `now` (Irish time). */
+export function dayLabel(date: Date | string | number, now: Date | string | number = new Date()): string {
+  const key = (d: Date | string | number) => format(inDublin(d), "yyyy-MM-dd");
+  const today = key(now);
+  const tomorrow = key(new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000));
+  const target = key(date);
+  if (target === today) return "Today";
+  if (target === tomorrow) return "Tomorrow";
+  return format(inDublin(date), "EEE dd/MM");
+}
+
+/** Start of the day in Irish time, as a real instant. */
+export function startOfDublinDay(date: Date | string | number = new Date()): Date {
+  const d = inDublin(date);
+  return new Date(new TZDate(d.getFullYear(), d.getMonth(), d.getDate(), HUB_TIME_ZONE).getTime());
+}
+
 /** "Wed 09/12/2026": for lists of upcoming days. Accepts YYYY-MM-DD dates too. */
 export function formatDayDate(date: Date | string | number): string {
   return format(inDublin(date), "EEE dd/MM/yyyy");
