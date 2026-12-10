@@ -44,7 +44,7 @@ export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string
             </Badge>
           )}
         </div>
-        <Controls connection={connection} />
+        <GoogleControls connection={connection} />
       </div>
 
       {message && (
@@ -124,7 +124,7 @@ export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string
   );
 }
 
-function Controls({ connection }: { connection: GoogleConnection }) {
+export function GoogleControls({ connection }: { connection: GoogleConnection }) {
   if (!connection.configured) return null;
   if (!connection.connected || connection.problem === "reconnect") {
     return (

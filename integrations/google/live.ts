@@ -2,7 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { CalendarEvent, EmailSummary, GoogleWorkspaceAdapter } from "./types";
+import { toGoogleTimes } from "./event-input";
+import type { CalendarEvent, CalendarEventInput, EmailSummary, GoogleWorkspaceAdapter } from "./types";
 
 /**
  * Real Gmail and Calendar, read-only. Talks to Google's REST APIs with plain
@@ -27,12 +28,29 @@ export class GoogleApiError extends Error {
 }
 
 async function getJson(url: string, accessToken: string, fetchImpl: typeof fetch): Promise<unknown> {
+  return send("GET", url, accessToken, fetchImpl);
+}
+
+async function send(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  url: string,
+  accessToken: string,
+  fetchImpl: typeof fetch,
+  body?: unknown,
+): Promise<unknown> {
   const response = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
   });
   if (!response.ok) throw new GoogleApiError(`Google API ${response.status}`, response.status);
-  return response.json();
+  if (response.status === 204) return null;
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
 }
 
 // --- Calendar ---------------------------------------------------------------
@@ -43,11 +61,14 @@ const calendarEventSchema = z.object({
   summary: z.string().optional(),
   htmlLink: z.string().optional(),
   location: z.string().optional(),
+  description: z.string().optional(),
   hangoutLink: z.string().optional(),
   start: z.object({ dateTime: z.string().optional(), date: z.string().optional() }).optional(),
   end: z.object({ dateTime: z.string().optional(), date: z.string().optional() }).optional(),
   attendees: z
-    .array(z.object({ self: z.boolean().optional(), responseStatus: z.string().optional() }))
+    .array(
+      z.object({ email: z.string().optional(), self: z.boolean().optional(), responseStatus: z.string().optional() }).loose(),
+    )
     .optional(),
   conferenceData: z
     .object({
@@ -58,6 +79,30 @@ const calendarEventSchema = z.object({
 
 const calendarListSchema = z.object({ items: z.array(z.unknown()).optional() });
 
+/** One Calendar API event as a hub event, or null if it can't be shown. */
+export function parseCalendarEvent(raw: unknown): CalendarEvent | null {
+  const parsed = calendarEventSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const e = parsed.data;
+  const start = e.start?.dateTime ?? e.start?.date;
+  const end = e.end?.dateTime ?? e.end?.date ?? start;
+  if (!start || !end) return null;
+  const video = e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri;
+  return {
+    id: e.id,
+    title: e.summary?.trim() || "(No title)",
+    start,
+    end,
+    allDay: !e.start?.dateTime,
+    location: e.location ?? null,
+    meetingLink: e.hangoutLink ?? video ?? null,
+    attendeeCount: e.attendees?.length ?? 0,
+    attendees: (e.attendees ?? []).filter((a) => !a.self && a.email).map((a) => a.email as string),
+    description: e.description ?? null,
+    url: e.htmlLink ?? null,
+  };
+}
+
 /** Turns a Calendar API events list into hub events, dropping cancelled and declined ones. */
 export function parseCalendarEvents(body: unknown): CalendarEvent[] {
   const items = calendarListSchema.parse(body).items ?? [];
@@ -65,26 +110,39 @@ export function parseCalendarEvents(body: unknown): CalendarEvent[] {
   for (const raw of items) {
     const parsed = calendarEventSchema.safeParse(raw);
     if (!parsed.success) continue;
-    const e = parsed.data;
-    if (e.status === "cancelled") continue;
-    if (e.attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
-    const start = e.start?.dateTime ?? e.start?.date;
-    const end = e.end?.dateTime ?? e.end?.date ?? start;
-    if (!start || !end) continue;
-    const video = e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri;
-    events.push({
-      id: e.id,
-      title: e.summary?.trim() || "(No title)",
-      start,
-      end,
-      allDay: !e.start?.dateTime,
-      location: e.location ?? null,
-      meetingLink: e.hangoutLink ?? video ?? null,
-      attendeeCount: e.attendees?.length ?? 0,
-      url: e.htmlLink ?? null,
-    });
+    if (parsed.data.status === "cancelled") continue;
+    if (parsed.data.attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
+    const event = parseCalendarEvent(raw);
+    if (event) events.push(event);
   }
   return events;
+}
+
+type RawAttendee = { email?: string; self?: boolean; [key: string]: unknown };
+
+/**
+ * The body Google Calendar gets for a new or changed event. Guests already on
+ * the event keep their replies; you (self) are never removed.
+ */
+export function eventRequestBody(input: CalendarEventInput, existing?: { attendees?: RawAttendee[]; hasMeet?: boolean }) {
+  const wanted = new Set(input.attendees.map((email) => email.toLowerCase()));
+  const kept = (existing?.attendees ?? []).filter((a) => a.self || (a.email && wanted.has(a.email.toLowerCase())));
+  const keptEmails = new Set(kept.map((a) => a.email?.toLowerCase()));
+  const added = input.attendees.filter((email) => !keptEmails.has(email.toLowerCase())).map((email) => ({ email }));
+  return {
+    summary: input.title,
+    location: input.location,
+    description: input.description,
+    ...toGoogleTimes(input),
+    attendees: [...kept, ...added],
+    ...(input.addMeet && !existing?.hasMeet
+      ? {
+          conferenceData: {
+            createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } },
+          },
+        }
+      : {}),
+  };
 }
 
 // --- Gmail ------------------------------------------------------------------
@@ -193,6 +251,41 @@ export function createLiveGoogleAdapter(accessToken: string, fetchImpl: typeof f
           parseGmailMessage(await getJson(`${GMAIL}/messages/${id}?${metadata}`, accessToken, fetchImpl), address),
         ),
       );
+    },
+
+    async getEvent(id) {
+      try {
+        return parseCalendarEvent(await getJson(`${CALENDAR}/events/${encodeURIComponent(id)}`, accessToken, fetchImpl));
+      } catch (error) {
+        if (error instanceof GoogleApiError && (error.status === 404 || error.status === 410)) return null;
+        throw error;
+      }
+    },
+
+    async createEvent(input) {
+      const params = new URLSearchParams({ sendUpdates: input.notifyGuests ? "all" : "none", conferenceDataVersion: "1" });
+      const created = await send("POST", `${CALENDAR}/events?${params}`, accessToken, fetchImpl, eventRequestBody(input));
+      const event = parseCalendarEvent(created);
+      if (!event) throw new GoogleApiError("Google didn't return the new meeting", 500);
+      return event;
+    },
+
+    async updateEvent(id, input) {
+      const url = `${CALENDAR}/events/${encodeURIComponent(id)}`;
+      const raw = z
+        .object({ attendees: z.array(z.object({}).loose()).optional(), hangoutLink: z.string().optional() })
+        .loose()
+        .parse(await getJson(url, accessToken, fetchImpl)) as { attendees?: RawAttendee[]; hangoutLink?: string };
+      const params = new URLSearchParams({ sendUpdates: input.notifyGuests ? "all" : "none", conferenceDataVersion: "1" });
+      const body = eventRequestBody(input, { attendees: raw.attendees, hasMeet: Boolean(raw.hangoutLink) });
+      const event = parseCalendarEvent(await send("PATCH", `${url}?${params}`, accessToken, fetchImpl, body));
+      if (!event) throw new GoogleApiError("Google didn't return the changed meeting", 500);
+      return event;
+    },
+
+    async deleteEvent(id, notifyGuests) {
+      const params = new URLSearchParams({ sendUpdates: notifyGuests ? "all" : "none" });
+      await send("DELETE", `${CALENDAR}/events/${encodeURIComponent(id)}?${params}`, accessToken, fetchImpl);
     },
 
     async inboxStats() {

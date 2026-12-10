@@ -4,14 +4,19 @@ import { z } from "zod";
 
 /**
  * Google OAuth for one person connecting their own Gmail and Calendar.
- * Read-only scopes only: the hub can never send, delete or change anything
- * in the account. Plain fetch against Google's documented endpoints.
+ * Gmail is read-only: the hub can never send, delete or change email.
+ * Calendar can read and change events, only when the person does it on the
+ * Calendar page. Plain fetch against Google's documented endpoints.
  */
 
-export const GOOGLE_SCOPES = [
-  "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/calendar.readonly",
-] as const;
+export const GMAIL_READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+export const CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+export const GOOGLE_SCOPES = [GMAIL_READ_SCOPE, CALENDAR_EVENTS_SCOPE] as const;
+
+/** True when the saved connection may add, change and remove meetings. */
+export function canEditCalendar(scope: string | undefined): boolean {
+  return (scope ?? "").split(/\s+/).includes(CALENDAR_EVENTS_SCOPE);
+}
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -104,7 +109,7 @@ async function postToken(body: Record<string, string>, fetchImpl: typeof fetch) 
   return tokenResponseSchema.parse(json);
 }
 
-/** Checks Google granted both read-only scopes (the person can untick them). */
+/** Checks Google granted both scopes (the person can untick them). */
 export function hasRequiredScopes(scope: string | undefined): boolean {
   const granted = new Set((scope ?? "").split(/\s+/));
   return GOOGLE_SCOPES.every((s) => granted.has(s));

@@ -6,7 +6,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { createLiveGoogleAdapter } from "./live";
 import { mockGoogleAdapter } from "./mock";
-import { GoogleAuthError, googleClientFromEnv, refreshAccessToken } from "./oauth";
+import { canEditCalendar, GoogleAuthError, googleClientFromEnv, refreshAccessToken } from "./oauth";
 import { defaultKeyMaterial, GOOGLE_TOKEN_COOKIE, GOOGLE_VIEW_COOKIE, openToken } from "./token-store";
 import type { GoogleWorkspaceAdapter } from "./types";
 
@@ -21,6 +21,8 @@ export type GoogleConnection = {
   connected: boolean;
   accountEmail: string | null;
   view: GoogleView;
+  /** Meetings can be added, changed and removed (sample calendar, or a connection with calendar.events). */
+  canEditCalendar: boolean;
   /** reconnect: Google no longer accepts the saved sign-in. unavailable: Google didn't answer. */
   problem: "reconnect" | "unavailable" | null;
 };
@@ -50,6 +52,7 @@ export async function getGoogleWorkspace(
     accountEmail: null,
     view: "sample",
     problem: null,
+    canEditCalendar: true,
   };
   if (!client || !material) return { adapter: mockGoogleAdapter, connection: base };
 
@@ -58,7 +61,13 @@ export async function getGoogleWorkspace(
   if (!stored) return { adapter: mockGoogleAdapter, connection: base };
 
   const view = resolveView(cookieStore.get(GOOGLE_VIEW_COOKIE)?.value, env.demoMode);
-  const connection: GoogleConnection = { ...base, connected: true, accountEmail: stored.email, view };
+  const connection: GoogleConnection = {
+    ...base,
+    connected: true,
+    accountEmail: stored.email,
+    view,
+    canEditCalendar: view === "sample" || canEditCalendar(stored.scope),
+  };
   if (view === "sample") return { adapter: mockGoogleAdapter, connection };
 
   try {

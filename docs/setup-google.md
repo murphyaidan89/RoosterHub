@@ -1,6 +1,6 @@
 # Connect your Gmail and Google Calendar to Home
 
-This shows your own meetings and the emails that need a reply on the Home page, and feeds them into your morning digest (top three priorities, meetings, replies). The hub only **reads**: it can't send, delete or change anything in your Google account, and it doesn't save your emails anywhere. Your sign-in is kept, encrypted, in your own browser only.
+This shows your own meetings and the emails that need a reply on the Home page, feeds them into your morning digest (top three priorities, meetings, replies), and lets you manage your calendar on the **Calendar** page. Gmail is **read-only**: the hub can't send, delete or change email, and it doesn't save your emails anywhere. Calendar can be changed, but only when you add, edit or remove a meeting yourself on the Calendar page. Your sign-in is kept, encrypted, in your own browser only.
 
 It takes about 15 minutes, once. You need: your Google account, and access to the Vercel project `rooster-hub`.
 
@@ -19,7 +19,7 @@ It takes about 15 minutes, once. You need: your Google account, and access to th
 5. Let your own account use it: in the left menu click **Audience**. Under **Test users** click **Add users**, type your Gmail address, and click **Save**.
 6. Tell Google what the hub will ask for: in the left menu click **Data Access**, then **Add or remove scopes**. In the filter box search for and tick:
    - `.../auth/gmail.readonly`
-   - `.../auth/calendar.readonly`
+   - `.../auth/calendar.events` (search `calendar.events`; this lets the hub add, change and remove meetings)
 
    Click **Update**, then **Save** at the bottom of the page.
 7. Create the keys: in the left menu click **Clients**, then **Create client**.
@@ -57,9 +57,19 @@ Replace it, so the old one stops working:
 1. Open the hub (the preview link, or the main address after merging) and sign in as **Leadership & Ops**.
 2. On **Home**, next to **Your day**, click **Connect Google**.
 3. Choose your Google account. Google will warn **"Google hasn't verified this app"**. That's expected, because it's your own private app: click **Continue**.
-4. Leave both boxes (Gmail and Calendar) ticked and click **Continue**.
+4. Leave both boxes ticked ("Read your email" and "View and edit events on all your calendars") and click **Continue**.
 5. You're back on Home. Under **Your day** the badge now says **Live · your address**, with your next meetings and up to three emails needing a reply.
 6. In **Your morning digest**, press the refresh arrow. The digest now includes your meetings and the emails waiting on you. If `XAI_API_KEY` is set in Vercel, the AI ranks your **top three priorities**; without it you get the same facts as plain bullets.
+
+## Calendar page
+
+**Calendar** (under Work, below Inbox) shows your week. Use the arrows to move between weeks.
+
+- **New meeting** (or the **+** on a day) adds one. Tick **Add a Google Meet video call** for a call link, and **Email guests about this** if Google should send invitations.
+- **Edit** on a meeting changes it, or removes it with **Remove meeting** → **Yes, remove it**.
+- **Join** opens the meeting's video call.
+
+If you connected Google before 10/12/2026, the connection can only read the calendar. Press **Disconnect**, then **Connect Google** again, and allow calendar access.
 
 ## Good to know
 

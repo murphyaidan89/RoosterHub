@@ -50,7 +50,7 @@ describe("Google token cookie", () => {
 });
 
 describe("Google OAuth", () => {
-  it("asks only for read-only Gmail and Calendar access", () => {
+  it("asks for read-only Gmail and calendar events, nothing wider", () => {
     const url = new URL(
       buildAuthUrl({
         client: { clientId: "id", clientSecret: "secret" },
@@ -61,7 +61,10 @@ describe("Google OAuth", () => {
     );
     const scopes = url.searchParams.get("scope")!.split(" ");
     expect(scopes).toEqual([...GOOGLE_SCOPES]);
-    expect(scopes.every((s) => s.endsWith(".readonly"))).toBe(true);
+    expect(scopes).toEqual([
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/calendar.events",
+    ]);
     expect(url.searchParams.get("access_type")).toBe("offline");
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.toString()).not.toContain("secret");
@@ -157,7 +160,7 @@ describe("Gmail and Calendar parsing", () => {
 });
 
 describe("live adapter", () => {
-  it("only reads (GET) from Gmail and Calendar", async () => {
+  it("only reads (GET) when building Home", async () => {
     const calls: { url: string; method: string }[] = [];
     const fakeFetch = (async (url: string, init?: RequestInit) => {
       calls.push({ url, method: init?.method ?? "GET" });
@@ -221,7 +224,7 @@ describe("digest lines from Google", () => {
     const { mockEvents, mockMessages } = await import("@/integrations/google/mock");
     const now = new Date("2026-12-10T08:00:00Z");
     const day = {
-      connection: { configured: true, connected: true, accountEmail: null, view: "live" as const, problem: null },
+      connection: { configured: true, connected: true, accountEmail: null, view: "live" as const, problem: null, canEditCalendar: true },
       live: true,
       events: mockEvents(now),
       messages: mockMessages(now),

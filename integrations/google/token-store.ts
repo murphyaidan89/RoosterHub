@@ -28,6 +28,8 @@ const storedSchema = z.object({
   refreshToken: z.string().min(1),
   email: z.string().nullable(),
   connectedAt: z.string(),
+  /** Scopes Google granted. Connections from before 10/12/2026 have none saved and read the calendar only. */
+  scope: z.string().optional(),
 });
 export type StoredGoogleToken = z.infer<typeof storedSchema>;
 

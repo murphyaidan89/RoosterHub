@@ -30,6 +30,7 @@ export async function setGoogleView(view: string) {
     ...(env.demoMode ? {} : { maxAge: 60 * 60 * 24 * 365 }),
   });
   revalidatePath("/home");
+  revalidatePath("/calendar");
 }
 
 /** Disconnect: tell Google to cancel the hub's access and forget the token. */
@@ -44,4 +45,5 @@ export async function disconnectGoogle() {
   cookieStore.delete(GOOGLE_TOKEN_COOKIE);
   cookieStore.delete(GOOGLE_VIEW_COOKIE);
   revalidatePath("/home");
+  revalidatePath("/calendar");
 }

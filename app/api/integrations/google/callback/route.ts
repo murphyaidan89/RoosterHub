@@ -63,7 +63,13 @@ export async function GET(request: NextRequest) {
   response.cookies.set(
     GOOGLE_TOKEN_COOKIE,
     await sealToken(
-      { userId: user.id, refreshToken: token.refresh_token, email, connectedAt: new Date().toISOString() },
+      {
+        userId: user.id,
+        refreshToken: token.refresh_token,
+        email,
+        connectedAt: new Date().toISOString(),
+        scope: token.scope,
+      },
       material,
     ),
     { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: GOOGLE_TOKEN_MAX_AGE },

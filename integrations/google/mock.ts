@@ -1,4 +1,5 @@
-import type { CalendarEvent, EmailSummary, GoogleWorkspaceAdapter } from "./types";
+import { dublinInstant, addDays } from "./event-input";
+import type { CalendarEvent, CalendarEventInput, EmailSummary, GoogleWorkspaceAdapter } from "./types";
 
 /**
  * Canned Gmail and Calendar data so the demo runs with no Google keys.
@@ -49,7 +50,51 @@ export function mockEvents(now = new Date()): CalendarEvent[] {
       attendeeCount: 5,
       meetingLink: "https://meet.example/atlantic",
     }),
+    event("mock-6", "Finance catch-up", at(new Date(now.getTime() + 2 * 24 * HOUR), 10), 0.5, { attendeeCount: 2 }),
+    event("mock-7", "Shoot day: Kilbrannagh G&CC", at(new Date(now.getTime() + 3 * 24 * HOUR), 6.5), 10, {
+      location: "Kilbrannagh Golf & Country Club",
+      attendeeCount: 7,
+    }),
+    event("mock-8", "Weekly wrap", at(new Date(now.getTime() + 4 * 24 * HOUR), 16), 0.5, {
+      attendeeCount: 8,
+      meetingLink: "https://meet.example/wrap",
+    }),
   ];
+}
+
+/**
+ * The sample calendar's own copy, so adding, editing and removing meetings
+ * works in the demo. Shared by everyone on this server and reset when it
+ * restarts; it never touches a real calendar.
+ */
+let sampleCalendar: CalendarEvent[] | null = null;
+let sampleCounter = 0;
+
+function sampleStore(): CalendarEvent[] {
+  sampleCalendar ??= mockEvents();
+  return sampleCalendar;
+}
+
+export function resetSampleCalendar() {
+  sampleCalendar = null;
+}
+
+function fromInput(id: string, input: CalendarEventInput): CalendarEvent {
+  const start = input.allDay ? input.startDate : dublinInstant(input.startDate, input.startTime).toISOString();
+  const end = input.allDay ? addDays(input.endDate, 1) : dublinInstant(input.endDate, input.endTime).toISOString();
+  return {
+    id,
+    title: input.title,
+    start,
+    end,
+    allDay: input.allDay,
+    location: input.location || null,
+    meetingLink: input.addMeet ? `https://meet.example/${id}` : null,
+    attendeeCount: input.attendees.length,
+    attendees: input.attendees,
+    description: input.description || null,
+    url: null,
+  };
 }
 
 export function mockMessages(now = new Date()): EmailSummary[] {
@@ -105,9 +150,31 @@ export const mockGoogleAdapter: GoogleWorkspaceAdapter = {
     return null;
   },
   async listEvents({ from, to, limit = 20 }) {
-    return mockEvents()
+    return sampleStore()
       .filter((e) => new Date(e.end) >= from && new Date(e.start) <= to)
+      .sort((a, b) => a.start.localeCompare(b.start))
       .slice(0, limit);
+  },
+  async getEvent(id) {
+    return sampleStore().find((e) => e.id === id) ?? null;
+  },
+  async createEvent(input) {
+    sampleCounter += 1;
+    const created = fromInput(`sample-${Date.now().toString(36)}${sampleCounter}`, input);
+    sampleStore().push(created);
+    return created;
+  },
+  async updateEvent(id, input) {
+    const store = sampleStore();
+    const index = store.findIndex((e) => e.id === id);
+    if (index < 0) throw new Error("That meeting isn't in the calendar any more.");
+    const existing = store[index];
+    const updated = { ...fromInput(id, input), meetingLink: input.addMeet ? existing.meetingLink ?? `https://meet.example/${id}` : existing.meetingLink };
+    store[index] = updated;
+    return updated;
+  },
+  async deleteEvent(id) {
+    sampleCalendar = sampleStore().filter((e) => e.id !== id);
   },
   async listMessagesNeedingReply(limit = 3) {
     return mockMessages().slice(0, limit);
