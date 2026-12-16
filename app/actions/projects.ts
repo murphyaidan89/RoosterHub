@@ -158,6 +158,22 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       });
     });
 
+    // The producer is booked on the resource planner for each shoot day.
+    const producerId = data.producerId ?? user.id;
+    const producer = (await store.list(actor.viewer, "profiles")).find((row) => row.id === producerId);
+    await inBatches(dates, async (date) => {
+      await store.insert(actor, "assignments", {
+        kind: "staff",
+        personId: producerId,
+        personName: producer?.fullName ?? user.fullName,
+        projectId: project.id,
+        start: date,
+        end: date,
+        hoursPerDay: 10,
+        note: "Shoot day",
+      });
+    });
+
     // Deliverables from the package.
     const lastDay = dates[dates.length - 1];
     const deliverableRows = (pack?.deliverables ?? []).flatMap((item) => Array.from({ length: item.count }, (_, i) => ({ item, i })));

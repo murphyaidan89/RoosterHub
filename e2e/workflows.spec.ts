@@ -53,4 +53,29 @@ test.describe("day-to-day work", () => {
     const text = await page.locator("main").innerText();
     expect(text).not.toMatch(/day rate|budget|margin|€/i);
   });
+
+  test("an expense claim waits in Approvals, and shoot days sit on the Calendar", async ({ page, browser }) => {
+    await signInAs(page, "employee");
+    await page.getByTestId("quick-add").click();
+    await page.getByRole("menuitem", { name: "Expense" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("What for").fill("Parking at the e2e club");
+    await dialog.getByLabel("Amount (€)").fill("14.50");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText("Expense submitted for approval.")).toBeVisible();
+
+    const lead = await browser.newPage();
+    await signInAs(lead, "leadership");
+    await lead.goto("/approvals");
+    await expect(lead.getByText(/expense €14\.50 for Parking at the e2e club/).first()).toBeVisible();
+
+    const months = ["/calendar?view=month", "/calendar?view=month&date=" + new Date(Date.now() + 31 * 864e5).toISOString().slice(0, 10)];
+    let shoots = 0;
+    for (const url of months) {
+      await lead.goto(url);
+      shoots += await lead.getByTestId("calendar-shoot").count();
+    }
+    expect(shoots).toBeGreaterThan(0);
+    await lead.close();
+  });
 });
