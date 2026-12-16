@@ -46,6 +46,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     hub.load("briefs"),
     hub.load("reviewRounds"),
   ]);
+  // Until the project-links patch has run on the database, the tab just shows no links.
+  const links = (await hub.load("projectLinks").catch(() => [])).filter((row) => row.projectId === id);
   const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === id);
   const projectTasks = mine(tasks);
   const days = mine(shootDays).sort((a, b) => a.date.localeCompare(b.date));
@@ -69,6 +71,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     { id: "shoots", label: "Shoot days", count: days.length },
     { id: "crew", label: "Crew" },
     { id: "deliverables", label: "Deliverables", count: dels.length },
+    { id: "files", label: "Files & links", count: links.length },
     ...(hub.isLeadership ? [{ id: "budget", label: "Budget" }] : []),
     { id: "activity", label: "Activity" },
   ];
@@ -285,6 +288,29 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "deck" && <DeckTab hub={hub} projectId={id} />}
+
+      {tab === "files" && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            Briefs, references, decks and assets for this project. Paste a link to Drive, Dropbox, Frame.io or any web page; the files stay where they are.
+            {project.driveUrl || project.frameioUrl ? " The project folder links are on the Overview." : ""}
+          </p>
+          <TableBlock
+            hub={hub}
+            table="projectLinks"
+            tableKey={`projectLinks:${id}`}
+            rows={plain(links)}
+            fields={inForm([f.text("label", "Name", { width: "16rem" }), f.url("url", "Link", { hidden: false }), f.sel("kind", "Type", "linkKind")], ["label", "url", "kind"], ["label", "url"])}
+            titleField="label"
+            views={["grid", "form"]}
+            defaultView="grid"
+            canCreate
+            createLabel="Add a link"
+            createDefaults={{ projectId: id, kind: "doc" }}
+            emptyText="No links yet. Add the brief, references or the shared folder."
+          />
+        </div>
+      )}
 
       {tab === "shoots" && (
         <TableBlock

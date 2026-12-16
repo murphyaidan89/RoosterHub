@@ -718,6 +718,11 @@ export function buildSeed(now: Date = new Date()): SeedData {
     { id: "lv-3", userId: CIAN, kind: "training", start: day(9), end: day(9), status: "approved", approverId: AIDAN, note: "Drone A2 CofC course" },
     { id: "lv-4", userId: ORLA, kind: "sick", start: day(-6), end: day(-5), status: "approved", approverId: RUAIRI },
   ]);
+  const projectLinks = R<"projectLinks">({ kind: "doc" }, [
+    { id: "pl-1", projectId: "pr-kil-summer", label: "Membership brief from Aoife", url: "https://drive.google.com/drive/folders/kilbrannagh-summer-brief", kind: "doc" },
+    { id: "pl-2", projectId: "pr-kil-summer", label: "Reference: links drone reel", url: "https://vimeo.com/channels/staffpicks", kind: "reference" },
+    { id: "pl-3", projectId: "pr-leinster", label: "Race day route map", url: "https://drive.google.com/drive/folders/leinster-route", kind: "asset" },
+  ]);
   const A = (id: string, kind: T.Assignment["kind"], personId: string, personName: string, projectId: string, start: number, end: number, hoursPerDay: number, note: string | null = null) =>
     ({ id, kind, personId, personName, projectId, start: day(start), end: day(end), hoursPerDay, note });
   const assignments = R<"assignments">({ note: null }, [
@@ -924,6 +929,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     timeEntries,
     leave,
     assignments,
+    projectLinks,
     knowledgeDocs: content.knowledgeDocs,
     emailThreads: content.emailThreads,
     agentRuns,

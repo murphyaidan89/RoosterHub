@@ -81,6 +81,7 @@ export const STAFF_TABLES = new Set<TableName>([
   "footageClips",
   "licences",
   "assignments",
+  "projectLinks",
 ]);
 
 /** Tables written only by the system (the store itself), never directly. */

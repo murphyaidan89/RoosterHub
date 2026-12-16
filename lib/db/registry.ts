@@ -594,6 +594,12 @@ export const REGISTRY = {
     approverId: "user?",
     note: "text?",
   }),
+  projectLinks: def("Project link", "label", {
+    projectId: "ref:projects",
+    label: "text",
+    url: "text",
+    kind: "text",
+  }),
   assignments: def("Assignment", "personName", {
     kind: "text",
     personId: "text",
@@ -815,6 +821,7 @@ export type Rows = {
   clientFeedback: T.ClientFeedback;
   timeEntries: T.TimeEntry;
   leave: T.Leave;
+  projectLinks: T.ProjectLink;
   assignments: T.Assignment;
   knowledgeDocs: T.KnowledgeDoc;
   emailThreads: T.EmailThread;
