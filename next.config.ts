@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./docs/modules/**/*.md", "./docs/build-plan.md"],
   },
+  // Call sheet templates are uploaded through a Server Action (default limit 1 MB).
+  // Vercel caps a request at 4.5 MB, so templates stay under 4 MB.
+  experimental: {
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

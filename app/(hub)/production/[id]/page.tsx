@@ -4,7 +4,8 @@ import { MapPreview } from "@/components/places/map-preview";
 import { notFound } from "next/navigation";
 import { AlertTriangle, CloudRain, Sun, Wind } from "lucide-react";
 
-import { checkWeather, draftCallSheet } from "@/app/actions/agents";
+import { checkWeather, draftCallSheet, remakeCallSheetPdf } from "@/app/actions/agents";
+import { FileLinks } from "@/components/production/file-links";
 import { AiLabel } from "@/components/ai/ai-label";
 import { Empty, List, ListRow, Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
@@ -58,6 +59,8 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
   const daySheets = sheets.filter((row) => row.shootDayId === id).sort((a, b) => b.version - a.version);
   const latestSheet = daySheets[0];
   const sheetConfirmations = latestSheet ? confirmations.filter((row) => row.callSheetId === latestSheet.id) : [];
+  // Until the call sheet patch has run on the database there are no files.
+  const sheetFiles = latestSheet ? (await hub.load("projectFiles").catch(() => [])).filter((row) => row.callSheetId === latestSheet.id).sort((a, b) => a.kind.localeCompare(b.kind)).reverse() : [];
   const dayBookings = bookings.filter((row) => row.shootDayId === id);
   const dayKit = kitBookings.filter((row) => row.shootDayId === id);
   const dayOffloads = offloads.filter((row) => row.shootDayId === id);
@@ -161,6 +164,12 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
                 </details>
               ) : (
                 latestSheet.notes && <p className="text-muted-foreground">{latestSheet.notes}</p>
+              )}
+              {latestSheet.notes?.startsWith("CALL SHEET") && (
+                <div className="flex flex-col gap-2 rounded-md border p-3">
+                  {sheetFiles.length > 0 ? <FileLinks files={sheetFiles} /> : <span className="text-xs text-muted-foreground">No PDF yet.</span>}
+                  <ActionButton action={remakeCallSheetPdf.bind(null, id)} label={sheetFiles.length ? "Make the PDF again" : "Make PDF"} className="self-start" />
+                </div>
               )}
               {sheetConfirmations.length > 0 ? (
                 <>

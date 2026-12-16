@@ -180,14 +180,17 @@ export async function integrationCatalog(): Promise<IntegrationEntry[]> {
     {
       key: "google",
       name: "Google Workspace",
-      purpose: "Gmail and Calendar on Home and the Calendar page.",
+      purpose: "Gmail and Calendar on Home and the Calendar page; approved emails as Gmail drafts; call sheet templates to PDF.",
       cost: "Free",
       state: googleClientFromEnv() ? "ready" : "off",
       detail: googleClientFromEnv() ? "Set up. Connect or check your account from Home." : "Not set up. Steps are in the Google guide.",
       envKeys: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
       connectHref: googleClientFromEnv() ? "/home" : undefined,
       signupUrl: "https://console.cloud.google.com",
-      steps: ["Follow docs/setup-google.md (also in the project files as guides/setup-google.md), then connect from Home."],
+      steps: [
+        "Follow docs/setup-google.md (also in the project files as guides/setup-google.md), then connect from Home.",
+        "For Gmail drafts and call sheet PDFs, follow docs/setup-call-sheets.md (guides/setup-call-sheets.md), then Disconnect and Connect again on Home.",
+      ],
     },
     {
       key: "esign",

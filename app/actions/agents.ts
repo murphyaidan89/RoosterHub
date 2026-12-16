@@ -11,7 +11,10 @@ import { extractJson, generateLive } from "@/lib/ai/router";
 import { agentActorFor, currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
 import { findCrewOnWeb } from "@/lib/crew/web-search";
-import { buildCallSheet } from "@/lib/production/call-sheet";
+import { buildCallSheet, type CallSheetInput } from "@/lib/production/call-sheet";
+import { makeCallSheetPdf } from "@/lib/production/call-sheet-files";
+import type { SessionUser } from "@/lib/auth/session";
+import type { CallSheet } from "@/lib/db/types";
 import type { Actor } from "@/lib/db/store";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -117,27 +120,54 @@ export async function checkWeather(shootDayId: string): Promise<Result> {
 /* Call sheets                                                         */
 /* ------------------------------------------------------------------ */
 
+async function callSheetContext(actor: Actor, shootDayId: string) {
+  const store = getStore();
+  const shoot = await store.get(actor.viewer, "shootDays", shootDayId);
+  if (!shoot) throw new Error("Shoot day not found.");
+  const [project, location, allBookings, crew, profiles] = await Promise.all([
+    store.get(actor.viewer, "projects", shoot.projectId),
+    shoot.locationId ? store.get(actor.viewer, "locations", shoot.locationId) : Promise.resolve(null),
+    store.list(actor.viewer, "crewBookings"),
+    store.list(actor.viewer, "crew"),
+    store.systemList("profiles"),
+  ]);
+  const client = project ? await store.get(actor.viewer, "clients", project.clientId) : null;
+  const bookings = allBookings.filter((row) => row.shootDayId === shootDayId && row.status === "confirmed" && !row.backup);
+  const place = { name: location?.name ?? shoot.location, lat: location?.lat ?? 53.35, lng: location?.lng ?? -6.26 };
+  const forecast = await getWeatherAdapter().forecast(place, shoot.date, today());
+  const producer = profiles.find((row) => row.id === project?.producerId) ?? null;
+  const input = (version: number, notes: string | null, nearestAe: string | null): CallSheetInput => ({
+    version,
+    project,
+    clientName: client?.name ?? null,
+    shoot,
+    location,
+    crew: bookings.map((booking) => ({ booking, member: crew.find((row) => row.id === booking.crewId) ?? null })),
+    producer,
+    forecast,
+    notes,
+    nearestAe,
+  });
+  return { shoot, project, location, bookings, forecast, input };
+}
+
+/** Makes the PDF without letting a storage or Google hiccup undo the draft. */
+async function pdfFor(user: SessionUser, actor: Actor, sheet: CallSheet, input: CallSheetInput, plainSheet: string, model: string | undefined, aiNotes: boolean): Promise<string> {
+  try {
+    return (await makeCallSheetPdf({ user, actor, sheet, input, plainSheet, model, aiNotes })).message;
+  } catch (error) {
+    console.error("Call sheet PDF failed", error);
+    return `The PDF wasn't made (${error instanceof Error ? error.message : "unknown problem"}). Try "Make PDF" again.`;
+  }
+}
+
 export async function draftCallSheet(shootDayId: string): Promise<Result> {
   try {
-    const { actor } = await staffActor();
+    const { user, actor } = await staffActor();
     const store = getStore();
-    const shoot = await store.get(actor.viewer, "shootDays", shootDayId);
-    if (!shoot) throw new Error("Shoot day not found.");
     const ready = await agentReady("call-sheet");
     if (!ready.ok) return ready;
-    const [project, location, allBookings, crew, profiles] = await Promise.all([
-      store.get(actor.viewer, "projects", shoot.projectId),
-      shoot.locationId ? store.get(actor.viewer, "locations", shoot.locationId) : Promise.resolve(null),
-      store.list(actor.viewer, "crewBookings"),
-      store.list(actor.viewer, "crew"),
-      store.systemList("profiles"),
-    ]);
-    const client = project ? await store.get(actor.viewer, "clients", project.clientId) : null;
-    const bookings = allBookings.filter((row) => row.shootDayId === shootDayId && row.status === "confirmed" && !row.backup);
-    const place = { name: location?.name ?? shoot.location, lat: location?.lat ?? 53.35, lng: location?.lng ?? -6.26 };
-    const forecast = await getWeatherAdapter().forecast(place, shoot.date, today());
-    const producer = profiles.find((row) => row.id === project?.producerId) ?? null;
-
+    const { shoot, project, location, bookings, forecast, input } = await callSheetContext(actor, shootDayId);
     // Live: Grok writes the safety notes and finds the nearest A&E on the web.
     const live = await generateLive({
       model: ready.model,
@@ -167,18 +197,8 @@ Reply with JSON only: {"nearestAe": "${location?.nearestAe ? "leave null" : "nam
     const sheets = (await store.list(actor.viewer, "callSheets")).filter((row) => row.shootDayId === shootDayId);
     const latest = sheets.sort((a, b) => b.version - a.version)[0];
     const version = !latest ? 1 : latest.status === "sent" ? latest.version + 1 : latest.version;
-    const body = buildCallSheet({
-      version,
-      project,
-      clientName: client?.name ?? null,
-      shoot,
-      location,
-      crew: bookings.map((booking) => ({ booking, member: crew.find((row) => row.id === booking.crewId) ?? null })),
-      producer,
-      forecast,
-      notes: aiNotes ?? fallbackNotes,
-      nearestAe,
-    });
+    const sheetInput = input(version, aiNotes ?? fallbackNotes, nearestAe);
+    const body = buildCallSheet(sheetInput);
     const sheet = !latest || latest.status === "sent"
       ? await store.insert(actor, "callSheets", { shootDayId, projectId: shoot.projectId, version, status: "draft", sentAt: null, recipients: 0, notes: body })
       : await store.update(actor, "callSheets", latest.id, { notes: body });
@@ -195,7 +215,7 @@ Reply with JSON only: {"nearestAe": "${location?.nearestAe ? "leave null" : "nam
         approval: {
           kind: "call_sheet",
           title: `Send call sheet v${version}: ${shoot.location}, ${dmy(shoot.date)}`,
-          summary: `Call ${shoot.callTime}, ${shoot.runningOrder.length} items in the running order, ${bookings.length} confirmed crew. Approving emails it to the crew and starts tracking confirmations.`,
+          summary: `Call ${shoot.callTime}, ${shoot.runningOrder.length} items in the running order, ${bookings.length} confirmed crew. Approving emails it (with the PDF) to the crew, or saves it in your Gmail drafts, and starts tracking confirmations.`,
           payload: { callSheetId: sheetId, subject: `Call sheet v${version}: ${project?.name ?? shoot.location}, ${dmy(shoot.date)}` },
           recordTable: "callSheets",
           recordId: sheetId,
@@ -204,7 +224,28 @@ Reply with JSON only: {"nearestAe": "${location?.nearestAe ? "leave null" : "nam
       }),
     });
     if (!run.ok) return run;
-    return done("Call sheet built. Check it on the shoot day, then send it from Approvals.", ["/production", "/approvals"]);
+    const pdf = await pdfFor(user, actor, sheet, sheetInput, body, ready.model, Boolean(aiNotes));
+    return done(`Call sheet built. ${pdf} Check it, then send it from Approvals.`, ["/production", "/approvals", `/projects/${shoot.projectId}`]);
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Makes the call sheet PDF again (after a template change), from the latest draft. */
+export async function remakeCallSheetPdf(shootDayId: string): Promise<Result> {
+  try {
+    const { user, actor } = await staffActor();
+    const store = getStore();
+    const sheet = (await store.list(actor.viewer, "callSheets")).filter((row) => row.shootDayId === shootDayId).sort((a, b) => b.version - a.version)[0];
+    if (!sheet?.notes?.startsWith("CALL SHEET")) return { ok: false, error: "Draft the call sheet first." };
+    const { input, shoot } = await callSheetContext(actor, shootDayId);
+    const notesAt = sheet.notes.indexOf("\nNOTES AND SAFETY\n");
+    const notes = notesAt >= 0 ? sheet.notes.slice(notesAt + 18).replace(/\n+Please confirm[\s\S]*$/, "").trim() : null;
+    const nearestAe = sheet.notes.match(/^Nearest A&E: (.+)$/m)?.[1] ?? null;
+    const ready = await agentReady("call-sheet");
+    const model = ready.ok ? ready.model : undefined;
+    const message = (await makeCallSheetPdf({ user, actor, sheet, input: input(sheet.version, notes, nearestAe), plainSheet: sheet.notes, model, aiNotes: Boolean(notes?.includes("drafted with AI")) })).message;
+    return done(message, ["/production", `/projects/${shoot.projectId}`]);
   } catch (error) {
     return fail(error);
   }

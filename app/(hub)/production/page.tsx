@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { TableBlock } from "@/components/data/table-block";
+import { CallSheetTemplates } from "@/components/production/call-sheet-templates";
+import { outboxStatus } from "@/integrations/google/outbox";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { shootDayFields } from "@/lib/field-sets";
 import { f, inForm } from "@/lib/fields";
@@ -22,6 +24,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
     hub.load("offloadLogs"),
     hub.load("incidents"),
   ]);
+  // null until the call sheet patch has run on the database.
+  const [templates, google] = tab === "callsheets" ? await Promise.all([hub.load("callSheetTemplates").catch(() => null), outboxStatus(hub.user)]) : [[], { status: "sample" as const, canConvert: false }];
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = shootDays.filter((row) => row.date >= today);
 
@@ -98,6 +102,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
       )}
 
       {tab === "callsheets" && (
+        <div className="flex flex-col gap-6">
+        <CallSheetTemplates templates={templates ?? []} tableReady={templates !== null} googlePdf={google.status === "ready" && !google.canConvert ? "reconnect" : google.status} />
         <TableBlock
           hub={hub}
           table="callSheets"
@@ -116,6 +122,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           views={["grid"]}
           emptyText="Draft a call sheet from a shoot day."
         />
+        </div>
       )}
 
       {tab === "weather" && (

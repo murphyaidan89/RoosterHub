@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPreview } from "@/components/places/map-preview";
+import { FileLinks } from "@/components/production/file-links";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 
@@ -48,6 +49,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   ]);
   // Until the project-links patch has run on the database, the tab just shows no links.
   const links = (await hub.load("projectLinks").catch(() => [])).filter((row) => row.projectId === id);
+  // Call sheet PDFs the hub made; empty until the call sheet patch has run.
+  const files = (await hub.load("projectFiles").catch(() => [])).filter((row) => row.projectId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === id);
   const projectTasks = mine(tasks);
   const days = mine(shootDays).sort((a, b) => a.date.localeCompare(b.date));
@@ -71,7 +74,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     { id: "shoots", label: "Shoot days", count: days.length },
     { id: "crew", label: "Crew" },
     { id: "deliverables", label: "Deliverables", count: dels.length },
-    { id: "files", label: "Files & links", count: links.length },
+    { id: "files", label: "Files & links", count: links.length + files.length },
     ...(hub.isLeadership ? [{ id: "budget", label: "Budget" }] : []),
     { id: "activity", label: "Activity" },
   ];
@@ -295,6 +298,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             Briefs, references, decks and assets for this project. Paste a link to Drive, Dropbox, Frame.io or any web page; the files stay where they are.
             {project.driveUrl || project.frameioUrl ? " The project folder links are on the Overview." : ""}
           </p>
+          {files.length > 0 && (
+            <Panel title="Call sheets" description="PDFs the hub made from each shoot day's call sheet. They go out with the crew email or Gmail draft.">
+              <FileLinks files={files} />
+            </Panel>
+          )}
           <TableBlock
             hub={hub}
             table="projectLinks"

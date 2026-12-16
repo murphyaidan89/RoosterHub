@@ -62,7 +62,7 @@ describe("seed matches the data model", () => {
 describe("Leadership & Ops sees everything", () => {
   it("reads every table", async () => {
     for (const table of TABLE_NAMES) {
-      if (table === "notifications" || table === "emailThreads" || table === "savedViews" || table === "checkIns" || table === "customOptions" || table === "customAgents") continue;
+      if (table === "notifications" || table === "emailThreads" || table === "savedViews" || table === "checkIns" || table === "customOptions" || table === "customAgents" || table === "projectFiles" || table === "callSheetTemplates") continue;
       expect((await store.list(viewer("leadership"), table)).length, table).toBeGreaterThan(0);
     }
   });

@@ -4,6 +4,10 @@ import { AGENTS } from "@/agents";
 import type { ApprovalCardData } from "@/components/approvals/approval-card";
 import type { Hub } from "@/lib/hub";
 import type { Approval } from "@/lib/db/types";
+import { outboxStatus } from "@/integrations/google/outbox";
+
+/** Approvals whose approval sends an email, so they can go to Gmail drafts instead. */
+const EMAIL_KINDS = new Set(["email", "crew_email", "client_message", "call_sheet", "move_shoot", "invoice_reminder", "estimate"]);
 
 const RECORD_HREF: Record<string, (id: string) => string> = {
   shootDays: (id) => `/production/${id}`,
@@ -21,7 +25,12 @@ const RECORD_HREF: Record<string, (id: string) => string> = {
 
 /** Approvals as cards, with names resolved, for the viewer. */
 export async function approvalCards(hub: Hub, filter: (approval: Approval) => boolean = () => true): Promise<ApprovalCardData[]> {
-  const [approvals, projects, profiles] = await Promise.all([hub.load("approvals"), hub.load("projects"), hub.load("profiles")]);
+  const [approvals, projects, profiles, gmail] = await Promise.all([
+    hub.load("approvals"),
+    hub.load("projects"),
+    hub.load("profiles"),
+    hub.isStaff ? outboxStatus(hub.user).catch(() => null) : Promise.resolve(null),
+  ]);
   const projectName = new Map(projects.map((project) => [project.id, project.name]));
   const personName = new Map(profiles.map((profile) => [profile.id, profile.fullName]));
   return approvals
@@ -49,6 +58,7 @@ export async function approvalCards(hub: Hub, filter: (approval: Approval) => bo
         audience: approval.audience,
         payload: approval.payload as ApprovalCardData["payload"],
         canDecide: hub.isLeadership || approval.audience === "staff",
+        gmail: EMAIL_KINDS.has(approval.kind) ? gmail?.status ?? null : null,
       };
     });
 }

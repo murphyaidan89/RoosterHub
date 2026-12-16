@@ -487,6 +487,18 @@ $$;`,
   "revoke all on function public.hub_reseed(jsonb) from public, anon, authenticated;",
   "grant execute on function public.hub_reseed(jsonb) to service_role;",
   "",
+  "-- Private file storage for call sheet templates and PDFs (integrations/storage).",
+  "-- Only the server reaches it, with the service key, after checking permissions.",
+  `do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public, file_size_limit)
+    values ('hub-files', 'hub-files', false, 10485760)
+    on conflict (id) do nothing;
+  end if;
+end;
+$$;`,
+  "",
 );
 
 writeFileSync(OUT, lines.join("\n"));

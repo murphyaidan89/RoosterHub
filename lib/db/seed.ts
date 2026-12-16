@@ -930,6 +930,8 @@ export function buildSeed(now: Date = new Date()): SeedData {
     leave,
     assignments,
     projectLinks,
+    projectFiles: [],
+    callSheetTemplates: [],
     knowledgeDocs: content.knowledgeDocs,
     emailThreads: content.emailThreads,
     agentRuns,

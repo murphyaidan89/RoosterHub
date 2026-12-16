@@ -789,6 +789,27 @@ export type ProjectLink = Audit & {
   kind: string;
 };
 
+export type ProjectFile = Audit & {
+  projectId: string;
+  label: string;
+  fileName: string;
+  /** Path inside the hub-files bucket. */
+  filePath: string;
+  contentType: string;
+  sizeBytes: number;
+  kind: "call_sheet_pdf" | "call_sheet_docx" | "file";
+  callSheetId: string | null;
+};
+
+export type CallSheetTemplate = Audit & {
+  name: string;
+  fileName: string;
+  filePath: string;
+  /** The {{placeholders}} found in the file. */
+  fields: string[];
+  isDefault: boolean;
+};
+
 export type Assignment = Audit & {
   kind: "staff" | "crew" | "kit";
   personId: string;

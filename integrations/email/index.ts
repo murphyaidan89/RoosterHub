@@ -7,11 +7,13 @@ import "server-only";
  * 3,000 emails a month). Without them, the mock records the message as sent
  * inside the hub so every flow works with zero keys.
  */
-export type OutboundEmail = { to: string[]; subject: string; body: string; aiDrafted: boolean; replyTo?: string | null };
-export type SendResult = { id: string; provider: "mock" | "resend"; skipped?: string[] };
+export type Attachment = { fileName: string; contentType: string; bytes: Uint8Array };
+export type OutboundEmail = { to: string[]; subject: string; body: string; aiDrafted: boolean; replyTo?: string | null; attachments?: Attachment[] };
+export type SendResult = { id: string; provider: "mock" | "resend" | "gmail"; skipped?: string[]; mock?: boolean; url?: string };
 
 export interface EmailAdapter {
   readonly live: boolean;
+  readonly provider?: SendResult["provider"];
   send(email: OutboundEmail): Promise<SendResult>;
 }
 
@@ -20,6 +22,7 @@ export const AI_FOOTER = "\n\n—\nDrafted with AI assistance and reviewed by th
 
 export const mockEmail: EmailAdapter = {
   live: false,
+  provider: "mock",
   async send(email) {
     return { id: `mock-${Date.now().toString(36)}-${email.to.length}`, provider: "mock" };
   },
@@ -45,6 +48,7 @@ const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "
 export function resendEmail(apiKey: string, from: string): EmailAdapter {
   return {
     live: true,
+    provider: "resend",
     async send(email) {
       const { send, skipped } = deliverable(email.to);
       if (!send.length) return { id: `skipped-${Date.now().toString(36)}`, provider: "resend", skipped };
@@ -57,6 +61,7 @@ export function resendEmail(apiKey: string, from: string): EmailAdapter {
           subject: email.subject,
           text: email.body,
           html: `<div style="font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;white-space:pre-wrap">${escapeHtml(email.body)}</div>`,
+          ...(email.attachments?.length ? { attachments: email.attachments.map((file) => ({ filename: file.fileName, content: Buffer.from(file.bytes).toString("base64") })) } : {}),
           ...(email.replyTo || process.env.EMAIL_REPLY_TO ? { reply_to: email.replyTo ?? process.env.EMAIL_REPLY_TO } : {}),
         }),
         signal: AbortSignal.timeout(10_000),
@@ -80,4 +85,25 @@ export function getEmailAdapter(): EmailAdapter {
 
 export function withAiFooter(email: OutboundEmail): OutboundEmail {
   return email.aiDrafted && !email.body.includes(AI_FOOTER.trim()) ? { ...email, body: `${email.body}${AI_FOOTER}` } : email;
+}
+
+/**
+ * Saves the approved email as a draft in the approver's own Gmail instead of
+ * sending it. They check it, and send it, from Gmail. Addresses that can't
+ * receive mail (the starting records' example.com ones) are left off.
+ */
+export function gmailDraftEmail(createDraft: (email: { to: string[]; subject: string; body: string; replyTo?: string | null; attachments?: Attachment[] }) => Promise<{ id: string; url: string }>, mock: boolean): EmailAdapter {
+  return {
+    live: !mock,
+    provider: "gmail",
+    async send(email) {
+      const { send, skipped } = deliverable(email.to);
+      try {
+        const draft = await createDraft({ to: send, subject: email.subject, body: email.body, replyTo: email.replyTo ?? null, attachments: email.attachments });
+        return { id: draft.id, provider: "gmail", skipped, mock, url: draft.url };
+      } catch (error) {
+        throw new Error(`${error instanceof Error ? error.message : "Gmail didn't save the draft."} Nothing was changed.`);
+      }
+    },
+  };
 }

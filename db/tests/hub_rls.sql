@@ -76,11 +76,15 @@ select pg_temp.assert(pg_temp.blocked($$insert into public.clients (name, kind, 
 select pg_temp.assert(not pg_temp.blocked($$insert into public.tasks (id, title, project_id, phase, status, priority, parent_id) values ('t-sub-test', 'Subtask', (select project_id from public.tasks where id = 't-2'), 'pre_production', 'todo', 'normal', 't-2')$$), 'employee can add a subtask');
 select pg_temp.assert(not pg_temp.blocked($$delete from public.tasks where id = 't-sub-test'$$), 'employee can delete a task');
 select pg_temp.assert(pg_temp.blocked($$delete from public.projects where id = (select project_id from public.tasks where id = 't-2')$$), 'employee cannot delete a project');
+select pg_temp.assert(not pg_temp.blocked($$insert into public.call_sheet_templates (id, name, file_name, file_path, fields, is_default) values ('cst-test', 'Ours', 'ours.docx', 'templates/ours.docx', '{Call time}', true)$$), 'employee can upload a call sheet template');
+select pg_temp.assert(not pg_temp.blocked($$insert into public.project_files (id, project_id, label, file_name, file_path, content_type, size_bytes, kind) values ('pf-test', 'pr-kil-summer', 'Call sheet v1', 'v1.pdf', 'call-sheets/v1.pdf', 'application/pdf', 100, 'call_sheet_pdf')$$), 'employee can file a call sheet PDF');
 reset role;
 
 -- Freelancer: own bookings, call sheets and shoot-day deck ----------------
 select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000003');
 select pg_temp.assert((select count(*) from public.crew_rates) = 0, 'freelancer never sees a rate');
+select pg_temp.assert((select count(*) from public.project_files) = 0, 'freelancer sees no project files');
+select pg_temp.assert((select count(*) from public.call_sheet_templates) = 0, 'freelancer sees no call sheet templates');
 select pg_temp.assert((select count(*) from public.project_financials) = 0, 'freelancer sees no budgets');
 select pg_temp.assert(pg_temp.blocked($$insert into public.custom_options (option_set, value, label, tone, position) values ('taskStatus', 'x', 'X', 'neutral', 1)$$), 'freelancer cannot add dropdown options');
 select pg_temp.assert(exists (select 1 from public.custom_options where value = 'waiting_on_client'), 'freelancer can read dropdown labels');
@@ -101,6 +105,8 @@ reset role;
 -- Client: their own company only ------------------------------------------
 select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000004');
 select pg_temp.assert((select count(*) from public.projects) = 3, 'client sees their three projects');
+select pg_temp.assert((select count(*) from public.project_files) = 0, 'client sees no project files');
+select pg_temp.assert(pg_temp.blocked($$insert into public.call_sheet_templates (name, file_name, file_path, fields, is_default) values ('x', 'x', 'x', '{}', false)$$), 'client cannot add a call sheet template');
 select pg_temp.assert(not exists (select 1 from public.projects where client_id <> 'cl-kilbrannagh'), 'client never sees another client''s project');
 select pg_temp.assert((select count(*) from public.clients) = 1, 'client sees only their own company');
 select pg_temp.assert(not exists (select 1 from public.invoices where client_id <> 'cl-kilbrannagh' or status = 'draft'), 'client sees only their own issued invoices');

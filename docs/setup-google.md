@@ -1,6 +1,6 @@
 # Connect your Gmail and Google Calendar to Home
 
-This shows your own meetings and the emails that need a reply on the Home page, feeds them into your morning digest (top three priorities, meetings, replies), and lets you manage your calendar on the **Calendar** page. Gmail is **read-only**: the hub can't send, delete or change email, and it doesn't save your emails anywhere. Calendar can be changed, but only when you add, edit or remove a meeting yourself on the Calendar page. Your sign-in is kept, encrypted, in your own browser only.
+This shows your own meetings and the emails that need a reply on the Home page, feeds them into your morning digest (top three priorities, meetings, replies), and lets you manage your calendar on the **Calendar** page. In Gmail the hub reads your inbox and, when you press **Approve to Gmail drafts** on an approval, saves that email as a **draft** for you to check and send from Gmail. It never sends, deletes or changes email itself, and it doesn't save your emails anywhere. Calendar can be changed, but only when you add, edit or remove a meeting yourself on the Calendar page. Your sign-in is kept, encrypted, in your own browser only.
 
 It takes about 15 minutes, once. You need: your Google account, and access to the Vercel project `rooster-hub`.
 
@@ -11,6 +11,7 @@ It takes about 15 minutes, once. You need: your Google account, and access to th
 3. Turn on the two Google services the hub reads:
    1. In the search bar at the top, type `Gmail API`, open it and click **Enable**.
    2. Search `Google Calendar API`, open it and click **Enable**.
+   3. Search `Google Drive API`, open it and click **Enable** (used only to turn your call sheet template into a PDF).
 4. Set up the sign-in screen:
    1. Search `Google Auth Platform` (or `OAuth consent screen`) and open it. Click **Get started**.
    2. **App name:** `Rooster Hub`. **User support email:** your address. Click **Next**.
@@ -20,6 +21,8 @@ It takes about 15 minutes, once. You need: your Google account, and access to th
 6. Tell Google what the hub will ask for: in the left menu click **Data Access**, then **Add or remove scopes**. In the filter box search for and tick:
    - `.../auth/gmail.readonly`
    - `.../auth/calendar.events` (search `calendar.events`; this lets the hub add, change and remove meetings)
+   - `.../auth/gmail.compose` (search `gmail.compose`; this lets the hub save drafts in your Gmail. It never sends them)
+   - `.../auth/drive.file` (search `drive.file`; the hub can only see files it made itself, which it uses to turn call sheets into PDFs and then deletes)
 
    Click **Update**, then **Save** at the bottom of the page.
 7. Create the keys: in the left menu click **Clients**, then **Create client**.
@@ -57,7 +60,7 @@ Replace it, so the old one stops working:
 1. Open the hub (the preview link, or the main address after merging) and sign in as **Leadership & Ops**.
 2. On **Home**, next to **Your day**, click **Connect Google**.
 3. Choose your Google account. Google will warn **"Google hasn't verified this app"**. That's expected, because it's your own private app: click **Continue**.
-4. Leave both boxes ticked ("Read your email" and "View and edit events on all your calendars") and click **Continue**.
+4. Leave every box ticked (read your email, manage drafts, view and edit calendar events, and see the Google Drive files this app uses) and click **Continue**.
 5. You're back on Home. Under **Your day** the badge now says **Live · your address**, with your next meetings and up to three emails needing a reply.
 6. In **Your morning digest**, press the refresh arrow. The digest now includes your meetings and the emails waiting on you. If `XAI_API_KEY` is set in Vercel, the AI ranks your **top three priorities**; without it you get the same facts as plain bullets.
 
@@ -70,6 +73,8 @@ Replace it, so the old one stops working:
 - **Join** opens the meeting's video call.
 
 If you connected Google before 10/12/2026, the connection can only read the calendar. Press **Disconnect**, then **Connect Google** again, and allow calendar access.
+
+If you connected before 16/12/2026, Gmail drafts and call sheet PDFs aren't allowed yet: add the two new scopes in Part 1 step 6 (and turn on the Drive API in step 3), then press **Disconnect** and **Connect Google** again on Home. The full steps are in `docs/setup-call-sheets.md`.
 
 ## Good to know
 

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Pencil, X } from "lucide-react";
+import { Check, Mail, Pencil, X } from "lucide-react";
 
 import { decideApproval } from "@/app/actions/approvals";
 import { AiLabel } from "@/components/ai/ai-label";
@@ -30,6 +30,8 @@ export type ApprovalCardData = {
   audience: "staff" | "leadership";
   payload: { message?: string; subject?: string; to?: string | string[]; tasks?: string[]; recipients?: string[]; editedBy?: string };
   canDecide: boolean;
+  /** Set when approving sends an email: whether it can go to the approver's Gmail drafts instead. */
+  gmail: "ready" | "sample" | "connect" | "reconnect" | null;
 };
 
 /**
@@ -45,9 +47,9 @@ export function ApprovalCard({ approval, compact = false }: { approval: Approval
   const [pending, startTransition] = useTransition();
   const pendingDecision = approval.status === "pending";
 
-  const decide = (decision: "approve" | "reject") =>
+  const decide = (decision: "approve" | "reject", delivery: "send" | "gmail_draft" = "send") =>
     startTransition(async () => {
-      const response = await decideApproval({ id: approval.id, decision, message: approval.payload.message !== undefined ? message : undefined });
+      const response = await decideApproval({ id: approval.id, decision, delivery, message: approval.payload.message !== undefined ? message : undefined });
       setResult(response.ok ? { ok: true, text: response.message } : { ok: false, text: response.error });
       if (response.ok) {
         setEditing(false);
@@ -103,11 +105,34 @@ export function ApprovalCard({ approval, compact = false }: { approval: Approval
 
       {result && <p className={result.ok ? "rounded-md bg-success-soft px-3 py-2 text-sm text-success" : "rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"}>{result.text}</p>}
 
+      {pendingDecision && approval.canDecide && (approval.gmail === "connect" || approval.gmail === "reconnect") && (
+        <p className="text-xs text-muted-foreground">
+          {approval.gmail === "connect" ? "To save drafts in Gmail, connect Google on Home first." : "To save drafts in Gmail, Disconnect and Connect Google again on Home, and tick every box Google shows."}
+        </p>
+      )}
       {pendingDecision && approval.canDecide ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => decide("approve")} disabled={pending} data-testid="approve">
             <Check /> {editing ? "Approve with edits" : "Approve"}
           </Button>
+          {approval.gmail && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => decide("approve", "gmail_draft")}
+              disabled={pending}
+              data-testid="approve-gmail-draft"
+              title={
+                approval.gmail === "connect"
+                  ? "Connect Google on Home first"
+                  : approval.gmail === "reconnect"
+                    ? "On Home, Disconnect and Connect Google again to allow drafts"
+                    : "Approve, and save the email in your Gmail drafts to check and send from Gmail"
+              }
+            >
+              <Mail /> {editing ? "Approve with edits to Gmail drafts" : "Approve to Gmail drafts"}
+            </Button>
+          )}
           {approval.payload.message !== undefined && !editing && (
             <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={pending}>
               <Pencil /> Edit

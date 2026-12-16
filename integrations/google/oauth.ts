@@ -4,14 +4,33 @@ import { z } from "zod";
 
 /**
  * Google OAuth for one person connecting their own Gmail and Calendar.
- * Gmail is read-only: the hub can never send, delete or change email.
+ * Gmail: the hub reads the inbox and can save drafts (gmail.compose) when a
+ * person asks it to. It never sends: the person sends the draft from Gmail.
  * Calendar can read and change events, only when the person does it on the
- * Calendar page. Plain fetch against Google's documented endpoints.
+ * Calendar page. Drive (drive.file) only touches files the hub itself made:
+ * it turns a filled call sheet template into a PDF and deletes the copy.
+ * Plain fetch against Google's documented endpoints.
  */
 
 export const GMAIL_READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events";
-export const GOOGLE_SCOPES = [GMAIL_READ_SCOPE, CALENDAR_EVENTS_SCOPE] as const;
+export const GMAIL_COMPOSE_SCOPE = "https://www.googleapis.com/auth/gmail.compose";
+export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+/** Asked for on Connect. Only the first two are required; drafts and PDFs switch on when the others are granted. */
+export const GOOGLE_SCOPES = [GMAIL_READ_SCOPE, CALENDAR_EVENTS_SCOPE, GMAIL_COMPOSE_SCOPE, DRIVE_FILE_SCOPE] as const;
+const REQUIRED_SCOPES = [GMAIL_READ_SCOPE, CALENDAR_EVENTS_SCOPE] as const;
+
+const granted = (scope: string | undefined) => new Set((scope ?? "").split(/\s+/));
+
+/** True when the saved connection may save drafts in Gmail. */
+export function canDraftEmail(scope: string | undefined): boolean {
+  return granted(scope).has(GMAIL_COMPOSE_SCOPE);
+}
+
+/** True when the saved connection may use Drive to turn a Word template into a PDF. */
+export function canConvertDocs(scope: string | undefined): boolean {
+  return granted(scope).has(DRIVE_FILE_SCOPE);
+}
 
 /** True when the saved connection may add, change and remove meetings. */
 export function canEditCalendar(scope: string | undefined): boolean {
@@ -109,10 +128,10 @@ async function postToken(body: Record<string, string>, fetchImpl: typeof fetch) 
   return tokenResponseSchema.parse(json);
 }
 
-/** Checks Google granted both scopes (the person can untick them). */
+/** Checks Google granted the inbox and calendar scopes (the person can untick them). */
 export function hasRequiredScopes(scope: string | undefined): boolean {
-  const granted = new Set((scope ?? "").split(/\s+/));
-  return GOOGLE_SCOPES.every((s) => granted.has(s));
+  const set = granted(scope);
+  return REQUIRED_SCOPES.every((s) => set.has(s));
 }
 
 export async function exchangeCode(

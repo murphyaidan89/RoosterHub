@@ -600,6 +600,25 @@ export const REGISTRY = {
     url: "text",
     kind: "text",
   }),
+  /** Small files the hub makes (call sheet PDFs), kept in Storage (integrations/storage). */
+  projectFiles: def("Project file", "label", {
+    projectId: "ref:projects",
+    label: "text",
+    fileName: "text",
+    filePath: "text",
+    contentType: "text",
+    sizeBytes: "int",
+    kind: "text",
+    callSheetId: "ref:callSheets?",
+  }),
+  /** Word templates the team uploads for call sheets; the AI fills one per shoot day. */
+  callSheetTemplates: def("Call sheet template", "name", {
+    name: "text",
+    fileName: "text",
+    filePath: "text",
+    fields: "text[]",
+    isDefault: "bool",
+  }),
   assignments: def("Assignment", "personName", {
     kind: "text",
     personId: "text",
@@ -822,6 +841,8 @@ export type Rows = {
   timeEntries: T.TimeEntry;
   leave: T.Leave;
   projectLinks: T.ProjectLink;
+  projectFiles: T.ProjectFile;
+  callSheetTemplates: T.CallSheetTemplate;
   assignments: T.Assignment;
   knowledgeDocs: T.KnowledgeDoc;
   emailThreads: T.EmailThread;

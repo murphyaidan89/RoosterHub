@@ -1,7 +1,10 @@
 import "server-only";
 
-import { getEmailAdapter, withAiFooter, type SendResult } from "@/integrations/email";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import { getEmailAdapter, withAiFooter, type Attachment, type EmailAdapter, type SendResult } from "@/integrations/email";
 import { getStore } from "@/lib/db";
+import { callSheetAttachment } from "@/lib/production/call-sheet-files";
 import type { Actor } from "@/lib/db/store";
 import type { Approval } from "@/lib/db/types";
 
@@ -19,24 +22,34 @@ async function notifyCrew(actor: Actor, crewIds: string[], title: string, body: 
   }
 }
 
-async function sendEmail(approval: Approval, fallbackTo: string[], body?: string) {
+/**
+ * How an approved email leaves the hub: sent (Resend, or the mock), or saved
+ * as a draft in the approver's own Gmail for them to check and send there.
+ */
+export type ApplyOptions = { mailer?: EmailAdapter };
+
+const mailerScope = new AsyncLocalStorage<EmailAdapter>();
+const mailer = () => mailerScope.getStore() ?? getEmailAdapter();
+
+async function sendEmail(approval: Approval, fallbackTo: string[], body?: string, attachments?: Attachment[]) {
   const payload = approval.payload as { to?: string | string[]; subject?: string; message?: string };
   const to = payload.to ? (Array.isArray(payload.to) ? payload.to : [payload.to]) : fallbackTo;
-  return getEmailAdapter().send(withAiFooter({ to, subject: payload.subject ?? approval.title, body: body ?? payload.message ?? approval.summary, aiDrafted: approval.aiGenerated }));
+  return mailer().send(withAiFooter({ to, subject: payload.subject ?? approval.title, body: body ?? payload.message ?? approval.summary, aiDrafted: approval.aiGenerated, attachments }));
 }
 
 /** For approvals that change records first: a failed email is reported, not thrown, so the change isn't half-undone. */
-async function softSend(approval: Approval, fallbackTo: string[], body?: string): Promise<SendResult & { error?: string }> {
+async function softSend(approval: Approval, fallbackTo: string[], body?: string, attachments?: Attachment[]): Promise<SendResult & { error?: string }> {
   try {
-    return await sendEmail(approval, fallbackTo, body);
+    return await sendEmail(approval, fallbackTo, body, attachments);
   } catch (error) {
-    return { id: "failed", provider: "resend", error: error instanceof Error ? error.message : "The email didn't send." };
+    return { id: "failed", provider: mailer().provider ?? "resend", error: error instanceof Error ? error.message : "The email didn't send." };
   }
 }
 
 /** One line on where an email went, for the approval toast. */
 function sentLine(result: SendResult & { error?: string }, fallback: string): string {
-  if (result.error) return result.error.replace("Nothing was changed.", "Send it by hand.");
+  if (result.error) return result.error.replace("Nothing was changed.", result.provider === "gmail" ? "Write it in Gmail by hand." : "Send it by hand.");
+  if (result.provider === "gmail") return result.mock ? "Saved as a Gmail draft (sample mode: connect Google to see it in your Gmail)." : "Saved in your Gmail drafts. Open Gmail to check it and press Send.";
   if (result.provider === "mock") return fallback;
   if (result.skipped?.length && result.id.startsWith("skipped")) return "No real email address on file, so nothing was emailed. It's logged on the record.";
   return `Emailed${result.skipped?.length ? ` (skipped ${result.skipped.length} without a real address)` : ""}.`;
@@ -54,7 +67,11 @@ async function clientEmails(projectId: string): Promise<string[]> {
   return (await store.systemList("contacts")).filter((row) => row.clientId === project.clientId && row.email).map((row) => row.email!);
 }
 
-export async function applyApproval(approval: Approval, actor: Actor): Promise<string> {
+export async function applyApproval(approval: Approval, actor: Actor, options: ApplyOptions = {}): Promise<string> {
+  return options.mailer ? mailerScope.run(options.mailer, () => apply(approval, actor)) : apply(approval, actor);
+}
+
+async function apply(approval: Approval, actor: Actor): Promise<string> {
   const store = getStore();
   const p = approval.payload as Record<string, unknown>;
 
@@ -107,7 +124,8 @@ export async function applyApproval(approval: Approval, actor: Actor): Promise<s
         await store.systemInsert(actor, "callSheetConfirmations", { callSheetId: sheetId, crewId: booking.crewId, name: member?.name ?? "Crew", openedAt: null, confirmedAt: null });
       }
       await notifyCrew(actor, bookings.map((b) => b.crewId), `Call sheet v${sheet.version} is ready`, "Open it in your jobs and confirm you've read it.", "/portal/crew");
-      const sent = sheet.notes?.startsWith("CALL SHEET") ? await softSend(approval, await crewEmails(bookings.map((b) => b.crewId)), sheet.notes) : null;
+      const pdf = await callSheetAttachment(sheetId).catch(() => null);
+      const sent = sheet.notes?.startsWith("CALL SHEET") ? await softSend(approval, await crewEmails(bookings.map((b) => b.crewId)), sheet.notes, pdf ? [pdf] : undefined) : null;
       return `Call sheet v${sheet.version} sent to ${bookings.length} crew. Confirmations are being tracked.${sent ? ` ${sentLine(sent, "")}` : ""}`.trim();
     }
     case "crew_email":
