@@ -15,6 +15,8 @@ export type IconName =
   | "inbox"
   | "briefcase"
   | "folder"
+  | "folderKanban"
+  | "folderUser"
   | "calendarRange"
   | "calendarDays"
   | "clapperboard"
@@ -37,7 +39,7 @@ export type IconName =
   | "package"
   | "checkSquare";
 
-export type NavGroup = "Work" | "Make" | "Business" | "Studio";
+export type NavGroup = "Personal" | "Projects" | "Business" | "Admin";
 
 export type Section = {
   id: string;
@@ -62,7 +64,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Home",
     href: "/home",
     icon: "home",
-    group: "Work",
+    group: "Personal",
     module: "02-home",
     summary: "Your day at a glance: priorities, meetings, shoots and everything waiting on you.",
     roles: STAFF,
@@ -72,7 +74,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Inbox",
     href: "/inbox",
     icon: "inbox",
-    group: "Work",
+    group: "Personal",
     module: "03-inbox",
     summary: "Mail linked to clients and projects, with drafted replies for you to edit and send.",
     roles: STAFF,
@@ -82,7 +84,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Calendar",
     href: "/calendar",
     icon: "calendarDays",
-    group: "Work",
+    group: "Personal",
     module: "02-home",
     summary: "Your calendar in one place: see the week, add, change and remove meetings, and join calls.",
     roles: STAFF,
@@ -92,19 +94,19 @@ export const SECTIONS: readonly Section[] = [
     title: "Approvals",
     href: "/approvals",
     icon: "checkSquare",
-    group: "Work",
+    group: "Personal",
     module: "16-admin",
     summary: "Everything an agent wants to send or change, waiting for a person to decide.",
     roles: STAFF,
   },
   {
-    id: "projects",
-    title: "Projects",
-    href: "/projects",
-    icon: "folder",
-    group: "Work",
+    id: "my-projects",
+    title: "My Projects",
+    href: "/my-projects",
+    icon: "folderUser",
+    group: "Personal",
     module: "05-projects",
-    summary: "Every project from template to wrap: tasks, phases, the live deck and crew search.",
+    summary: "The projects you produce, are booked on or have a task on.",
     roles: STAFF,
   },
   {
@@ -112,9 +114,19 @@ export const SECTIONS: readonly Section[] = [
     title: "Resource planner",
     href: "/resource-planner",
     icon: "calendarRange",
-    group: "Work",
+    group: "Personal",
     module: "05b-resource-planner",
     summary: "Who's on what this week across staff, regular freelancers and kit.",
+    roles: STAFF,
+  },
+  {
+    id: "projects",
+    title: "Projects",
+    href: "/projects",
+    icon: "folderKanban",
+    group: "Projects",
+    module: "05-projects",
+    summary: "Every project from template to wrap: tasks, phases, the live deck and crew search.",
     roles: STAFF,
   },
   {
@@ -122,7 +134,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Production",
     href: "/production",
     icon: "clapperboard",
-    group: "Make",
+    group: "Projects",
     module: "06-production",
     summary: "Briefs, shot lists, shoot days, weather, backup dates and call sheets.",
     roles: STAFF,
@@ -132,7 +144,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Post & deliverables",
     href: "/post",
     icon: "film",
-    group: "Make",
+    group: "Projects",
     module: "07-post-deliverables",
     summary: "The edit board, internal review gate and deliverables matrix.",
     roles: STAFF,
@@ -142,7 +154,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Reviews",
     href: "/reviews",
     icon: "messageSquare",
-    group: "Make",
+    group: "Projects",
     module: "08-reviews",
     summary: "Client review rounds in Frame.io, with comments turned into editor tasks.",
     roles: STAFF,
@@ -152,7 +164,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Footage library",
     href: "/footage",
     icon: "library",
-    group: "Make",
+    group: "Projects",
     module: "07b-footage-library",
     summary: "Search past footage across every project, with usage rights on every clip.",
     roles: STAFF,
@@ -162,7 +174,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Crew & talent",
     href: "/crew",
     icon: "users",
-    group: "Make",
+    group: "Projects",
     module: "09-crew-talent",
     summary: "The freelance crew database, availability and holds, and crew search by location.",
     roles: STAFF,
@@ -212,24 +224,24 @@ export const SECTIONS: readonly Section[] = [
     title: "Knowledge & templates",
     href: "/knowledge",
     icon: "bookOpen",
-    group: "Studio",
+    group: "Admin",
     module: "13-knowledge-templates",
     summary: "SOPs, templates and the knowledge base agents use to write in Rooster's style.",
     roles: STAFF,
   },
   {
     id: "admin",
-    title: "Admin",
+    title: "Settings",
     href: "/admin",
     icon: "settings",
-    group: "Studio",
+    group: "Admin",
     module: "16-admin",
     summary: "Agents and their limits, integrations, users and access, and backups.",
     roles: LEADERSHIP_ONLY,
   },
 ];
 
-export const NAV_GROUPS: readonly NavGroup[] = ["Work", "Make", "Business", "Studio"];
+export const NAV_GROUPS: readonly NavGroup[] = ["Personal", "Projects", "Business", "Admin"];
 
 export function sectionById(id: string): Section {
   const section = SECTIONS.find((candidate) => candidate.id === id);

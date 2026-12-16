@@ -58,7 +58,7 @@ export async function agentReady(agentId: string): Promise<{ ok: true; model: st
   const settings = (await store.systemList("agentSettings")).find((row) => row.agent === agentId);
   const budgetCents = settings?.monthlyBudget.amountCents ?? config.monthlyBudgetCents;
   const spent = (await store.systemList("agentRuns")).filter((run) => run.agent === agentId && run.date.startsWith(monthStart())).reduce((sum, run) => sum + run.cost.amountCents, 0);
-  if (settings?.paused) return { ok: false, error: `${config.name} is paused. Leadership can turn it back on in Admin → Agents.` };
+  if (settings?.paused) return { ok: false, error: `${config.name} is paused. Leadership can turn it back on in Settings → Agents.` };
   if (spent >= budgetCents) return { ok: false, error: `${config.name} has used its monthly budget, so it's paused until next month.` };
   return { ok: true, model: settings?.model ?? config.model, system: promptFor(config) };
 }
@@ -84,7 +84,7 @@ export async function runAgent(
   const runs = (await store.systemList("agentRuns")).filter((run) => run.agent === agentId && run.date.startsWith(monthStart()));
   const spent = runs.reduce((sum, run) => sum + run.cost.amountCents, 0);
 
-  if (paused) return { ok: false, error: `${config.name} is paused. Leadership can turn it back on in Admin → Agents.` };
+  if (paused) return { ok: false, error: `${config.name} is paused. Leadership can turn it back on in Settings → Agents.` };
   if (spent >= budgetCents) return { ok: false, error: `${config.name} has used its monthly budget, so it's paused until next month.` };
 
   const draft = options.draft();
@@ -151,7 +151,7 @@ export async function runAgent(
         userId: leader.id,
         kind: "agent",
         title: `${config.name} has used 80% of its monthly budget`,
-        body: "It pauses automatically at 100%. Change the budget in Admin → Agents.",
+        body: "It pauses automatically at 100%. Change the budget in Settings → Agents.",
         href: "/admin?tab=agents",
         readAt: null,
         aiGenerated: false,

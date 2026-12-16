@@ -127,7 +127,7 @@ export async function pullFrameioComments(roundId: string): Promise<Result> {
     const round = await store.get(actor.viewer, "reviewRounds", roundId);
     if (!round) throw new Error("Review round not found.");
     const frameio = await getFrameioAdapter();
-    if (!frameio.live) throw new Error("Connect Frame.io in Admin → Integrations to pull comments.");
+    if (!frameio.live) throw new Error("Connect Frame.io in Settings → Integrations to pull comments.");
     const found = await frameio.comments(round.frameioId);
     const existing = (await store.list(actor.viewer, "reviewComments")).filter((row) => row.roundId === roundId);
     let added = 0;

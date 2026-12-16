@@ -8,7 +8,7 @@ import type { AutonomyLevel } from "@/lib/db/types";
 export type AgentConfig = {
   id: string;
   name: string;
-  /** One line for Admin → Agents. */
+  /** One line for Settings → Agents. */
   purpose: string;
   /** 1 read and inform, 2 draft for approval, 3 act within limits. */
   level: AutonomyLevel;

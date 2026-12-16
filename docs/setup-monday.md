@@ -1,7 +1,7 @@
 # Connect Monday.com
 
 The hub reads your Monday account with one key, a personal API token. Until the
-token is added, Admin → Integrations → Monday.com shows the hub's built-in copy
+token is added, Settings → Integrations → Monday.com shows the hub's built-in copy
 of the Rooster boards, so nothing breaks.
 
 **Never paste the token into a chat, email or document.** It only goes into Vercel.
@@ -40,7 +40,7 @@ Vercel only uses new keys on a new deployment.
 ## 4. Fill Monday and sync (1 minute)
 
 1. Open the hub and sign in as **Leadership & Ops**.
-2. Go to **Admin** → **Integrations**. The Monday.com panel should say **Connected** and name your account.
+2. Go to **Settings** → **Integrations**. The Monday.com panel should say **Connected** and name your account.
 3. Click **Add Rooster boards to Monday** and confirm. This adds two boards to your Monday
    account, **Rooster · Projects** and **Rooster · Tasks**, filled with the hub's projects and tasks
    (all invented names). Pressing it again does nothing: boards with those names are left alone.
@@ -51,7 +51,7 @@ Vercel only uses new keys on a new deployment.
 
 Do this on the **live hub** at [rooster-hub.vercel.app](https://rooster-hub.vercel.app), not a preview: Monday has to be able to reach the hub, and previews sit behind the Vercel sign-in.
 
-1. Sign in as **Leadership & Ops** and go to **Admin** → **Integrations**.
+1. Sign in as **Leadership & Ops** and go to **Settings** → **Integrations**.
 2. In the Monday.com panel, click **Turn on automatic updates**.
 3. The panel now shows **Automatic updates on**.
 

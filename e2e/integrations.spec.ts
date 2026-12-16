@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { signInAs } from "./helpers";
 
 test.describe("integrations and live features", () => {
-  test("Admin → Integrations lists every service with its setup steps", async ({ page }) => {
+  test("Settings → Integrations lists every service with its setup steps", async ({ page }) => {
     await signInAs(page, "leadership");
     await page.goto("/admin?tab=integrations");
     for (const key of ["xai", "weather", "maps", "frameio", "xero", "email", "chat", "cron", "google"]) {

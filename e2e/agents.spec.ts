@@ -44,3 +44,29 @@ test.describe("AI agents admin", () => {
     await expect(page.getByRole("heading", { name: "New Project" })).toBeVisible();
   });
 });
+
+test.describe("sidebar", () => {
+  test("groups read Personal, Projects, Business, Admin; My Projects shows only yours", async ({ page }) => {
+    await signInAs(page, "employee");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    for (const heading of ["Personal", "Projects", "Admin"]) await expect(nav.locator("div").filter({ hasText: new RegExp(`^${heading}$`) }).first()).toBeVisible();
+    await expect(nav.getByText("Work", { exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "My Projects" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
+
+    await page.goto("/projects");
+    const all = Number(await page.getByRole("link", { name: /^Projects\s*\d+$/ }).textContent().then((t) => t?.replace(/\D/g, "")));
+    await page.goto("/my-projects");
+    await expect(page.getByRole("heading", { level: 1, name: "My Projects" })).toBeVisible();
+    const mine = Number(await page.getByRole("link", { name: /^My projects\s*\d+$/ }).textContent().then((t) => t?.replace(/\D/g, "")));
+    expect(mine).toBeGreaterThan(0);
+    expect(mine).toBeLessThan(all);
+  });
+
+  test("Leadership sees Settings under Admin", async ({ page }) => {
+    await signInAs(page, "leadership");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  });
+});

@@ -13,7 +13,7 @@ const STATE = {
   planned: { tone: "neutral", label: "Coming later" },
 } as const;
 
-/** One outside service on Admin → Integrations: status, connect button and setup steps. */
+/** One outside service on Settings → Integrations: status, connect button and setup steps. */
 export function IntegrationCard({ entry }: { entry: IntegrationEntry }) {
   const state = STATE[entry.state];
   return (

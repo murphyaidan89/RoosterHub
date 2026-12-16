@@ -14,7 +14,7 @@ import type * as T from "./types";
  * forecast, a cut waiting on client comments, invoices paid, due and
  * overdue, and a project over budget. Every name is invented.
  *
- * Dates are relative to today so the hub never goes stale. Admin →
+ * Dates are relative to today so the hub never goes stale. Settings →
  * Workspace → "Restore starting records" rebuilds exactly this.
  */
 export type SeedData = { [N in TableName]: Row<N>[] };

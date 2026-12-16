@@ -29,7 +29,7 @@ test.describe("day-to-day work", () => {
     await page.goto("/approvals");
     await expect(page.getByRole("heading", { level: 1, name: "Approvals" })).toBeVisible();
     await page.goto("/admin?tab=workspace");
-    await expect(page.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
     await expect(page.getByText("Restore starting records")).toBeVisible();
   });
 

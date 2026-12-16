@@ -6,7 +6,7 @@ import { OAUTH_PROVIDERS, oauthClient } from "@/lib/oauth/providers";
 /**
  * Xero behind an adapter. Invoices are raised and paid in Xero (the source of
  * truth); the hub keeps the Xero id so syncs never duplicate. Connected from
- * Admin → Integrations (OAuth). Invoices go into Xero as drafts, so nothing
+ * Settings → Integrations (OAuth). Invoices go into Xero as drafts, so nothing
  * reaches a client until someone approves it in Xero. The mock gives each
  * invoice a stand-in id.
  */
@@ -53,7 +53,7 @@ function liveXero(connectedAt: string): XeroAdapter {
     async raiseInvoice(invoice) {
       // Refresh only here (an action), never while rendering a page: Xero rotates refresh tokens.
       const access = await accessFor("xero");
-      if (!access?.meta.tenantId) throw new Error("Connect Xero again in Admin → Integrations.");
+      if (!access?.meta.tenantId) throw new Error("Connect Xero again in Settings → Integrations.");
       const { token } = access;
       const tenantId = access.meta.tenantId;
       const body = {

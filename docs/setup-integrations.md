@@ -1,6 +1,6 @@
 # Connecting the hub's outside services
 
-Everything here is also on **Admin → Integrations** in the hub, with a status for each service and the same steps.
+Everything here is also on **Settings → Integrations** in the hub, with a status for each service and the same steps.
 
 **Golden rule:** keys and secrets go only into Vercel (rooster-hub project → Settings → Environment Variables). Never paste them into the hub, a chat, an email or a document. After adding or changing any of them, redeploy: Deployments → the top one → ⋯ → Redeploy.
 
@@ -27,7 +27,7 @@ Frame.io signs in through Adobe.
 2. Create new project → Add API → Frame.io API → User Authentication → OAuth Web App.
 3. Default redirect URI: `https://rooster-hub.vercel.app/api/integrations/frameio/callback`. Redirect URI pattern: `https://rooster-hub\.vercel\.app/api/integrations/frameio/callback`.
 4. Copy the Client ID and Client secret into Vercel as `FRAMEIO_CLIENT_ID` and `FRAMEIO_CLIENT_SECRET`. Redeploy.
-5. Hub → Admin → Integrations → Frame.io → Connect.
+5. Hub → Settings → Integrations → Frame.io → Connect.
 6. On each deliverable, paste the Frame.io link to the cut (the address bar when the file is open) before signing it off. Reviews → Pull comments brings comments in.
 
 ## Xero
@@ -35,7 +35,7 @@ Frame.io signs in through Adobe.
 2. Company URL `https://rooster-hub.vercel.app`; redirect URI `https://rooster-hub.vercel.app/api/integrations/xero/callback`.
 3. Configuration → copy Client id; Generate a secret → copy.
 4. Vercel: `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET` (and `XERO_SALES_ACCOUNT_CODE` if your sales account isn't 200). Redeploy.
-5. Hub → Admin → Integrations → Xero → Connect → choose the organisation.
+5. Hub → Settings → Integrations → Xero → Connect → choose the organisation.
 
 ## Email (Resend)
 1. resend.com → sign up.

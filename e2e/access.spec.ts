@@ -59,7 +59,7 @@ test.describe("what each role can reach", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
     await expect(nav.getByText("Business", { exact: true })).toHaveCount(0);
-    for (const title of ["Admin", "Clients & sales", "Finance", "Reports", "People"]) {
+    for (const title of ["Settings", "Clients & sales", "Finance", "Reports", "People"]) {
       await expect(nav.getByRole("link", { name: title, exact: true })).toHaveCount(0);
     }
 

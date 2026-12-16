@@ -6,7 +6,7 @@ import { isValidWebhookKey } from "@/lib/monday/webhook";
 
 /**
  * Monday.com calls this when an item on a project or task board is added,
- * renamed or changed (Admin → Integrations → "Turn on automatic updates").
+ * renamed or changed (Settings → Integrations → "Turn on automatic updates").
  * Monday first sends a one-off challenge, which is echoed back. After that,
  * each event syncs just that item, once the answer has gone back to Monday.
  * Deletions are ignored: nothing in the hub is deleted from Monday.

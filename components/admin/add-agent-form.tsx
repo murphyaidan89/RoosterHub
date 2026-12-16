@@ -19,7 +19,7 @@ When you run:
 
 Keep it short and specific. Use only the records you're given and say when something is missing.`;
 
-/** Admin → Agents → "Add AI agent": a new agent with a name, instructions, model, tools and limits. */
+/** Settings → Agents → "Add AI agent": a new agent with a name, instructions, model, tools and limits. */
 export function AddAgentForm() {
   const router = useRouter();
   const [open, setOpen] = useState(false);

@@ -1,5 +1,5 @@
 /**
- * OAuth apps the hub can connect to from Admin → Integrations (Google has its
+ * OAuth apps the hub can connect to from Settings → Integrations (Google has its
  * own flow on Home). Each needs a client id and secret in the Vercel settings;
  * the redirect URL to register is <site address>/api/integrations/<key>/callback.
  */

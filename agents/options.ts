@@ -1,4 +1,4 @@
-/** Choices for the Add agent form (Admin → Agents). Safe to import in the browser. */
+/** Choices for the Add agent form (Settings → Agents). Safe to import in the browser. */
 
 /** Tools a custom agent can be given. Each one is a read; agents never send or spend on their own. */
 export const CUSTOM_AGENT_TOOLS = [

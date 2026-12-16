@@ -5,7 +5,7 @@ import { readConnection } from "@/lib/oauth/connections";
 import { OAUTH_PROVIDERS, oauthClient, type OAuthProviderKey } from "@/lib/oauth/providers";
 
 /**
- * Every outside service the hub uses, for Admin → Integrations: what it does,
+ * Every outside service the hub uses, for Settings → Integrations: what it does,
  * whether it's live, how to connect it, and the click-by-click setup. Keys
  * are only ever entered in Vercel → Settings → Environment Variables, never
  * in the hub or in chat.
@@ -60,7 +60,7 @@ export async function integrationCatalog(): Promise<IntegrationEntry[]> {
       key: "xai",
       name: "AI (xAI Grok)",
       purpose: "Writes every agent draft: crew web search, call sheets, Ask the Hub, the daily digest, decks, review tasks, emails and invoice reminders.",
-      cost: "Pay as you go; each agent has a monthly budget in Admin → Agents",
+      cost: "Pay as you go; each agent has a monthly budget in Settings → Agents",
       state: has("XAI_API_KEY") ? "live" : "off",
       detail: has("XAI_API_KEY") ? `Live${process.env.AI_DEFAULT_MODEL ? ` on ${process.env.AI_DEFAULT_MODEL}` : ""}. Agents write real drafts and the crew finder searches the web.` : "Not set up: agents use built-in example drafts.",
       envKeys: ["XAI_API_KEY"],
