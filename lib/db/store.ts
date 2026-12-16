@@ -45,7 +45,7 @@ export interface HubStore {
   insertMany<N extends TableName>(actor: Actor, table: N, values: NewRow<N>[]): Promise<Row<N>[]>;
   update<N extends TableName>(actor: Actor, table: N, id: string, patch: Patch<N>): Promise<Row<N>>;
   remove<N extends TableName>(actor: Actor, table: N, id: string): Promise<void>;
-  /** Restores the starting records (Admin → Workspace). Leadership only. */
+  /** Restores the starting records (Settings → Workspace). Leadership only. */
   reset(actor: Actor): Promise<void>;
   /**
    * Writes made by the hub itself (agent runs, approvals, notifications,

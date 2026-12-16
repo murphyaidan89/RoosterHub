@@ -12,7 +12,7 @@ type Result = { ok: true; message: string } | { ok: false; error: string };
 
 async function leader() {
   const { user, actor } = await currentActor();
-  if (user.role !== "leadership") throw new PermissionError("Admin is for Leadership & Ops.");
+  if (user.role !== "leadership") throw new PermissionError("Settings are for Leadership & Ops.");
   return { user, actor };
 }
 const fail = (error: unknown): Result => ({ ok: false, error: error instanceof Error ? error.message : "Something went wrong." });
@@ -92,7 +92,7 @@ export async function restoreStartingRecords(): Promise<Result> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Custom agents (Admin → Agents → Add agent)                          */
+/* Custom agents (Settings → Agents → Add agent)                          */
 /* ------------------------------------------------------------------ */
 
 const agentSchema = z.object({

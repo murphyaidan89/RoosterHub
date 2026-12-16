@@ -27,7 +27,7 @@ import { integrationCatalog } from "@/lib/integrations/catalog";
 import { autoSyncStatus } from "@/lib/monday/webhook";
 import { formatMoney } from "@/lib/money";
 
-export const metadata: Metadata = { title: "Admin" };
+export const metadata: Metadata = { title: "Settings" };
 
 const CONNECT_RESULTS: Record<string, string> = {
   connected: "is connected.",
@@ -76,7 +76,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <PageBody wide>
-      <PageHeader title="Admin" description="Agents and their limits, the approval log, integrations, users and access, and backups.">
+      <PageHeader title="Settings" description="Agents and their limits, the approval log, integrations, users and access, and backups.">
         <Tabs
           base="/admin"
           active={tab}
@@ -98,7 +98,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="max-w-2xl text-sm text-muted-foreground" data-testid="ai-status">
               {live
                 ? `AI is connected: agents write with Grok (${resolveModel("xai:grok-4").modelId} unless an agent picks another model).`
-                : "AI isn't connected yet: no XAI_API_KEY is set in Vercel, so every agent writes built-in drafts from the records instead of using Grok. Admin → Integrations has the steps."}
+                : "AI isn't connected yet: no XAI_API_KEY is set in Vercel, so every agent writes built-in drafts from the records instead of using Grok. Settings → Integrations has the steps."}
             </p>
             <AddAgentForm />
           </div>

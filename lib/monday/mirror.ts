@@ -14,7 +14,7 @@ import { PROJECT_FIELDS, projectValues, TASK_FIELDS, taskValues, touches } from 
  * store: after a task or project is added or changed in a way Monday shows,
  * the matching Monday item is updated once the page has answered (a slow or
  * failed Monday call never holds up or undoes the edit; failures show on
- * Admin → Integrations). Changes that came from Monday are not sent back.
+ * Settings → Integrations). Changes that came from Monday are not sent back.
  *
  * Only with a Monday token: the built-in boards are never written to.
  */

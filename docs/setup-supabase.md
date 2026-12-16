@@ -55,7 +55,7 @@ Takes about 15 minutes. Free plan is fine to start.
 ## 5. Load the starting records
 
 1. Open https://rooster-hub.vercel.app. You'll be asked to sign in again: click **Aidan Murphy**.
-2. Go to **Admin → Workspace**. The Data card now says the database is connected.
+2. Go to **Settings → Workspace**. The Data card now says the database is connected.
 3. Click **Restore starting records**. This fills the database with the starting projects, clients, crew and so on.
 4. Create a test project from **Projects → New project**, open its **Tasks** tab, then refresh the page a few times: it stays put.
 

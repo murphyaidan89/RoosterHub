@@ -6,7 +6,7 @@ import { OAUTH_PROVIDERS, oauthClient } from "@/lib/oauth/providers";
 /**
  * Frame.io (V4) behind an adapter. Review rounds store the Frame.io file id
  * and a review link; comments sync into review_comments. Connecting is
- * OAuth through Adobe, from Admin → Integrations.
+ * OAuth through Adobe, from Settings → Integrations.
  *
  * - Connected: signing off a cut makes a Frame.io share link for the file on
  *   the deliverable, and "Pull comments" copies its comments into the hub.
@@ -53,11 +53,11 @@ export const mockFrameio: FrameioAdapter = {
 const linkOnly: FrameioAdapter = {
   live: false,
   async createReviewLink(deliverable) {
-    if (!deliverable.fileUrl) throw new Error("Paste the Frame.io link on the deliverable first, or connect Frame.io in Admin → Integrations.");
+    if (!deliverable.fileUrl) throw new Error("Paste the Frame.io link on the deliverable first, or connect Frame.io in Settings → Integrations.");
     return { id: fileIdFromUrl(deliverable.fileUrl) ?? `link-${Date.now().toString(36)}`, url: deliverable.fileUrl };
   },
   async comments() {
-    throw new Error("Connect Frame.io in Admin → Integrations to pull comments.");
+    throw new Error("Connect Frame.io in Settings → Integrations to pull comments.");
   },
 };
 

@@ -249,7 +249,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                     </span>
                   </div>
                 ) : (
-                  <Empty>{monday.problem ?? "This project's Monday item wasn't found. It may have been deleted or moved; sync again from Admin → Integrations."}</Empty>
+                  <Empty>{monday.problem ?? "This project's Monday item wasn't found. It may have been deleted or moved; sync again from Settings → Integrations."}</Empty>
                 )}
               </Panel>
             )}

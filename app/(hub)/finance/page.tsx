@@ -59,7 +59,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (
     <PageBody wide>
-      <PageHeader title="Finance" description={`Money in and money out. Xero is the source of truth for invoices; ${lastSync ? `connected ${formatDateTime(lastSync)}` : "connect it in Admin → Integrations"}.`}>
+      <PageHeader title="Finance" description={`Money in and money out. Xero is the source of truth for invoices; ${lastSync ? `connected ${formatDateTime(lastSync)}` : "connect it in Settings → Integrations"}.`}>
         <Tabs
           base="/finance"
           active={tab}

@@ -8,7 +8,7 @@ export { AGENT_MODELS, CUSTOM_AGENT_TOOLS } from "@/agents/options";
 
 /**
  * Every agent the hub knows: the built-in ones (folders in /agents) plus the
- * ones Leadership adds from Admin → Agents (the customAgents table). A custom
+ * ones Leadership adds from Settings → Agents (the customAgents table). A custom
  * agent carries its own instructions instead of a prompt.md file.
  */
 export type HubAgent = AgentConfig & { custom: boolean; prompt?: string; recordId?: string };

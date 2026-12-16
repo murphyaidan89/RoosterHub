@@ -10,10 +10,10 @@ import { ICONS } from "./icons";
 
 /** A quiet colour per nav group: a dot by the heading and the active icon. */
 const GROUP_TONE: Record<NavGroup, { dot: string; icon: string }> = {
-  Work: { dot: "bg-highlight", icon: "text-highlight group-hover:text-highlight" },
-  Make: { dot: "bg-success", icon: "text-success group-hover:text-success" },
+  Personal: { dot: "bg-highlight", icon: "text-highlight group-hover:text-highlight" },
+  Projects: { dot: "bg-success", icon: "text-success group-hover:text-success" },
   Business: { dot: "bg-info", icon: "text-info group-hover:text-info" },
-  Studio: { dot: "bg-agent", icon: "text-agent group-hover:text-agent" },
+  Admin: { dot: "bg-agent", icon: "text-agent group-hover:text-agent" },
 };
 
 function isActive(pathname: string, href: string) {

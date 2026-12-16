@@ -659,7 +659,7 @@ export const REGISTRY = {
     model: "text",
     monthlyBudget: "money",
   }),
-  /** Agents Leadership adds from Admin → Agents (the built-in ones live in /agents). */
+  /** Agents Leadership adds from Settings → Agents (the built-in ones live in /agents). */
   customAgents: def("Custom agent", "name", {
     agentKey: "text",
     name: "text",

@@ -312,7 +312,7 @@ describe("editing like a PM tool keeps the role rules", () => {
   });
 });
 
-describe("custom agents (Admin → Agents → Add AI agent)", () => {
+describe("custom agents (Settings → Agents → Add AI agent)", () => {
   const agent = {
     agentKey: "custom-brief-checker",
     name: "Brief checker",

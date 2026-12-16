@@ -10,7 +10,7 @@ import { generateLive } from "./router";
 
 /**
  * "Run now" for agents that have no button of their own elsewhere in the hub:
- * Growth, Reminders, Task accuracy and every agent added from Admin → Agents.
+ * Growth, Reminders, Task accuracy and every agent added from Settings → Agents.
  * The agent reads the records the person running it can see (and the web, if
  * it has that tool) and writes a report. It never sends, spends or changes
  * anything, so nothing here needs the approval queue.

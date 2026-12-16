@@ -805,7 +805,7 @@ export async function runDigest(): Promise<Result> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Run now (Admin → Agents)                                            */
+/* Run now (Settings → Agents)                                            */
 /* ------------------------------------------------------------------ */
 
 export async function runAgentNowAction(agentId: string, instruction: string): Promise<{ ok: true; text: string; mock: boolean; sources: string[] } | { ok: false; error: string }> {

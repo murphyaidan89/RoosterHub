@@ -6,7 +6,7 @@ import { landingPath } from "@/lib/auth/roles";
 import { oauthCookie, sealRoundTrip } from "@/lib/oauth/connections";
 import { callbackPath, isOAuthProvider, OAUTH_PROVIDERS, oauthClient } from "@/lib/oauth/providers";
 
-/** Starts "Connect" for Frame.io or Xero from Admin → Integrations. */
+/** Starts "Connect" for Frame.io or Xero from Settings → Integrations. */
 export async function GET(request: NextRequest, context: { params: Promise<{ service: string }> }) {
   const { service } = await context.params;
   const origin = publicOrigin(request);

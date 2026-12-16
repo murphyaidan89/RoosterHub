@@ -868,7 +868,7 @@ export type AgentSetting = Audit & {
   monthlyBudget: Money;
 };
 
-/** An agent added from Admin → Agents. agentKey is its id in agent_runs and agent_settings. */
+/** An agent added from Settings → Agents. agentKey is its id in agent_runs and agent_settings. */
 export type CustomAgent = Audit & {
   agentKey: string;
   name: string;

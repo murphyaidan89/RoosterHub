@@ -4,7 +4,7 @@
  *
  * With MONDAY_API_TOKEN set, the hub reads the real Monday account. Without
  * it, the mock serves the demo boards built from the hub's own starting
- * records (./demo.ts), so Admin → Monday.com and "Sync from Monday" work
+ * records (./demo.ts), so Settings → Monday.com and "Sync from Monday" work
  * with zero keys.
  */
 import { buildSeed } from "@/lib/db/seed";
