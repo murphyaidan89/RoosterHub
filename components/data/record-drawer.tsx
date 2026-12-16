@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/form";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { formatDateTime } from "@/lib/dates";
 import { REGISTRY, type TableName } from "@/lib/db/registry";
+import { hasPoint, MapPreview } from "@/components/places/map-preview";
 import { InlineCell } from "./inline-cell";
 import { displayText } from "./format";
 import type { FieldDef } from "./types";
@@ -49,7 +50,7 @@ export function RecordDrawer({
   canDelete?: boolean;
   onDelete?: (id: string) => void;
   onClose: () => void;
-  onPatch: (row: Row, key: string, value: unknown) => void;
+  onPatch: (row: Row, key: string, value: unknown, also?: Record<string, unknown>) => void;
   onOpenRow?: (row: Row) => void;
   allRows?: Row[];
   parentField?: string;
@@ -163,7 +164,7 @@ export function RecordDrawer({
                     field={field}
                     value={row[field.key]}
                     canEdit={canEdit}
-                    onSave={(value) => onPatch(row, field.key, value)}
+                    onSave={(value, also) => onPatch(row, field.key, value, also)}
                     onError={report}
                     placeholder="Add…"
                     multiline
@@ -172,6 +173,14 @@ export function RecordDrawer({
               </div>
             ))}
         </dl>
+
+        {(() => {
+          // A record with a place field (a location, a crew member's base) shows where it is.
+          const spec = fields.find((field) => field.type === "place")?.place;
+          const lat = spec ? Number(row[spec.lat]) : NaN;
+          const lng = spec ? Number(row[spec.lng]) : NaN;
+          return spec && hasPoint({ lat, lng }) ? <MapPreview place={{ lat, lng, name: String(row[titleField] ?? "") }} height={180} className="border-t px-6 py-4" /> : null;
+        })()}
 
         {parentField && (
           <section className="mt-2 border-t px-6 py-4" aria-labelledby="subtasks-heading" data-testid="drawer-subtasks">

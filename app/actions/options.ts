@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
+import { withCoordinates } from "@/lib/places/coordinates";
 import type { TableName } from "@/lib/db/registry";
 import { EXTENDABLE_SETS, isExtendable, optionsFor, slugForOption, type CustomOption, type OptionSet, type Tone } from "@/lib/labels";
 
@@ -102,7 +103,7 @@ export async function quickCreate(input: z.input<typeof quickSchema>): Promise<R
     const existing = await store.list(actor.viewer, parsed.table);
     const same = (existing as { id: string; name: string }[]).find((row) => row.name.toLowerCase() === parsed.name.toLowerCase());
     if (same) return { ok: true, data: { id: same.id, label: same.name } };
-    const row = (await store.insert(actor, parsed.table, build(parsed.name, user.id) as never)) as { id: string; name: string };
+    const row = (await store.insert(actor, parsed.table, (await withCoordinates(parsed.table, build(parsed.name, user.id) as Record<string, unknown>, "create")) as never)) as { id: string; name: string };
     revalidatePath("/", "layout");
     return { ok: true, data: { id: row.id, label: row.name } };
   } catch (error) {

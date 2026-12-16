@@ -8,7 +8,7 @@ Everything here is also on **Admin → Integrations** in the hub, with a status 
 |---|---|---|---|
 | AI (xAI Grok) | All agent drafts, crew web search, call sheets, Ask the Hub, digest, decks | Pay as you go | `XAI_API_KEY` |
 | Weather (Open-Meteo) | Shoot-day forecasts, weather checks, sunset and golden hour | Free | none (already live) |
-| Place search | Finding venues; distances to crew | Free (OpenStreetMap) | optional `GOOGLE_MAPS_API_KEY` |
+| Place search and maps | Type-ahead search for venues, map previews, distances to crew | Free (OpenStreetMap via Photon; Google maps embed) | optional `GOOGLE_MAPS_API_KEY` |
 | Frame.io | Review links when a cut is signed off; pull client comments | Your plan | `FRAMEIO_CLIENT_ID`, `FRAMEIO_CLIENT_SECRET`, then Connect |
 | Xero | Milestone invoices created in Xero as drafts | Your plan | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, then Connect |
 | Email (Resend) | Sends what you approve: call sheets, shoot moves, crew emails, estimates, reminders | Free to 3,000/month | `RESEND_API_KEY`, `EMAIL_FROM` |

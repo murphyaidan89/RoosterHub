@@ -9,7 +9,8 @@ import { optionLabel, optionTone } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { Cell } from "./format";
 import { TONE_BLOCK } from "./pill";
-import { fieldOptions, useCreateFor } from "./field-input";
+import { PlaceSearch } from "@/components/places/place-search";
+import { fieldOptions, placePatch, useCreateFor } from "./field-input";
 import type { FieldDef } from "./types";
 
 /** Fields that can be changed right in the cell (money opens the drawer). */
@@ -40,7 +41,8 @@ export function InlineCell({
   field: FieldDef;
   value: unknown;
   canEdit: boolean;
-  onSave: (value: unknown) => void;
+  /** `also`: other fields to save with it (a place's coordinates). */
+  onSave: (value: unknown, also?: Record<string, unknown>) => void;
   onError?: (message: string) => void;
   className?: string;
   /** Shown faintly when the value is empty and the cell is editable. */
@@ -165,6 +167,26 @@ export function InlineCell({
     );
   }
 
+  if (field.type === "place" && editing) {
+    return (
+      <div className="w-full min-w-64" onClick={(event) => event.stopPropagation()}>
+        <PlaceSearch
+          value={null}
+          autoFocus
+          showMap={false}
+          ariaLabel={field.label}
+          onCancel={() => setEditing(false)}
+          onChange={(place) => {
+            setEditing(false);
+            if (!place) return;
+            const { text, also } = placePatch(field, place);
+            onSave(text, also);
+          }}
+        />
+      </div>
+    );
+  }
+
   if (!editing) {
     return withLink(
       <button
@@ -176,7 +198,7 @@ export function InlineCell({
           setEditing(true);
         }}
       >
-        <span className={cn("min-w-0", multiline && field.type === "longtext" ? "py-1" : field.type === "text" || field.type === "longtext" || field.type === "url" ? "truncate" : "whitespace-nowrap")}>{shown}</span>
+        <span className={cn("min-w-0", multiline && field.type === "longtext" ? "py-1" : field.type === "text" || field.type === "longtext" || field.type === "url" || field.type === "place" ? "truncate" : "whitespace-nowrap")}>{shown}</span>
       </button>
     );
   }

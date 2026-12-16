@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
+import { withCoordinates } from "@/lib/places/coordinates";
 import { isTableName, type TableName } from "@/lib/db/registry";
 import { blankRow, validateNew, validatePatch } from "@/lib/db/validate";
 import type { ActivityEntry, Comment } from "@/lib/db/types";
@@ -31,7 +32,7 @@ export async function updateRecord(table: string, id: string, patch: Record<stri
   try {
     const { actor } = await currentActor();
     const name = tableOf(table);
-    await getStore().update(actor, name, z.string().min(1).parse(id), validatePatch(name, patch) as never);
+    await getStore().update(actor, name, z.string().min(1).parse(id), validatePatch(name, await withCoordinates(name, patch, "update")) as never);
     revalidatePath(path ?? "/", "layout");
     return { ok: true };
   } catch (error) {
@@ -43,7 +44,7 @@ export async function createRecord(table: string, values: Record<string, unknown
   try {
     const { actor } = await currentActor();
     const name = tableOf(table);
-    const row = validateNew(name, { ...blankRow(name), ...values });
+    const row = validateNew(name, await withCoordinates(name, { ...blankRow(name), ...values }, "create"));
     const created = await getStore().insert(actor, name, row as never);
     revalidatePath(path ?? "/", "layout");
     return { ok: true, data: { id: (created as { id: string }).id } };

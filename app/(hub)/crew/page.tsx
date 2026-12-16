@@ -32,7 +32,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
       f.text("name", "Name", { width: "13rem" }),
       f.text("role", "Main role"),
       f.tags("roles", "Roles", { hidden: true }),
-      f.text("baseTown", "Based in"),
+      f.place("baseTown", "Based in", { lat: "lat", lng: "lng", text: "name" }),
       f.num("travelRadiusMiles", "Travels (miles)", { hidden: true }),
       ...(hub.isLeadership ? [f.money("dayRate", "Day rate", { editable: false })] : []),
       f.num("rating", "Rating"),

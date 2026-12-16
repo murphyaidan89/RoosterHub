@@ -61,7 +61,7 @@ export function GridView({
   compact?: boolean;
   canEdit: boolean;
   canDelete: boolean;
-  onPatch: (row: Row, key: string, value: unknown) => void;
+  onPatch: (row: Row, key: string, value: unknown, also?: Record<string, unknown>) => void;
   onDelete: (ids: string[]) => void;
   onError: (message: string) => void;
   parentField?: string;
@@ -236,7 +236,7 @@ export function GridView({
                     field={field}
                     value={row[field.key]}
                     canEdit={canEdit}
-                    onSave={(value) => onPatch(row, field.key, value)}
+                    onSave={(value, also) => onPatch(row, field.key, value, also)}
                     onError={onError}
                     emphasis
                     className={cn("flex-1", done && "text-muted-foreground line-through")}
@@ -286,7 +286,7 @@ export function GridView({
                   field={field}
                   value={row[field.key]}
                   canEdit={canEdit}
-                  onSave={(value) => onPatch(row, field.key, value)}
+                  onSave={(value, also) => onPatch(row, field.key, value, also)}
                   onError={onError}
                   placeholder="—"
                   block={isBlock(field)}

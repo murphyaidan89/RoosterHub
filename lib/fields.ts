@@ -24,6 +24,7 @@ export const f = {
   money: (key: string, label: string, extra?: Extra) => base(key, label, "money", extra),
   bool: (key: string, label: string, extra?: Extra) => base(key, label, "bool", extra),
   tags: (key: string, label: string, extra?: Extra) => base(key, label, "tags", extra),
+  place: (key: string, label: string, place: NonNullable<FieldDef["place"]>, extra?: Extra) => base(key, label, "place", { place, ...extra }),
   url: (key: string, label: string, extra?: Extra) => base(key, label, "url", { hidden: true, ...extra }),
   sel: (key: string, label: string, options: OptionSet, extra?: Extra) => base(key, label, "select", { options, ...extra }),
   ref: (key: string, label: string, refLabels: Record<string, string>, refHref?: string, extra?: Extra) =>

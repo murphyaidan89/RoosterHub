@@ -40,13 +40,13 @@ export function RecordFields({
   const [, startTransition] = useTransition();
   const id = String(row.id);
 
-  const save = (key: string, value: unknown) => {
-    const previous = row[key];
-    setRow((current) => ({ ...current, [key]: value }));
+  const save = (key: string, value: unknown, also: Record<string, unknown> = {}) => {
+    const before = Object.fromEntries([key, ...Object.keys(also)].map((name) => [name, row[name]]));
+    setRow((current) => ({ ...current, [key]: value, ...also }));
     startTransition(async () => {
-      const result = await updateRecord(table, id, { [key]: value });
+      const result = await updateRecord(table, id, { [key]: value, ...also });
       if (!result.ok) {
-        setRow((current) => ({ ...current, [key]: previous }));
+        setRow((current) => ({ ...current, ...before }));
         setError(result.error);
       } else {
         setError(null);
@@ -65,7 +65,7 @@ export function RecordFields({
             <div key={field.key} className={cn("grid grid-cols-[7.5rem_1fr] items-center gap-2 py-1 text-sm", field.type === "longtext" && "sm:col-span-2 lg:col-span-3")}>
               <dt className="text-xs text-muted-foreground">{field.label}</dt>
               <dd className="min-w-0">
-                <InlineCell field={{ ...field, creatable }} value={row[field.key]} canEdit={canEdit} onSave={(value) => save(field.key, value)} onError={setError} placeholder="Add…" multiline />
+                <InlineCell field={{ ...field, creatable }} value={row[field.key]} canEdit={canEdit} onSave={(value, also) => save(field.key, value, also)} onError={setError} placeholder="Add…" multiline />
               </dd>
             </div>
           );

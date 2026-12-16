@@ -6,6 +6,8 @@ import { Loader2 } from "lucide-react";
 
 import { submitFreelancerInvoice, toggleShot } from "@/app/actions/portal";
 import { updateRecord } from "@/app/actions/records";
+import { FieldInput } from "@/components/data/field-input";
+import type { FieldDef } from "@/components/data/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/form";
@@ -108,16 +110,28 @@ const PROFILE_FIELDS: { key: string; label: string; list?: boolean; number?: boo
   { key: "showreelUrl", label: "Showreel link" },
 ];
 
+const BASE_TOWN: FieldDef = { key: "baseTown", label: "Based in", type: "place", editable: true, place: { lat: "lat", lng: "lng", text: "name" } };
+
 export function ProfileForm({ crewId, initial }: { crewId: string; initial: Record<string, string> }) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
+  const [point, setPoint] = useState<Record<string, unknown>>({});
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
     <Card className="flex max-w-2xl flex-col gap-3 p-5">
       {PROFILE_FIELDS.map((field) => (
         <Field key={field.key} label={field.label} hint={field.list ? "Separate with commas" : undefined}>
-          <Input value={values[field.key] ?? ""} onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))} />
+          {field.key === "baseTown" ? (
+            <FieldInput
+              field={BASE_TOWN}
+              value={values.baseTown ?? ""}
+              onChange={(value) => setValues((prev) => ({ ...prev, baseTown: String(value ?? "") }))}
+              onPatch={({ lat, lng }) => setPoint({ lat, lng })}
+            />
+          ) : (
+            <Input value={values[field.key] ?? ""} onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))} />
+          )}
         </Field>
       ))}
       {message && <p className={message.ok ? "text-sm text-success" : "text-sm text-destructive"}>{message.text}</p>}
@@ -132,6 +146,7 @@ export function ProfileForm({ crewId, initial }: { crewId: string; initial: Reco
               if (value === (initial[field.key] ?? "")) continue;
               patch[field.key] = field.list ? value.split(",").map((item) => item.trim()).filter(Boolean) : field.number ? Number(value) || 0 : value || null;
             }
+            if ("baseTown" in patch) Object.assign(patch, point);
             if (!Object.keys(patch).length) return setMessage({ ok: true, text: "Nothing changed." });
             const result = await updateRecord("crew", crewId, patch);
             setMessage(result.ok ? { ok: true, text: "Saved." } : { ok: false, text: result.error });

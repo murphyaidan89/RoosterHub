@@ -3,13 +3,17 @@ import { milesBetween } from "@/lib/db/seed-helpers";
 
 /**
  * Maps behind an adapter. Place search is live by default through
- * OpenStreetMap (free, no key). With GOOGLE_MAPS_API_KEY set it uses Google
+ * OpenStreetMap data (free, no key): Photon (komoot), which is built for
+ * search-as-you-type, with Nominatim as the backup (Nominatim's rules forbid
+ * type-ahead, so it only answers when Photon can't). Calls run on the server
+ * with a proper User-Agent. With GOOGLE_MAPS_API_KEY set it uses Google
  * Places instead, which knows more golf clubs and venues. Distances are
  * straight-line miles (crew search distance is in miles). MAPS_PROVIDER=mock
  * keeps to the built-in list of towns, and the built-in list answers if the
  * live service can't be reached.
  */
-export type Place = { name: string; address: string; lat: number; lng: number };
+/** A place. `id` is set when it is one of the hub's own saved locations. */
+export type Place = { id?: string; name: string; address: string; lat: number; lng: number };
 
 export interface MapsAdapter {
   readonly live: boolean;
@@ -50,14 +54,54 @@ function merge(known: Place[], live: Place[]): Place[] {
   return out.slice(0, 8);
 }
 
-const USER_AGENT = "RoosterHub/1.0 (internal production tool)";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://rooster-hub.vercel.app");
+const USER_AGENT = `RoosterHub/1.1 (+${SITE})`;
+const HEADERS = { "User-Agent": USER_AGENT, Referer: SITE, "Accept-Language": "en-GB,en" };
 
-async function osmSearch(query: string, limit: number): Promise<Place[]> {
+type PhotonFeature = {
+  geometry: { coordinates: [number, number] };
+  properties: { name?: string; housenumber?: string; street?: string; locality?: string; district?: string; city?: string; county?: string; state?: string; postcode?: string; country?: string; countrycode?: string };
+};
+
+/** Turns a Photon result into a place with a readable address (exported for tests). */
+export function fromPhoton(feature: PhotonFeature): Place | null {
+  const p = feature.properties;
+  const [lng, lat] = feature.geometry?.coordinates ?? [];
+  if (typeof lat !== "number" || typeof lng !== "number") return null;
+  const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+  const parts = [p.name, street, p.locality, p.city ?? p.district, p.county, p.postcode, p.country].filter((part): part is string => Boolean(part && part.trim()));
+  const address = parts.filter((part, index) => parts.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === index).join(", ");
+  const name = p.name || street || p.city || p.county || address.split(",")[0] || "";
+  if (!name) return null;
+  return { name, address, lat, lng };
+}
+
+async function photonSearch(query: string, limit: number): Promise<Place[]> {
+  // Ireland and Great Britain first (bbox), biased towards Dublin.
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=${limit + 4}&lang=en&bbox=-11.0,49.8,2.0,61.0&lat=53.35&lon=-6.26`;
+  const response = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(4000), next: { revalidate: 60 * 60 * 24 } } as RequestInit);
+  if (!response.ok) throw new Error(`Photon answered ${response.status}`);
+  const data = (await response.json()) as { features?: PhotonFeature[] };
+  const places = (data.features ?? []).filter((row) => ["IE", "GB"].includes(row.properties.countrycode ?? "")).map(fromPhoton).filter((row): row is Place => Boolean(row));
+  return places.slice(0, limit);
+}
+
+async function nominatimSearch(query: string, limit: number): Promise<Place[]> {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=0&limit=${limit}&countrycodes=ie,gb&q=${encodeURIComponent(query)}`;
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT, "Accept-Language": "en-GB" }, signal: AbortSignal.timeout(4000), next: { revalidate: 60 * 60 * 24 } } as RequestInit);
-  if (!response.ok) return [];
+  const response = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(4000), next: { revalidate: 60 * 60 * 24 } } as RequestInit);
+  if (!response.ok) throw new Error(`Nominatim answered ${response.status}`);
   const rows = (await response.json()) as { name?: string; display_name: string; lat: string; lon: string }[];
   return rows.map((row) => ({ name: row.name || row.display_name.split(",")[0], address: row.display_name, lat: Number(row.lat), lng: Number(row.lon) }));
+}
+
+async function osmSearch(query: string, limit: number): Promise<Place[]> {
+  try {
+    const places = await photonSearch(query, limit);
+    if (places.length) return places;
+  } catch (error) {
+    console.error("Photon place search failed; trying Nominatim", error);
+  }
+  return nominatimSearch(query, limit);
 }
 
 async function googleSearch(query: string, limit: number, key: string): Promise<Place[]> {
@@ -67,7 +111,10 @@ async function googleSearch(query: string, limit: number, key: string): Promise<
     body: JSON.stringify({ textQuery: query, languageCode: "en-GB", regionCode: "IE", pageSize: limit }),
     signal: AbortSignal.timeout(4000),
   });
-  if (!response.ok) return [];
+  if (!response.ok) {
+    console.error("Google Places answered", response.status, await response.text().catch(() => ""));
+    return osmSearch(query, limit);
+  }
   const data = (await response.json()) as { places?: { displayName?: { text?: string }; formattedAddress?: string; location?: { latitude: number; longitude: number } }[] };
   return (data.places ?? [])
     .filter((place) => place.location)
@@ -80,7 +127,7 @@ function liveMaps(provider: "openstreetmap" | "google", find: (query: string, li
     provider,
     async search(query, known) {
       const local = builtIn(query, known).filter((place) => known.includes(place));
-      if (query.trim().length < 3) return local;
+      if (query.trim().length < 2) return local;
       try {
         return merge(local, await find(query, 6));
       } catch (error) {

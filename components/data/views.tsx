@@ -409,8 +409,10 @@ export function FormView({
   onSubmit,
   pending,
   submitLabel,
+  titleKey,
 }: {
   fields: FieldDef[];
+  titleKey?: string;
   defaults: Record<string, unknown>;
   onSubmit: (values: Record<string, unknown>) => Promise<boolean>;
   pending: boolean;
@@ -429,7 +431,16 @@ export function FormView({
     >
       {inForm.map((field) => (
         <Field key={field.key} label={field.required ? `${field.label} *` : field.label} htmlFor={`form-${field.key}`}>
-          <FieldInput id={`form-${field.key}`} field={field} value={values[field.key] ?? null} onChange={(value) => setValues((prev) => ({ ...prev, [field.key]: value }))} />
+          <FieldInput
+            id={`form-${field.key}`}
+            field={field}
+            value={values[field.key] ?? null}
+            onChange={(value) => setValues((prev) => ({ ...prev, [field.key]: value }))}
+            onPatch={({ __placeName, ...patch }) =>
+              // A picked place fills its coordinates, and the name too while that is still empty.
+              setValues((prev) => ({ ...prev, ...patch, ...(titleKey && !prev[titleKey] && __placeName && titleKey !== field.key ? { [titleKey]: __placeName } : {}) }))
+            }
+          />
         </Field>
       ))}
       <div className="flex justify-end">
