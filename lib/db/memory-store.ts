@@ -107,6 +107,12 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
       return insertRow(actor, table, values, true);
     },
 
+    async insertMany(actor, table, values) {
+      const rows = [];
+      for (const row of values) rows.push(await insertRow(actor, table, row, true));
+      return rows;
+    },
+
     async systemInsert(actor, table, values) {
       return insertRow(actor, table, values, false);
     },

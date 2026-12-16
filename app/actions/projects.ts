@@ -35,11 +35,6 @@ const projectSchema = z.object({
   summary: z.string().trim().max(2000).nullable(),
 });
 
-/** Runs inserts a few at a time: a new project makes 50+ rows, and one by one that took over ten seconds. */
-async function inBatches<T>(items: T[], run: (item: T) => Promise<void>, size = 8) {
-  for (let start = 0; start < items.length; start += size) await Promise.all(items.slice(start, start + size).map(run));
-}
-
 export type NewProjectInput = z.input<typeof projectSchema>;
 
 /**
@@ -110,9 +105,12 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
     });
 
     // Tasks from the template, dated around the first shoot day.
-    await inBatches(tasksForTemplate(data.template), async (task) => {
-      const taskStart = addDays(first, task.offset);
-      await store.insert(actor, "tasks", {
+    await store.insertMany(
+      actor,
+      "tasks",
+      tasksForTemplate(data.template).map((task) => {
+        const taskStart = addDays(first, task.offset);
+        return {
         title: task.title,
         projectId: project.id,
         phase: task.phase,
@@ -127,12 +125,15 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         lastConfirmedAt: null,
         snoozedUntil: null,
         mondayId: null,
-      });
-    });
+        };
+      }),
+    );
 
     // Shoot days.
-    await inBatches([...dates.entries()], async ([index, date]) => {
-      await store.insert(actor, "shootDays", {
+    await store.insertMany(
+      actor,
+      "shootDays",
+      dates.map((date, index) => ({
         projectId: project.id,
         date,
         backupDate: index === 0 ? data.backupDate : null,
@@ -155,14 +156,16 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
           { time: "18:00", item: "Wrap and offload" },
         ],
         notes: null,
-      });
-    });
+      })),
+    );
 
     // The producer is booked on the resource planner for each shoot day.
     const producerId = data.producerId ?? user.id;
     const producer = (await store.list(actor.viewer, "profiles")).find((row) => row.id === producerId);
-    await inBatches(dates, async (date) => {
-      await store.insert(actor, "assignments", {
+    await store.insertMany(
+      actor,
+      "assignments",
+      dates.map((date) => ({
         kind: "staff",
         personId: producerId,
         personName: producer?.fullName ?? user.fullName,
@@ -171,14 +174,16 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         end: date,
         hoursPerDay: 10,
         note: "Shoot day",
-      });
-    });
+      })),
+    );
 
     // Deliverables from the package.
     const lastDay = dates[dates.length - 1];
     const deliverableRows = (pack?.deliverables ?? []).flatMap((item) => Array.from({ length: item.count }, (_, i) => ({ item, i })));
-    await inBatches(deliverableRows, async ({ item, i }) => {
-      await store.insert(actor, "deliverables", {
+    await store.insertMany(
+      actor,
+      "deliverables",
+      deliverableRows.map(({ item, i }) => ({
         projectId: project.id,
         title: item.count > 1 ? `${item.title} ${i + 1}` : item.title,
         platform: item.platform,
@@ -196,8 +201,8 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         qcPassed: false,
         aiAssisted: false,
         fileUrl: null,
-      });
-    });
+      })),
+    );
 
     // Deck, with the AI sections drafted from what we know so far.
     const deck = await store.insert(actor, "decks", {
@@ -223,8 +228,8 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
     });
     const agent = agentActorFor(user, "Deck builder");
     const sections = DECK_SECTIONS.filter((spec) => !(spec.golfOnly && data.template !== "golf")).map((spec, position) => ({ spec, position }));
-    await inBatches(sections, async ({ spec, position }) => {
-      await store.insert(spec.source === "ai" ? agent : actor, "deckSections", {
+    // AI-drafted sections are written as the Deck builder agent, the rest as the person.
+    const sectionRow = ({ spec, position }: (typeof sections)[number]) => ({
         deckId: deck.id,
         projectId: project.id,
         stage: spec.stage,
@@ -234,12 +239,15 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         content: drafted[spec.kind] ?? "",
         source: spec.source,
         ownerId: null,
-        status: spec.source === "ai" ? "ai_draft" : "in_progress",
+        status: (spec.source === "ai" ? "ai_draft" : "in_progress") as "ai_draft" | "in_progress",
         clientVisible: spec.clientVisible,
         crewVisible: spec.crewVisible,
         internalOnly: spec.internalOnly ?? false,
-      });
     });
+    await Promise.all([
+      store.insertMany(agent, "deckSections", sections.filter(({ spec }) => spec.source === "ai").map(sectionRow)),
+      store.insertMany(actor, "deckSections", sections.filter(({ spec }) => spec.source !== "ai").map(sectionRow)),
+    ]);
     await runAgent("deck", actor, {
       trigger: "event",
       inputRef: `decks/${deck.id}`,

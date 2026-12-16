@@ -41,6 +41,8 @@ export interface HubStore {
   list<N extends TableName>(viewer: Viewer, table: N): Promise<Row<N>[]>;
   get<N extends TableName>(viewer: Viewer, table: N, id: string): Promise<Row<N> | null>;
   insert<N extends TableName>(actor: Actor, table: N, values: NewRow<N>): Promise<Row<N>>;
+  /** Several rows of one table in one go (one round trip on Supabase), same rules as insert. */
+  insertMany<N extends TableName>(actor: Actor, table: N, values: NewRow<N>[]): Promise<Row<N>[]>;
   update<N extends TableName>(actor: Actor, table: N, id: string, patch: Patch<N>): Promise<Row<N>>;
   remove<N extends TableName>(actor: Actor, table: N, id: string): Promise<void>;
   /** Restores the starting records (Admin → Workspace). Leadership only. */

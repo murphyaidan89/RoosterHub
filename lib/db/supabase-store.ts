@@ -65,6 +65,15 @@ export function createSupabaseStore(): HubStore {
       return fromDb(table, data);
     },
 
+    async insertMany(actor, table, values) {
+      if (!values.length) return [];
+      const supabase = await client();
+      const payload = values.map((row) => toDb(table, { ...(row as object), actorType: actor.type }));
+      const { data, error } = await supabase.from(sqlTableName(table)).insert(payload).select("*");
+      if (error) throw error.code === "42501" ? new PermissionError() : new Error(error.message);
+      return (data ?? []).map((row) => fromDb(table, row));
+    },
+
     async update(actor, table, id, patch) {
       const supabase = await client();
       const payload = toDb(table, { ...(patch as object), actorType: actor.type });

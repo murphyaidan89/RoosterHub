@@ -46,6 +46,11 @@ export function withMondayMirror(store: HubStore, adapter: () => MondayAdapter =
       schedule(actor, table, row as Row<TableName>, null);
       return row;
     },
+    async insertMany(actor, table, values) {
+      const rows = await store.insertMany(actor, table, values);
+      for (const row of rows) schedule(actor, table, row as Row<TableName>, null);
+      return rows;
+    },
     async update(actor, table, id, patch) {
       const row = await store.update(actor, table, id, patch);
       schedule(actor, table, row as Row<TableName>, patch as Record<string, unknown>);
