@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { draftDeckSections } from "@/agents/deck/draft";
@@ -33,6 +34,28 @@ const projectSchema = z.object({
   backupDate: isoDate.nullable(),
   outdoor: z.boolean(),
   summary: z.string().trim().max(2000).nullable(),
+  /** Leadership only: the agreed budget in the client's currency (whole units). Empty uses the package price. */
+  budget: z.number().min(0).max(10_000_000).nullable().optional(),
+  /** The client's contact for this project; added to the client's contacts. */
+  contact: z
+    .object({
+      name: z.string().trim().max(120),
+      email: z.union([z.literal(""), z.string().trim().email("Check the contact's email")]),
+      phone: z.string().trim().max(40),
+    })
+    .nullable()
+    .optional(),
+  /** The deliverables ticked on the form. Missing means "everything in the package". */
+  deliverables: z
+    .array(z.object({ title: z.string().trim().min(1).max(200), platform: z.string().trim().max(60), aspect: z.string().trim().max(20), durationSec: z.number().int().min(0).max(36000) }))
+    .max(100)
+    .nullable()
+    .optional(),
+  /** Docs, references, decks, assets: links only, nothing is uploaded. */
+  links: z
+    .array(z.object({ label: z.string().trim().max(200), url: z.string().trim().url("Each link needs a full web address (https://…)"), kind: z.string().trim().max(40) }))
+    .max(50)
+    .optional(),
 });
 
 export type NewProjectInput = z.input<typeof projectSchema>;
@@ -104,8 +127,9 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       windLimitMph: data.template === "golf" ? 20 : 25,
     });
 
+    // The rows below don't depend on each other, so they're saved side by side.
     // Tasks from the template, dated around the first shoot day.
-    await store.insertMany(
+    const savingTasks = store.insertMany(
       actor,
       "tasks",
       tasksForTemplate(data.template).map((task) => {
@@ -130,7 +154,7 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
     );
 
     // Shoot days.
-    await store.insertMany(
+    const savingShootDays = store.insertMany(
       actor,
       "shootDays",
       dates.map((date, index) => ({
@@ -162,7 +186,7 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
     // The producer is booked on the resource planner for each shoot day.
     const producerId = data.producerId ?? user.id;
     const producer = (await store.list(actor.viewer, "profiles")).find((row) => row.id === producerId);
-    await store.insertMany(
+    const savingAssignments = store.insertMany(
       actor,
       "assignments",
       dates.map((date) => ({
@@ -179,8 +203,10 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
 
     // Deliverables from the package.
     const lastDay = dates[dates.length - 1];
-    const deliverableRows = (pack?.deliverables ?? []).flatMap((item) => Array.from({ length: item.count }, (_, i) => ({ item, i })));
-    await store.insertMany(
+    const deliverableRows = data.deliverables
+      ? data.deliverables.map((item) => ({ item: { ...item, platform: item.platform || "Instagram", aspect: item.aspect || "9:16", count: 1 }, i: 0 }))
+      : (pack?.deliverables ?? []).flatMap((item) => Array.from({ length: item.count }, (_, i) => ({ item, i })));
+    const savingDeliverables = store.insertMany(
       actor,
       "deliverables",
       deliverableRows.map(({ item, i }) => ({
@@ -203,6 +229,9 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         fileUrl: null,
       })),
     );
+
+    // Errors surface at the Promise.all below; this stops an early one being reported as unhandled.
+    for (const saving of [savingTasks, savingShootDays, savingAssignments, savingDeliverables]) saving.catch(() => undefined);
 
     // Deck, with the AI sections drafted from what we know so far.
     const deck = await store.insert(actor, "decks", {
@@ -248,19 +277,21 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       store.insertMany(agent, "deckSections", sections.filter(({ spec }) => spec.source === "ai").map(sectionRow)),
       store.insertMany(actor, "deckSections", sections.filter(({ spec }) => spec.source !== "ai").map(sectionRow)),
     ]);
-    await runAgent("deck", actor, {
+    // The agent run is only logged; it runs after the reply so creating isn't held up by the model.
+    after(() => runAgent("deck", actor, {
       trigger: "event",
       inputRef: `decks/${deck.id}`,
       prompt: `First draft of the ${project.name} deck.`,
       draft: () => ({
         summary: `First draft of the ${project.name} deck from the template.`,
       }),
-    });
+    }));
 
     // Money: Leadership only.
     if (user.role === "leadership") {
       const price = pack ? (await store.list(actor.viewer, "packagePrices")).find((row) => row.packageId === pack.id)?.price : undefined;
-      const budget = price ?? { amountCents: 0, currency: client.currency };
+      const budget =
+        data.budget != null ? { amountCents: Math.round(data.budget * 100), currency: client.currency } : (price ?? { amountCents: 0, currency: client.currency });
       await store.insert(actor, "projectFinancials", {
         projectId: project.id,
         budget,
@@ -298,6 +329,34 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       }
     }
 
+    // The client's contact, unless they're already on file.
+    const contact = data.contact;
+    if (contact && (contact.name || contact.email || contact.phone)) {
+      const existing = (await store.list(actor.viewer, "contacts")).find(
+        (row) => row.clientId === client.id && ((contact.email && row.email?.toLowerCase() === contact.email.toLowerCase()) || (contact.name && row.name === contact.name)),
+      );
+      if (existing) {
+        await store.update(actor, "contacts", existing.id, { email: contact.email || existing.email, phone: contact.phone || existing.phone });
+      } else {
+        await store.insert(actor, "contacts", {
+          name: contact.name || contact.email || "Client contact",
+          clientId: client.id,
+          company: client.name,
+          jobTitle: null,
+          email: contact.email || null,
+          phone: contact.phone || null,
+          kind: "client",
+        });
+      }
+    }
+
+    const savingLinks = store.insertMany(
+      actor,
+      "projectLinks",
+      (data.links ?? []).map((link) => ({ projectId: project.id, label: link.label || link.url, url: link.url, kind: link.kind || "other" })),
+    );
+
+    await Promise.all([savingTasks, savingShootDays, savingAssignments, savingDeliverables, savingLinks]);
     revalidatePath("/", "layout");
     return { ok: true, message: "Project created.", id: project.id };
   } catch (error) {

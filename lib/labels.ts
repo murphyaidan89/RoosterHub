@@ -189,6 +189,14 @@ export const OPTIONS = {
     ["hospitality", "Hospitality"],
     ["sports", "Sports"],
   ]),
+  linkKind: opts([
+    ["doc", "Doc", "info"],
+    ["reference", "Reference", "accent"],
+    ["deck", "Deck", "warn"],
+    ["asset", "Asset", "good"],
+    ["folder", "Folder", "neutral"],
+    ["other", "Other", "neutral"],
+  ]),
   contactKind: opts([
     ["client", "Client"],
     ["venue", "Venue"],
@@ -327,6 +335,7 @@ export const EXTENDABLE_SETS = [
   "editStage",
   "clientKind",
   "contactKind",
+  "linkKind",
   "supplierKind",
   "knowledgeKind",
   "equipmentCategory",

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { optionLabel } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
+import { safeUrl } from "@/lib/utils";
 import type { Currency } from "@/lib/money";
 import { Avatar } from "@/components/ui/avatar";
 import { createdLabel } from "./created-labels";
@@ -92,7 +93,7 @@ export function Cell({ field, value }: { field: FieldDef; value: unknown }) {
       );
     case "url":
       return (
-        <a href={String(value)} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="text-info underline-offset-2 hover:underline">
+        <a href={safeUrl(value)} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="text-info underline-offset-2 hover:underline">
           Open link
         </a>
       );
