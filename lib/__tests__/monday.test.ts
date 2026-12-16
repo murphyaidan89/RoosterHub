@@ -6,6 +6,7 @@ import { buildMondayDemo, createMockMonday, hubTaskStatus, MONDAY_PROJECTS_BOARD
 import { createLiveMonday, MONDAY_API_VERSION, MondayError } from "@/integrations/monday/live";
 import { buildSeed } from "@/lib/db/seed";
 import type { Project, Task } from "@/lib/db/types";
+import { boardKind, type MondayItem } from "@/integrations/monday/types";
 import { describePlan, planSync, type SyncPlan } from "@/lib/monday/sync";
 
 const NOW = new Date("2026-12-07T10:00:00Z");
@@ -38,6 +39,44 @@ describe("Monday demo boards", () => {
   });
 });
 
+/** Applies a plan to plain arrays, the way lib/monday/run.ts applies it to the store. */
+function apply(plan: SyncPlan, projects: Project[], tasks: Task[]) {
+  const p: Project[] = projects.map((row) => ({
+    ...row,
+    mondayId: plan.linkProjects.find((link) => link.projectId === row.id)?.mondayId ?? row.mondayId,
+    ...plan.updateProjects.find((change) => change.id === row.id)?.patch,
+  }));
+  for (const project of plan.newProjects) {
+    p.push({ ...projects[0], id: `new-${project.key}`, name: project.name, mondayId: project.key, clientId: "cl-new", producerId: project.producerId, stage: project.stage, health: project.health, startDate: project.startDate, endDate: project.endDate, nextMilestone: project.nextMilestone });
+  }
+  const t: Task[] = tasks.map((row) => ({
+    ...row,
+    mondayId: plan.linkTasks.find((link) => link.taskId === row.id)?.mondayId ?? row.mondayId,
+    ...plan.updateTasks.find((change) => change.id === row.id)?.patch,
+  }));
+  for (const task of plan.newTasks) {
+    t.push({
+      ...tasks[0],
+      id: `new-${task.mondayId}`,
+      title: task.title,
+      projectId: task.projectId ?? `new-${task.projectKey}`,
+      parentId: task.parentMondayId ? `new-${task.parentMondayId}` : null,
+      status: task.status,
+      phase: task.phase,
+      priority: task.priority,
+      start: task.start,
+      due: task.due,
+      assigneeId: task.assigneeId,
+      mondayId: task.mondayId,
+      dependsOn: null,
+      notes: null,
+      lastConfirmedAt: null,
+      snoozedUntil: null,
+    });
+  }
+  return { projects: p, tasks: t };
+}
+
 describe("Sync from Monday", () => {
   async function planFor(projects: Project[], tasks: Task[]) {
     const seed = buildSeed(NOW);
@@ -45,21 +84,6 @@ describe("Sync from Monday", () => {
     const boards = await monday.boards();
     const items = (await Promise.all(boards.map((board) => monday.items(board.id)))).flat();
     return planSync({ boards, items, projects, tasks, people: seed.profiles });
-  }
-
-  function apply(plan: SyncPlan, projects: Project[], tasks: Task[]) {
-    const p = projects.map((row) => ({
-      ...row,
-      mondayId: plan.linkProjects.find((link) => link.projectId === row.id)?.mondayId ?? row.mondayId,
-      ...plan.updateProjects.find((change) => change.id === row.id)?.patch,
-    }));
-    const t = tasks.map((row) => ({
-      ...row,
-      mondayId: plan.linkTasks.find((link) => link.taskId === row.id)?.mondayId ?? row.mondayId,
-      ...plan.updateTasks.find((change) => change.id === row.id)?.patch,
-    }));
-    for (const task of plan.newTasks) t.push({ ...t[0], id: `new-${task.mondayId}`, ...task, start: null, parentId: null, dependsOn: null, notes: null, lastConfirmedAt: null, snoozedUntil: null });
-    return { projects: p, tasks: t };
   }
 
   it("links every project and task, takes Monday's status, and adds Monday-only tasks", async () => {
@@ -89,7 +113,7 @@ describe("Sync from Monday", () => {
     expect(describePlan(second)).toBe("Everything already matches Monday.");
   });
 
-  it("lists items whose project isn't in the hub instead of guessing", () => {
+  it("adds a project that's only in Monday, and lists tasks whose project it can't find", () => {
     const plan = planSync({
       boards: [{ id: "1", name: "Old projects", kind: "projects", items: 1, url: null, updatedAt: null }],
       items: [{ id: "9", boardId: "1", name: "Somebody else's job", group: null, url: null, updatedAt: null, columns: {} }],
@@ -97,7 +121,15 @@ describe("Sync from Monday", () => {
       tasks: [],
       people: [],
     });
-    expect(plan.unmatched).toEqual([{ board: "Old projects", item: "Somebody else's job" }]);
+    expect(plan.newProjects).toEqual([expect.objectContaining({ key: "9", name: "Somebody else's job", clientName: null })]);
+    const orphan = planSync({
+      boards: [{ id: "2", name: "Team tasks", kind: "tasks", items: 1, url: null, updatedAt: null }],
+      items: [{ id: "8", boardId: "2", name: "Tidy the edit suite", group: "Nobody knows", url: null, updatedAt: null, columns: {} }],
+      projects: [],
+      tasks: [],
+      people: [],
+    });
+    expect(orphan.unmatched).toEqual([{ board: "Team tasks", item: "Tidy the edit suite" }]);
   });
 });
 
@@ -305,5 +337,64 @@ describe("Monday webhook endpoint", () => {
     const deleted = await call(webhookKey("token-a")!, { event: { type: "delete_pulse", pulseId: 5 } });
     expect(await deleted.json()).toEqual({ ok: true, ignored: true });
     vi.unstubAllEnvs();
+  });
+});
+
+describe("Every Monday board comes in, whatever it's called", () => {
+  const seed = buildSeed(NOW);
+  const item = (over: Partial<MondayItem> & { id: string; boardId: string; name: string }): MondayItem => ({ group: null, url: null, updatedAt: null, columns: {}, types: {}, parentId: null, ...over });
+
+  it("works out how each board comes in from its name", () => {
+    expect(boardKind("Rooster · Projects")).toBe("projects");
+    expect(boardKind("Client jobs 2027")).toBe("projects");
+    expect(boardKind("Production schedule")).toBe("projects");
+    expect(boardKind("Marketing calendar")).toBe("project");
+    expect(boardKind("Team to-dos")).toBe("tasks");
+    expect(boardKind("Office move")).toBe("project");
+    expect(boardKind("Subitems of Client jobs")).toBe("other");
+  });
+
+  it("a board with any other name becomes one project; items are tasks and subitems are subtasks", () => {
+    const boards = [{ id: "77", name: "Office move", kind: "project" as const, items: 2, url: null, updatedAt: null }];
+    const items = [
+      item({ id: "1", boardId: "77", name: "Book removal van", columns: { state: "Working on it", "go-live": "2026-12-20", who: "Cian Doyle" }, types: { state: "status", "go-live": "date", who: "people" } }),
+      item({ id: "2", boardId: "77", name: "Pack the kit room", parentId: "1", columns: { state: "Done" }, types: { state: "status" } }),
+    ];
+    const plan = planSync({ boards, items, projects: seed.projects, tasks: seed.tasks, people: seed.profiles, today: "2026-12-07" });
+    expect(plan.newProjects).toEqual([expect.objectContaining({ key: "board:77", name: "Office move", clientName: null, startDate: "2026-12-20", endDate: "2026-12-20" })]);
+    expect(plan.newTasks).toEqual([
+      expect.objectContaining({ mondayId: "1", projectKey: "board:77", parentMondayId: null, status: "in_progress", due: "2026-12-20", assigneeId: seed.profiles.find((row) => row.fullName === "Cian Doyle")!.id }),
+      expect.objectContaining({ mondayId: "2", projectKey: "board:77", parentMondayId: "1", status: "done" }),
+    ]);
+
+    const after = apply(plan, seed.projects, seed.tasks);
+    const again = planSync({ boards, items, projects: after.projects, tasks: after.tasks, people: seed.profiles, today: "2026-12-07" });
+    expect(describePlan(again)).toBe("Everything already matches Monday.");
+  });
+
+  it("a jobs board brings each item in as a project with its client, producer and dates; subitems are its tasks", () => {
+    const boards = [{ id: "88", name: "Client jobs", kind: "projects" as const, items: 1, url: null, updatedAt: null }];
+    const items = [
+      item({ id: "10", boardId: "88", name: "Seaview Hotel launch reel", columns: { client: "Seaview Hotel", lead: "Sinéad Walsh", dates: "2027-01-10 - 2027-02-01" }, types: { client: "text", lead: "people", dates: "timeline" } }),
+      item({ id: "11", boardId: "88", name: "Recce the terrace", parentId: "10", columns: { status: "Stuck" }, types: { status: "status" } }),
+    ];
+    const plan = planSync({ boards, items, projects: seed.projects, tasks: seed.tasks, people: seed.profiles });
+    expect(plan.newProjects).toEqual([
+      expect.objectContaining({ key: "10", name: "Seaview Hotel launch reel", clientName: "Seaview Hotel", producerId: seed.profiles.find((row) => row.fullName === "Sinéad Walsh")!.id, startDate: "2027-01-10", endDate: "2027-02-01" }),
+    ]);
+    expect(plan.newTasks).toEqual([expect.objectContaining({ mondayId: "11", projectKey: "10", parentMondayId: null, status: "blocked" })]);
+  });
+
+  it("a webhook for one subitem finds its project through the parent", () => {
+    const projects = seed.projects.map((row) => (row.id === "pr-ballyfane" ? { ...row, mondayId: "10" } : row));
+    const plan = planSync({
+      boards: [{ id: "88", name: "Client jobs", kind: "projects", items: 0, url: null, updatedAt: null }],
+      items: [item({ id: "12", boardId: "88", name: "Order drone batteries", parentId: "10" })],
+      projects,
+      tasks: seed.tasks,
+      people: seed.profiles,
+    });
+    expect(plan.newProjects).toEqual([]);
+    expect(plan.newTasks).toEqual([expect.objectContaining({ mondayId: "12", projectId: "pr-ballyfane" })]);
   });
 });

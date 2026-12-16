@@ -76,6 +76,7 @@ export async function pushToMonday(store: HubStore, monday: MondayAdapter, actor
   if (table === "projects") {
     const project = projects.find((row) => row.id === id);
     if (!project?.mondayId) return; // Projects are added to Monday by the team, not the hub.
+    if (project.mondayId.startsWith("board:")) return; // A whole board: nothing to write on it.
     await monday.updateItem(project.mondayId, projectValues(project, people), project.name);
     return;
   }
@@ -87,10 +88,18 @@ export async function pushToMonday(store: HubStore, monday: MondayAdapter, actor
     await monday.updateItem(task.mondayId, taskValues(task, people, project?.name ?? ""), task.title);
     return;
   }
-  // A new task on a project that's on Monday goes onto the tasks board, in the project's group.
+  // A new task on a project that's on Monday goes where that project's tasks live:
+  // under its parent task, on the project's own board, on the tasks board in the
+  // project's group, or as a subitem of the project item.
   if (!project?.mondayId) return;
-  const board = (await monday.boards()).find((row) => row.kind === "tasks");
-  if (!board) return;
-  const created = await monday.createItem(board.id, project.name, task.title, taskValues(task, people, project.name));
-  if (created.id) await store.systemUpdate(viaMonday(actor), "tasks", task.id, { mondayId: created.id });
+  const values = taskValues(task, people, project.name);
+  const parent = task.parentId ? (await store.systemList("tasks")).find((row) => row.id === task.parentId) : null;
+  let created: { id: string } | null = null;
+  if (parent?.mondayId) created = await monday.createSubitem(parent.mondayId, task.title, values);
+  else if (project.mondayId.startsWith("board:")) created = await monday.createItem(project.mondayId.slice("board:".length), null, task.title, values);
+  else {
+    const board = (await monday.boards()).find((row) => row.kind === "tasks");
+    created = board ? await monday.createItem(board.id, project.name, task.title, values) : await monday.createSubitem(project.mondayId, task.title, values);
+  }
+  if (created?.id) await store.systemUpdate(viaMonday(actor), "tasks", task.id, { mondayId: created.id });
 }

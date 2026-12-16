@@ -31,7 +31,7 @@ export async function syncFromMonday(): Promise<Result> {
     actor = await leader();
     const monday = getMondayAdapter();
     const plan = await syncAllFromMonday(actor, monday);
-    if (!plan) return { ok: true, message: "No project or task boards found in Monday. Board names need the word \"Projects\" or \"Tasks\"." };
+    if (!plan) return { ok: true, message: "No boards found in this Monday account yet." };
     revalidatePath("/", "layout");
     return { ok: true, message: `${monday.live ? "Synced from Monday.com" : "Synced from the built-in Monday boards"}: ${describePlan(plan)}` };
   } catch (error) {
@@ -77,7 +77,7 @@ export async function enableMondayAutoSync(): Promise<Result> {
     const proto = list.get("x-forwarded-proto") ?? "https";
     const result = await turnOnAutoSync(`${proto}://${host}`, monday);
     revalidatePath("/admin", "layout");
-    if (result.length === 0) return { ok: false, error: "No project or task boards in Monday yet. Add the Rooster boards first." };
+    if (result.length === 0) return { ok: false, error: "No boards in Monday yet." };
     const added = result.reduce((sum, row) => sum + row.added, 0);
     return { ok: true, message: added ? `Automatic updates are on for ${result.map((row) => row.board).join(" and ")}. Changes in Monday now reach the hub within seconds.` : "Automatic updates were already on." };
   } catch (error) {
