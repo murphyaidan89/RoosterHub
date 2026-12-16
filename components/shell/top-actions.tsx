@@ -43,7 +43,7 @@ export function QuickAdd() {
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>Create</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => router.push("/projects/new")}>
-            <Folder /> Project
+            <Folder /> New Project
           </DropdownMenuItem>
           {items.map(({ kind, label, icon: Icon }) => (
             <DropdownMenuItem key={kind} onSelect={() => setOpen(kind)}>

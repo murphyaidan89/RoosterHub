@@ -107,5 +107,28 @@ export async function runDaily(now = new Date()) {
     }
   }
 
+  // 7. Scheduled report agents: Growth on Mondays, Task accuracy on Mondays and Fridays.
+  // They only write a report for Leadership; they never message anyone or change a task.
+  const due = [...(weekday === 1 ? ["growth"] : []), ...(weekday === 1 || weekday === 5 ? ["task-accuracy"] : [])];
+  if (due.length) {
+    const { runAgentNow } = await import("@/lib/ai/run-now");
+    const leaders = (await store.systemList("profiles")).filter((row) => row.role === "leadership" && row.active);
+    for (const agentId of due) {
+      try {
+        const result = await runAgentNow(agentId, actor, "", "schedule");
+        if (!result.ok) {
+          log.push(`${agentId} skipped: ${result.error}`);
+          continue;
+        }
+        for (const leader of leaders) {
+          await store.systemInsert(actor, "notifications", { userId: leader.id, kind: "agent", title: agentId === "growth" ? "Growth ideas for this week" : "Tasks that look out of date", body: result.text.slice(0, 600), href: "/admin?tab=runs", readAt: null, aiGenerated: true });
+        }
+        log.push(`${agentId} report`);
+      } catch (error) {
+        log.push(`${agentId} failed: ${error instanceof Error ? error.message : "unknown"}`);
+      }
+    }
+  }
+
   return log;
 }

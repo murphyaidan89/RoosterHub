@@ -1259,6 +1259,27 @@ create table public."agent_settings" (
 );
 comment on table public."agent_settings" is 'Agent setting';
 
+create table public."custom_agents" (
+  id text primary key default gen_random_uuid()::text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  updated_by uuid,
+  actor_type public.actor_type not null default 'person',
+  "agent_key" text not null,
+  "name" text not null,
+  "purpose" text not null,
+  "prompt" text not null,
+  "model" text not null,
+  "level" integer not null,
+  "tools" text[] not null,
+  "touches_money_or_messages" boolean not null,
+  "monthly_budget_cents" bigint not null,
+  "monthly_budget_currency" text not null,
+  "owner" text not null
+);
+comment on table public."custom_agents" is 'Custom agent';
+
 create table public."approvals" (
   id text primary key default gen_random_uuid()::text,
   created_at timestamptz not null default now(),
@@ -1965,6 +1986,9 @@ create trigger agent_runs_activity after insert or update or delete on public."a
 create trigger agent_settings_audit before insert or update on public."agent_settings" for each row execute function public.set_audit_columns();
 create trigger agent_settings_guard before update on public."agent_settings" for each row execute function public.guard_columns('', '');
 create trigger agent_settings_activity after insert or update or delete on public."agent_settings" for each row execute function public.log_activity('agentSettings', 'Agent setting', 'agent');
+create trigger custom_agents_audit before insert or update on public."custom_agents" for each row execute function public.set_audit_columns();
+create trigger custom_agents_guard before update on public."custom_agents" for each row execute function public.guard_columns('', '');
+create trigger custom_agents_activity after insert or update or delete on public."custom_agents" for each row execute function public.log_activity('customAgents', 'Custom agent', 'name');
 create trigger approvals_audit before insert or update on public."approvals" for each row execute function public.set_audit_columns();
 create trigger approvals_guard before update on public."approvals" for each row execute function public.guard_columns('', '');
 create trigger approvals_activity after insert or update or delete on public."approvals" for each row execute function public.log_activity('approvals', 'Approval', 'title');
@@ -2499,6 +2523,15 @@ revoke all on public."agent_settings" from anon;
 grant select, insert, update, delete on public."agent_settings" to authenticated;
 grant all on public."agent_settings" to service_role;
 
+alter table public."custom_agents" enable row level security;
+create policy "custom_agents: read" on public."custom_agents" for select to authenticated using (public.is_leadership());
+create policy "custom_agents: add" on public."custom_agents" for insert to authenticated with check (public.is_leadership());
+create policy "custom_agents: change" on public."custom_agents" for update to authenticated using (public.is_leadership()) with check (public.is_leadership());
+create policy "custom_agents: remove" on public."custom_agents" for delete to authenticated using (public.is_leadership());
+revoke all on public."custom_agents" from anon;
+grant select, insert, update, delete on public."custom_agents" to authenticated;
+grant all on public."custom_agents" to service_role;
+
 alter table public."approvals" enable row level security;
 create policy "approvals: read" on public."approvals" for select to authenticated using (public.is_leadership() or (public.is_staff() and audience = 'staff'));
 create policy "approvals: add" on public."approvals" for insert to authenticated with check (public.is_leadership() or (public.is_staff() and audience = 'staff'));
@@ -2517,13 +2550,13 @@ grant select, insert, update, delete on public."notifications" to authenticated;
 grant all on public."notifications" to service_role;
 
 alter table public."activity_log" enable row level security;
-create policy "activity_log: read" on public."activity_log" for select to authenticated using (public.is_leadership() or (public.is_staff() and record_table not in ('staffRates', 'leads', 'estimateLines', 'rateCard', 'packagePrices', 'caseStudies', 'pitches', 'projectFinancials', 'budgetLines', 'crewRates', 'billingMilestones', 'purchaseOrders', 'usageBuyouts', 'contracts', 'clientFeedback', 'agentRuns', 'agentSettings', 'backups', 'integrations', 'restoreTests')));
+create policy "activity_log: read" on public."activity_log" for select to authenticated using (public.is_leadership() or (public.is_staff() and record_table not in ('staffRates', 'leads', 'estimateLines', 'rateCard', 'packagePrices', 'caseStudies', 'pitches', 'projectFinancials', 'budgetLines', 'crewRates', 'billingMilestones', 'purchaseOrders', 'usageBuyouts', 'contracts', 'clientFeedback', 'agentRuns', 'agentSettings', 'customAgents', 'backups', 'integrations', 'restoreTests')));
 revoke all on public."activity_log" from anon;
 grant select on public."activity_log" to authenticated;
 grant all on public."activity_log" to service_role;
 
 alter table public."comments" enable row level security;
-create policy "comments: read" on public."comments" for select to authenticated using (public.is_leadership() or (public.is_staff() and record_table not in ('staffRates', 'leads', 'estimateLines', 'rateCard', 'packagePrices', 'caseStudies', 'pitches', 'projectFinancials', 'budgetLines', 'crewRates', 'billingMilestones', 'purchaseOrders', 'usageBuyouts', 'contracts', 'clientFeedback', 'agentRuns', 'agentSettings', 'backups', 'integrations', 'restoreTests', 'invoices')) or (public.is_client() and audience = 'client' and project_id is not null and public.can_see_project(project_id)));
+create policy "comments: read" on public."comments" for select to authenticated using (public.is_leadership() or (public.is_staff() and record_table not in ('staffRates', 'leads', 'estimateLines', 'rateCard', 'packagePrices', 'caseStudies', 'pitches', 'projectFinancials', 'budgetLines', 'crewRates', 'billingMilestones', 'purchaseOrders', 'usageBuyouts', 'contracts', 'clientFeedback', 'agentRuns', 'agentSettings', 'customAgents', 'backups', 'integrations', 'restoreTests', 'invoices')) or (public.is_client() and audience = 'client' and project_id is not null and public.can_see_project(project_id)));
 create policy "comments: add" on public."comments" for insert to authenticated with check (public.is_staff() or (public.is_client() and audience = 'client' and public.can_see_project(project_id)));
 create policy "comments: change" on public."comments" for update to authenticated using (public.is_staff() and (author_id = auth.uid() or public.is_leadership())) with check (public.is_staff() and (author_id = auth.uid() or public.is_leadership()));
 create policy "comments: remove" on public."comments" for delete to authenticated using (public.is_staff() and (author_id = auth.uid() or public.is_leadership()));
@@ -2594,7 +2627,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  tables text[] := array['staff_rates', 'clients', 'contacts', 'leads', 'estimates', 'estimate_lines', 'rate_card', 'packages', 'package_prices', 'case_studies', 'pitches', 'projects', 'project_financials', 'budget_lines', 'tasks', 'check_ins', 'briefs', 'decks', 'deck_sections', 'shots', 'locations', 'shoot_days', 'weather_checks', 'call_sheets', 'call_sheet_confirmations', 'offload_logs', 'incidents', 'equipment', 'kit_bookings', 'crew', 'crew_rates', 'crew_availability', 'crew_bookings', 'crew_searches', 'crew_search_results', 'suppliers', 'deliverables', 'review_rounds', 'review_comments', 'footage_clips', 'licences', 'invoices', 'billing_milestones', 'freelancer_invoices', 'purchase_orders', 'expenses', 'usage_buyouts', 'contracts', 'client_feedback', 'time_entries', 'leave', 'assignments', 'knowledge_docs', 'email_threads', 'agent_runs', 'agent_settings', 'approvals', 'notifications', 'activity_log', 'comments', 'saved_views', 'custom_options', 'backups', 'integrations', 'restore_tests'];
+  tables text[] := array['staff_rates', 'clients', 'contacts', 'leads', 'estimates', 'estimate_lines', 'rate_card', 'packages', 'package_prices', 'case_studies', 'pitches', 'projects', 'project_financials', 'budget_lines', 'tasks', 'check_ins', 'briefs', 'decks', 'deck_sections', 'shots', 'locations', 'shoot_days', 'weather_checks', 'call_sheets', 'call_sheet_confirmations', 'offload_logs', 'incidents', 'equipment', 'kit_bookings', 'crew', 'crew_rates', 'crew_availability', 'crew_bookings', 'crew_searches', 'crew_search_results', 'suppliers', 'deliverables', 'review_rounds', 'review_comments', 'footage_clips', 'licences', 'invoices', 'billing_milestones', 'freelancer_invoices', 'purchase_orders', 'expenses', 'usage_buyouts', 'contracts', 'client_feedback', 'time_entries', 'leave', 'assignments', 'knowledge_docs', 'email_threads', 'agent_runs', 'agent_settings', 'custom_agents', 'approvals', 'notifications', 'activity_log', 'comments', 'saved_views', 'custom_options', 'backups', 'integrations', 'restore_tests'];
   tbl text;
 begin
   set constraints all deferred;

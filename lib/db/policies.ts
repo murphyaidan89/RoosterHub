@@ -62,6 +62,7 @@ export const LEADERSHIP_TABLES = new Set<TableName>([
   "clientFeedback",
   "agentRuns",
   "agentSettings",
+  "customAgents",
   "backups",
   "integrations",
   "restoreTests",

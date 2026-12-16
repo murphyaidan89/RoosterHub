@@ -16,7 +16,9 @@ export async function runBackup(actor: Actor, kind: "weekly" | "manual") {
   const dump: Record<string, unknown[]> = {};
   let rows = 0;
   for (const table of TABLE_NAMES) {
-    const data = await store.systemList(table);
+    // A table added after the database was set up (its patch not run yet) is skipped, not fatal.
+    const data = await store.systemList(table).catch(() => null);
+    if (!data) continue;
     dump[table] = data;
     rows += data.length;
   }

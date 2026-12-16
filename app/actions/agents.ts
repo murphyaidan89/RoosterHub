@@ -804,4 +804,22 @@ export async function runDigest(): Promise<Result> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Run now (Admin → Agents)                                            */
+/* ------------------------------------------------------------------ */
+
+export async function runAgentNowAction(agentId: string, instruction: string): Promise<{ ok: true; text: string; mock: boolean; sources: string[] } | { ok: false; error: string }> {
+  try {
+    const { user, actor } = await currentActor();
+    if (user.role !== "leadership") throw new PermissionError("Only Leadership & Ops can run agents from Admin.");
+    const text = z.string().trim().max(2000).parse(instruction ?? "");
+    const { runAgentNow } = await import("@/lib/ai/run-now");
+    const result = await runAgentNow(z.string().min(1).max(80).parse(agentId), actor, text);
+    revalidatePath("/admin", "layout");
+    return result;
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 export type { Actor };

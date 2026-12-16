@@ -46,6 +46,8 @@ select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000001');
 select pg_temp.assert((select count(*) from public.profiles) = 10, 'leadership sees everyone');
 select pg_temp.assert((select count(*) from public.project_financials) > 0, 'leadership sees budgets and margins');
 select pg_temp.assert((select count(*) from public.crew_rates) > 0, 'leadership sees crew day rates');
+insert into public.custom_agents (agent_key, name, purpose, prompt, model, level, tools, touches_money_or_messages, monthly_budget_cents, monthly_budget_currency, owner) values ('custom-test', 'Test agent', 'Tests', 'Do the test.', 'xai:grok-4', 1, '{hub.read}', false, 100, 'EUR', 'Leadership & Ops');
+select pg_temp.assert((select count(*) from public.custom_agents where agent_key = 'custom-test') = 1, 'leadership can add an AI agent');
 reset role;
 
 -- Employee: production side only -----------------------------------------
@@ -58,6 +60,8 @@ select pg_temp.assert((select count(*) from public.estimates) = 0, 'employee see
 select pg_temp.assert((select count(*) from public.estimate_lines) = 0, 'employee sees no estimate costs');
 select pg_temp.assert((select count(*) from public.project_financials) = 0, 'employee sees no budgets or margins');
 select pg_temp.assert((select count(*) from public.budget_lines) = 0, 'employee sees no budget lines');
+select pg_temp.assert(pg_temp.blocked($$insert into public.custom_agents (agent_key, name, purpose, prompt, model, level, tools, touches_money_or_messages, monthly_budget_cents, monthly_budget_currency, owner) values ('custom-x', 'X', 'x', 'x', 'xai:grok-4', 1, '{}', false, 100, 'EUR', 'x')$$), 'employee cannot add an AI agent');
+select pg_temp.assert((select count(*) from public.custom_agents) = 0, 'employee sees no AI agents');
 select pg_temp.assert((select count(*) from public.invoices) = 0, 'employee sees no invoices');
 select pg_temp.assert((select count(*) from public.leads) = 0, 'employee sees no sales pipeline');
 select pg_temp.assert((select count(*) from public.projects) = 12, 'employee sees every project');

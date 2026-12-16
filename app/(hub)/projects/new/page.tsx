@@ -4,7 +4,7 @@ import { PageBody, PageHeader } from "@/components/page/page-header";
 import { lookups, staffHub } from "@/lib/hub";
 import { NewProjectForm } from "./new-project-form";
 
-export const metadata: Metadata = { title: "New project" };
+export const metadata: Metadata = { title: "New Project" };
 
 export default async function NewProjectPage() {
   const hub = await staffHub();
@@ -13,7 +13,7 @@ export default async function NewProjectPage() {
   return (
     <PageBody>
       <PageHeader
-        title="New project"
+        title="New Project"
         crumbs={[{ label: "Projects", href: "/projects" }]}
         description="Pick a template and package and the hub sets up the task plan, shoot days, deliverables and a first draft of the deck."
       />

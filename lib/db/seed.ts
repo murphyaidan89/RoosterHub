@@ -928,6 +928,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     emailThreads: content.emailThreads,
     agentRuns,
     agentSettings,
+    customAgents: [],
     approvals,
     notifications,
     activityLog: content.activityLog,
