@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { CrewMap } from "@/components/crew/crew-map";
 import { CrewSearch } from "@/components/crew/crew-search";
 import { TableBlock } from "@/components/data/table-block";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
@@ -50,6 +51,26 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
     ["name", "role", "baseTown"],
   );
 
+  /** Crew pins (no rates) and shoot locations with their upcoming shoot days. */
+  async function crewMap() {
+    const [locations, shootDays] = await Promise.all([hub.load("locations"), hub.load("shootDays")]);
+    const real = (row: { lat: number; lng: number }) => row.lat !== 0 || row.lng !== 0;
+    const shoots = new Map<string, string[]>();
+    for (const day of shootDays.filter((row) => row.locationId && row.date >= today).sort((a, b) => a.date.localeCompare(b.date))) {
+      const label = `${names.projects[day.projectId] ?? "Shoot"} · ${day.date.split("-").reverse().join("/")}`;
+      shoots.set(day.locationId!, [...(shoots.get(day.locationId!) ?? []), label]);
+    }
+    return (
+      <CrewMap
+        crew={crew.filter(real).map((row) => ({ id: row.id, name: row.name, role: row.role, roles: row.roles, baseTown: row.baseTown, lat: row.lat, lng: row.lng, travelRadiusMiles: row.travelRadiusMiles }))}
+        locations={locations
+          .filter(real)
+          .map((row) => ({ id: row.id, name: row.name, address: row.address, lat: row.lat, lng: row.lng, shoots: shoots.get(row.id) ?? [] }))
+          .sort((a, b) => b.shoots.length - a.shoots.length || a.name.localeCompare(b.name))}
+      />
+    );
+  }
+
   return (
     <PageBody wide>
       <PageHeader title="Crew & talent" description="The freelance crew database, availability and holds, crew search by location, suppliers and contacts.">
@@ -58,6 +79,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
           active={tab}
           tabs={[
             { id: "database", label: "Crew", count: crew.length },
+            { id: "map", label: "Map" },
             { id: "search", label: "Find crew" },
             { id: "bookings", label: "Bookings & holds", count: holds.length },
             { id: "availability", label: "Availability" },
@@ -80,13 +102,15 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
           href="/crew/{id}"
           canCreate
           createLabel="Add crew member"
-          createDefaults={{ lat: 53.35, lng: -6.26, travelRadiusMiles: 60, docsStatus: "missing", source: "Added by the team", gdprConsent: false, kit: [], experience: [], roles: [] }}
+          createDefaults={{ lat: 0, lng: 0, travelRadiusMiles: 60, docsStatus: "missing", source: "Added by the team", gdprConsent: false, kit: [], experience: [], roles: [] }}
           presets={[
             { name: "By role", config: { groupBy: "role" } },
             { name: "Docs to chase", config: { filters: { docsStatus: "missing" } } },
           ]}
         />
       )}
+
+      {tab === "map" && (await crewMap())}
 
       {tab === "search" && <CrewSearch projectId={null} defaultCentre={null} dates={[]} searches={await loadSearches(hub, null)} />}
 
