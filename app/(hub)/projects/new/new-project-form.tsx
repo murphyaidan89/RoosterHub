@@ -2,10 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Plus, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 
 import { quickCreate } from "@/app/actions/options";
-import { createProject, searchPlaces } from "@/app/actions/projects";
+import { createProject } from "@/app/actions/projects";
+import { PlaceSearch, type Place } from "@/components/places/place-search";
+import { WeatherPreview } from "@/components/places/weather-preview";
 import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +19,6 @@ import { cn } from "@/lib/utils";
 
 type Option = { id: string; name: string };
 type Pack = { template: string; tier: string; name: string; positioning: string; shootDays: number; deliverables: number };
-type Place = { name: string; address: string; lat: number; lng: number };
 
 export function NewProjectForm({
   clients,
@@ -29,7 +30,7 @@ export function NewProjectForm({
 }: {
   clients: Option[];
   people: Option[];
-  locations: (Option & { address: string })[];
+  locations: (Option & { address: string; lat: number; lng: number })[];
   packages: Pack[];
   me: string;
   canAddClient: boolean;
@@ -42,10 +43,7 @@ export function NewProjectForm({
   const [template, setTemplate] = useState<ProjectTemplate>("golf");
   const [tier, setTier] = useState<Tier | "">("eagle");
   const [producerId, setProducerId] = useState(me);
-  const [locationId, setLocationId] = useState("");
-  const [query, setQuery] = useState("");
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [newPlace, setNewPlace] = useState<Place | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
   const [dates, setDates] = useState<string[]>([""]);
   const [backupDate, setBackupDate] = useState("");
   const [outdoor, setOutdoor] = useState(true);
@@ -53,10 +51,7 @@ export function NewProjectForm({
 
   const pack = packages.find((row) => row.template === template && row.tier === tier);
 
-  const find = () =>
-    start(async () => {
-      setPlaces(await searchPlaces(query));
-    });
+  const known: Place[] = locations.filter((row) => row.lat !== 0 || row.lng !== 0).map((row) => ({ id: row.id, name: row.name, address: row.address, lat: row.lat, lng: row.lng }));
 
   const submit = () =>
     start(async () => {
@@ -66,8 +61,8 @@ export function NewProjectForm({
         template,
         tier: tier || null,
         producerId: producerId || null,
-        locationId: locationId || null,
-        newPlace: locationId ? null : newPlace,
+        locationId: place?.id ?? null,
+        newPlace: place && !place.id ? { name: place.name, address: place.address, lat: place.lat, lng: place.lng } : null,
         shootDates: dates.filter(Boolean),
         backupDate: backupDate || null,
         outdoor,
@@ -157,41 +152,10 @@ export function NewProjectForm({
 
         <Card className="flex flex-col gap-4 p-5">
           <h2 className="text-sm font-semibold">3. Location</h2>
-          <Field label="A place we've filmed before">
-            <Combobox
-              aria-label="Location"
-              options={locations.map((row) => ({ value: row.id, label: row.name, hint: row.address.split(",").slice(-1)[0]?.trim() }))}
-              value={locationId || null}
-              onChange={(value) => {
-                setLocationId(value ?? "");
-                setNewPlace(null);
-              }}
-              placeholder="Somewhere new…"
-            />
+          <Field label="Where's the shoot?" hint="Start typing: places we've filmed before come first, then golf clubs, hotels, venues, towns and Eircodes.">
+            <PlaceSearch value={place} onChange={setPlace} known={known} ariaLabel="Location" mapHeight={220} />
           </Field>
-          {!locationId && (
-            <div className="flex flex-col gap-2">
-              <div className="flex gap-2">
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a town, club or venue" onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), find())} />
-                <Button type="button" variant="outline" onClick={find} disabled={pending}>
-                  <MapPin className="size-4" /> Search
-                </Button>
-              </div>
-              {places.length > 0 && (
-                <ul className="flex flex-col divide-y rounded-md border">
-                  {places.map((place) => (
-                    <li key={`${place.name}-${place.lat}`}>
-                      <button type="button" onClick={() => setNewPlace(place)} className={cn("flex w-full flex-col px-3 py-2 text-left text-sm hover:bg-accent", newPlace?.name === place.name && "bg-highlight-soft")}>
-                        <span className="font-medium">{place.name}</span>
-                        <span className="text-xs text-muted-foreground">{place.address}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {newPlace && <p className="text-sm">Using <strong>{newPlace.name}</strong>. Add parking and contacts on the location afterwards.</p>}
-            </div>
-          )}
+          {place && !place.id && <p className="text-xs text-muted-foreground">A new location. It&apos;s saved with the project; add parking and contacts on it afterwards.</p>}
         </Card>
 
         <Card className="flex flex-col gap-4 p-5">
@@ -214,6 +178,11 @@ export function NewProjectForm({
           <Field label="Backup date for day 1 (for weather)">
             <Input type="date" value={backupDate} onChange={(e) => setBackupDate(e.target.value)} />
           </Field>
+          <WeatherPreview
+            place={place}
+            dates={[...dates, backupDate]}
+            labels={Object.fromEntries([...dates.map((date, index) => [date, `Day ${index + 1}`]), ...(backupDate ? [[backupDate, "Backup"]] : [])])}
+          />
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={outdoor} onChange={(e) => setOutdoor(e.target.checked)} /> Mostly outdoors (weather checks on)
           </label>
@@ -232,7 +201,7 @@ export function NewProjectForm({
           </ul>
           {error && <p className="text-destructive" role="alert">{error}</p>}
           <Button onClick={submit} disabled={pending} data-testid="create-project">
-            {pending && <Loader2 className="size-4 animate-spin" />} Create project
+            {pending && <Loader2 className="size-4 animate-spin" />} {pending ? "Setting up the project…" : "Create project"}
           </Button>
         </Card>
       </aside>

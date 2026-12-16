@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MapPreview } from "@/components/places/map-preview";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 
@@ -184,6 +185,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <div className="flex flex-col gap-1 text-sm">
                   <span className="font-medium">{location.name}</span>
                   <span className="text-muted-foreground">{location.address}</span>
+                  <MapPreview place={location} height={180} links={false} className="mt-1" />
                   {location.parking && <span>Parking: {location.parking}</span>}
                   {location.contactName && (
                     <span>

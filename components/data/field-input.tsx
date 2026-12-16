@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { createOption, quickCreate } from "@/app/actions/options";
+import { PlaceSearch, type Place } from "@/components/places/place-search";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Checkbox, Textarea } from "@/components/ui/form";
@@ -66,6 +68,47 @@ export function useCreateFor(field: FieldDef, onError?: (message: string) => voi
   return { noun: "option" };
 }
 
+/** The text a place field keeps, and the other fields picking a place sets. */
+export function placePatch(field: FieldDef, place: Place): { text: string; also: Record<string, unknown> } {
+  const spec = field.place ?? { lat: "lat", lng: "lng" };
+  const text = spec.text === "name" ? place.name : place.address || place.name;
+  return { text, also: { [spec.lat]: place.lat, [spec.lng]: place.lng } };
+}
+
+/** A place field in a form: the saved text, or the place search to pick a new one. */
+function PlaceFieldInput({ field, value, onChange, onPatch, id }: { field: FieldDef; value: unknown; onChange: (value: unknown) => void; onPatch?: (patch: Record<string, unknown>) => void; id?: string }) {
+  const [picked, setPicked] = useState<Place | null>(null);
+  const [changing, setChanging] = useState(false);
+  const text = typeof value === "string" ? value : "";
+  if (text && !picked && !changing) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm">
+        <span className="min-w-0 truncate">{text}</span>
+        <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setChanging(true)}>
+          Change
+        </button>
+      </div>
+    );
+  }
+  return (
+    <PlaceSearch
+      id={id}
+      ariaLabel={field.label}
+      value={picked}
+      autoFocus={changing}
+      mapHeight={160}
+      onChange={(place) => {
+        setPicked(place);
+        setChanging(!place);
+        if (!place) return onChange("");
+        const { text: next, also } = placePatch(field, place);
+        onChange(next);
+        onPatch?.({ ...also, __placeName: place.name });
+      }}
+    />
+  );
+}
+
 /** One editable control per field type, shared by the drawer and form view. */
 export function FieldInput({
   field,
@@ -74,6 +117,7 @@ export function FieldInput({
   id,
   autoFocus,
   onError,
+  onPatch,
 }: {
   field: FieldDef;
   value: unknown;
@@ -81,9 +125,13 @@ export function FieldInput({
   id?: string;
   autoFocus?: boolean;
   onError?: (message: string) => void;
+  /** Other fields to set at the same time (a place sets its coordinates). `__placeName` is the picked place's name. */
+  onPatch?: (patch: Record<string, unknown>) => void;
 }) {
   const { onCreate, noun } = useCreateFor(field, onError);
   switch (field.type) {
+    case "place":
+      return <PlaceFieldInput field={field} value={value} onChange={onChange} onPatch={onPatch} id={id} />;
     case "select":
     case "ref":
       return (

@@ -2,16 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Loader2, Search, Sparkles } from "lucide-react";
+import { ExternalLink, Loader2, Sparkles } from "lucide-react";
 
 import { actOnSearchResult, runCrewSearch } from "@/app/actions/agents";
-import { searchPlaces } from "@/app/actions/projects";
 import { AiLabel } from "@/components/ai/ai-label";
 import { TonePill } from "@/components/data/pill";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { PlaceSearch } from "@/components/places/place-search";
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -55,9 +54,7 @@ export function CrewSearch({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [centre, setCentre] = useState(defaultCentre);
-  const [query, setQuery] = useState("");
-  const [places, setPlaces] = useState<{ name: string; lat: number; lng: number }[]>([]);
+  const [centre, setCentre] = useState(defaultCentre ? { address: "", ...defaultCentre } : null);
   const [roles, setRoles] = useState<string[]>(["Drone pilot"]);
   const [radius, setRadius] = useState(60);
   const [message, setMessage] = useState<string | null>(null);
@@ -83,28 +80,7 @@ export function CrewSearch({
         </div>
         <div className="grid gap-4 md:grid-cols-[1fr_10rem]">
           <Field label="Centre of the search">
-            {centre ? (
-              <div className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm">
-                {centre.name}
-                <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setCentre(null)}>
-                  Change
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <div className="flex gap-2">
-                  <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Town, club or venue" />
-                  <Button type="button" variant="outline" onClick={() => start(async () => setPlaces(await searchPlaces(query)))}>
-                    <Search className="size-4" />
-                  </Button>
-                </div>
-                {places.map((place) => (
-                  <button key={place.name} type="button" className="rounded-md border px-3 py-1.5 text-left text-sm hover:bg-accent" onClick={() => setCentre(place)}>
-                    {place.name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <PlaceSearch value={centre} onChange={setCentre} ariaLabel="Centre of the search" placeholder="Town, club, venue or postcode" mapHeight={160} />
           </Field>
           <Field label="Radius">
             <Select value={radius} onChange={(e) => setRadius(Number(e.target.value))}>

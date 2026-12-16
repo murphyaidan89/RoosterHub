@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MapPreview } from "@/components/places/map-preview";
 import { notFound } from "next/navigation";
 import { AlertTriangle, CloudRain, Sun, Wind } from "lucide-react";
 
@@ -317,6 +318,7 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
                 Edit location
               </Link>
             </div>
+            <MapPreview place={location} height={220} links={false} className="mt-3" />
           </Panel>
         )}
       </div>

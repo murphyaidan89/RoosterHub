@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { draftDeckSections } from "@/agents/deck/draft";
-import { getMapsAdapter, type Place } from "@/integrations/maps";
 import { runAgent } from "@/lib/ai/run";
 import { agentActorFor, currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
@@ -22,21 +21,26 @@ const projectSchema = z.object({
   tier: z.enum(TIERS).nullable(),
   producerId: z.string().nullable(),
   locationId: z.string().nullable(),
-  newPlace: z.object({ name: z.string(), address: z.string(), lat: z.number(), lng: z.number() }).nullable(),
+  newPlace: z
+    .object({
+      name: z.string(),
+      address: z.string(),
+      lat: z.number(),
+      lng: z.number(),
+    })
+    .nullable(),
   shootDates: z.array(isoDate).min(1, "Add at least one shoot date").max(10),
   backupDate: isoDate.nullable(),
   outdoor: z.boolean(),
   summary: z.string().trim().max(2000).nullable(),
 });
 
-export type NewProjectInput = z.input<typeof projectSchema>;
-
-/** Searches places for the location step (maps adapter; known locations first). */
-export async function searchPlaces(query: string): Promise<Place[]> {
-  const { actor } = await currentActor();
-  const locations = await getStore().list(actor.viewer, "locations");
-  return getMapsAdapter().search(query, locations.map((row) => ({ name: row.name, address: row.address, lat: row.lat, lng: row.lng })));
+/** Runs inserts a few at a time: a new project makes 50+ rows, and one by one that took over ten seconds. */
+async function inBatches<T>(items: T[], run: (item: T) => Promise<void>, size = 8) {
+  for (let start = 0; start < items.length; start += size) await Promise.all(items.slice(start, start + size).map(run));
 }
+
+export type NewProjectInput = z.input<typeof projectSchema>;
 
 /**
  * The new-project wizard: one project from a template, with its task plan,
@@ -106,7 +110,7 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
     });
 
     // Tasks from the template, dated around the first shoot day.
-    for (const task of tasksForTemplate(data.template)) {
+    await inBatches(tasksForTemplate(data.template), async (task) => {
       const taskStart = addDays(first, task.offset);
       await store.insert(actor, "tasks", {
         title: task.title,
@@ -124,10 +128,10 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         snoozedUntil: null,
         mondayId: null,
       });
-    }
+    });
 
     // Shoot days.
-    for (const [index, date] of dates.entries()) {
+    await inBatches([...dates.entries()], async ([index, date]) => {
       await store.insert(actor, "shootDays", {
         projectId: project.id,
         date,
@@ -152,36 +156,42 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         ],
         notes: null,
       });
-    }
+    });
 
     // Deliverables from the package.
     const lastDay = dates[dates.length - 1];
-    for (const item of pack?.deliverables ?? []) {
-      for (let i = 0; i < item.count; i += 1) {
-        await store.insert(actor, "deliverables", {
-          projectId: project.id,
-          title: item.count > 1 ? `${item.title} ${i + 1}` : item.title,
-          platform: item.platform,
-          aspect: item.aspect,
-          durationSec: item.durationSec,
-          captions: true,
-          version: 0,
-          due: addDays(lastDay, pack?.turnaroundDays ?? 14),
-          status: "in_edit",
-          editStage: "ingest",
-          editorId: null,
-          reviewRound: null,
-          reviewSentOn: null,
-          internalApprovedBy: null,
-          qcPassed: false,
-          aiAssisted: false,
-          fileUrl: null,
-        });
-      }
-    }
+    const deliverableRows = (pack?.deliverables ?? []).flatMap((item) => Array.from({ length: item.count }, (_, i) => ({ item, i })));
+    await inBatches(deliverableRows, async ({ item, i }) => {
+      await store.insert(actor, "deliverables", {
+        projectId: project.id,
+        title: item.count > 1 ? `${item.title} ${i + 1}` : item.title,
+        platform: item.platform,
+        aspect: item.aspect,
+        durationSec: item.durationSec,
+        captions: true,
+        version: 0,
+        due: addDays(lastDay, pack?.turnaroundDays ?? 14),
+        status: "in_edit",
+        editStage: "ingest",
+        editorId: null,
+        reviewRound: null,
+        reviewSentOn: null,
+        internalApprovedBy: null,
+        qcPassed: false,
+        aiAssisted: false,
+        fileUrl: null,
+      });
+    });
 
     // Deck, with the AI sections drafted from what we know so far.
-    const deck = await store.insert(actor, "decks", { projectId: project.id, version: 1, status: "ai_draft", shareLink: null, clientApprovedOn: null, lockedBy: null });
+    const deck = await store.insert(actor, "decks", {
+      projectId: project.id,
+      version: 1,
+      status: "ai_draft",
+      shareLink: null,
+      clientApprovedOn: null,
+      lockedBy: null,
+    });
     const drafted = draftDeckSections({
       projectName: project.name,
       clientName: client.name,
@@ -196,16 +206,15 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       platforms: pack?.formats ?? [],
     });
     const agent = agentActorFor(user, "Deck builder");
-    let position = 0;
-    for (const spec of DECK_SECTIONS) {
-      if (spec.golfOnly && data.template !== "golf") continue;
+    const sections = DECK_SECTIONS.filter((spec) => !(spec.golfOnly && data.template !== "golf")).map((spec, position) => ({ spec, position }));
+    await inBatches(sections, async ({ spec, position }) => {
       await store.insert(spec.source === "ai" ? agent : actor, "deckSections", {
         deckId: deck.id,
         projectId: project.id,
         stage: spec.stage,
         kind: spec.kind,
         title: spec.title,
-        position: position++,
+        position,
         content: drafted[spec.kind] ?? "",
         source: spec.source,
         ownerId: null,
@@ -214,12 +223,14 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         crewVisible: spec.crewVisible,
         internalOnly: spec.internalOnly ?? false,
       });
-    }
+    });
     await runAgent("deck", actor, {
       trigger: "event",
       inputRef: `decks/${deck.id}`,
       prompt: `First draft of the ${project.name} deck.`,
-      draft: () => ({ summary: `First draft of the ${project.name} deck from the template.` }),
+      draft: () => ({
+        summary: `First draft of the ${project.name} deck from the template.`,
+      }),
     });
 
     // Money: Leadership only.
@@ -230,19 +241,50 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
         projectId: project.id,
         budget,
         actualCost: { amountCents: 0, currency: budget.currency },
-        forecastCost: { amountCents: Math.round(budget.amountCents * 0.62), currency: budget.currency },
+        forecastCost: {
+          amountCents: Math.round(budget.amountCents * 0.62),
+          currency: budget.currency,
+        },
       });
       if (budget.amountCents > 0) {
         const half = Math.round(budget.amountCents / 2);
-        await store.insert(actor, "billingMilestones", { projectId: project.id, kind: "deposit", label: "50% deposit on booking", pct: 50, amount: { amountCents: half, currency: budget.currency }, due: addDays(first, -14), status: "planned", invoiceId: null });
-        await store.insert(actor, "billingMilestones", { projectId: project.id, kind: "final", label: "50% on delivery", pct: 50, amount: { amountCents: budget.amountCents - half, currency: budget.currency }, due: end, status: "planned", invoiceId: null });
+        await store.insert(actor, "billingMilestones", {
+          projectId: project.id,
+          kind: "deposit",
+          label: "50% deposit on booking",
+          pct: 50,
+          amount: { amountCents: half, currency: budget.currency },
+          due: addDays(first, -14),
+          status: "planned",
+          invoiceId: null,
+        });
+        await store.insert(actor, "billingMilestones", {
+          projectId: project.id,
+          kind: "final",
+          label: "50% on delivery",
+          pct: 50,
+          amount: {
+            amountCents: budget.amountCents - half,
+            currency: budget.currency,
+          },
+          due: end,
+          status: "planned",
+          invoiceId: null,
+        });
       }
     }
 
     revalidatePath("/", "layout");
     return { ok: true, message: "Project created.", id: project.id };
   } catch (error) {
-    if (error instanceof z.ZodError) return { ok: false, error: error.issues.map((issue) => issue.message).join(". ") };
-    return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." };
+    if (error instanceof z.ZodError)
+      return {
+        ok: false,
+        error: error.issues.map((issue) => issue.message).join(". "),
+      };
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Something went wrong.",
+    };
   }
 }

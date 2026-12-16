@@ -150,7 +150,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
             [
               f.text("name", "Location", { width: "16rem" }),
               f.text("kind", "Kind"),
-              f.text("address", "Address"),
+              f.place("address", "Address", { lat: "lat", lng: "lng" }),
               f.text("contactName", "Contact"),
               f.text("contactPhone", "Phone"),
               f.text("parking", "Parking", { hidden: true }),
@@ -163,7 +163,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
               f.num("lng", "Longitude", { hidden: true }),
               f.long("notes", "Notes"),
             ],
-            ["name", "kind", "address", "contactName", "contactPhone", "parking", "reportTo", "nearestAe", "lat", "lng"],
+            ["address", "name", "kind", "contactName", "contactPhone", "parking", "reportTo", "nearestAe"],
             ["name", "address"],
           )}
           titleField="name"
@@ -171,7 +171,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           galleryFields={["address", "contactName", "parking"]}
           canCreate
           createLabel="Add location"
-          createDefaults={{ kind: "venue", permitNeeded: false, lat: 53.35, lng: -6.26 }}
+          createDefaults={{ kind: "venue", permitNeeded: false, lat: 0, lng: 0 }}
         />
       )}
 

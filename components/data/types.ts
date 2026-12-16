@@ -18,7 +18,9 @@ export type FieldType =
   | "money"
   | "bool"
   | "tags"
-  | "url";
+  | "url"
+  /** A text field filled from place search; also sets the row's lat/lng. */
+  | "place";
 
 export type FieldDef = {
   key: string;
@@ -42,6 +44,8 @@ export type FieldDef = {
   inForm?: boolean;
   required?: boolean;
   width?: string;
+  /** For place: which fields hold the coordinates, and whether the text is the place's name (a town) or its full address. */
+  place?: { lat: string; lng: string; text?: "name" | "address" };
 };
 
 export type ViewKind = "grid" | "kanban" | "calendar" | "gantt" | "gallery" | "form";

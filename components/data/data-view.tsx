@@ -153,15 +153,16 @@ export function DataView(props: DataViewProps) {
   const patchLocal = (id: string, patch: Record<string, unknown>) =>
     setRows((current) => current.map((row) => (String(row.id) === id ? { ...row, ...patch } : row)));
 
-  const patchField = (row: Record<string, unknown>, key: string, value: unknown) => {
+  const patchField = (row: Record<string, unknown>, key: string, value: unknown, also: Record<string, unknown> = {}) => {
     const id = String(row.id);
     const previous = row[key];
-    if (previous === value) return;
-    patchLocal(id, { [key]: value });
+    if (previous === value && !Object.keys(also).length) return;
+    const before = Object.fromEntries([key, ...Object.keys(also)].map((name) => [name, row[name]]));
+    patchLocal(id, { [key]: value, ...also });
     startTransition(async () => {
-      const result = await updateRecord(table, id, { [key]: value });
+      const result = await updateRecord(table, id, { [key]: value, ...also });
       if (!result.ok) {
-        patchLocal(id, { [key]: previous });
+        patchLocal(id, before);
         setError(result.error);
       } else {
         setError(null);
@@ -517,7 +518,7 @@ export function DataView(props: DataViewProps) {
       ) : view === "gallery" ? (
         <GalleryView rows={visibleRows} fields={fields} titleField={titleField} galleryFields={props.galleryFields} toneField={toneField} onOpen={onOpen} />
       ) : view === "form" ? (
-        <FormView fields={fields} defaults={createDefaults} onSubmit={create} pending={pending} submitLabel={createLabel === "New" ? "Create" : createLabel} />
+        <FormView fields={fields} titleKey={titleField} defaults={createDefaults} onSubmit={create} pending={pending} submitLabel={createLabel === "New" ? "Create" : createLabel} />
       ) : null}
 
       <RecordDrawer

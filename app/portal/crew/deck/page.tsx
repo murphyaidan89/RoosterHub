@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MapPreview } from "@/components/places/map-preview";
 import { ExternalLink, Phone } from "lucide-react";
 
 import { Empty, Panel } from "@/components/dashboard/parts";
@@ -73,6 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                 </a>
               </Button>
             )}
+            {location && <MapPreview place={location} height={200} links={false} className="mt-2" />}
           </div>
         </Panel>
         <Panel title="Weather">
