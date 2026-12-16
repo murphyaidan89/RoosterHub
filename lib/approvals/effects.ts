@@ -165,6 +165,10 @@ export async function applyApproval(approval: Approval, actor: Actor): Promise<s
         await store.update(actor, "leave", String(p.leaveId), { status: "approved", approverId: actor.viewer.id });
         return "Leave approved.";
       }
+      if (p.expenseId) {
+        await store.update(actor, "expenses", String(p.expenseId), { status: "approved" });
+        return "Expense approved. Finance pays it with the next run.";
+      }
       if (p.taskId && p.status) {
         await store.update(actor, "tasks", String(p.taskId), { status: p.status as never, lastConfirmedAt: new Date().toISOString() });
         return "Task updated.";
@@ -181,5 +185,8 @@ export async function rejectApproval(approval: Approval, actor: Actor): Promise<
   const store = getStore();
   if (approval.kind === "status_change" && (approval.payload as { leaveId?: string }).leaveId) {
     await store.update(actor, "leave", String((approval.payload as { leaveId: string }).leaveId), { status: "declined", approverId: actor.viewer.id });
+  }
+  if (approval.kind === "status_change" && (approval.payload as { expenseId?: string }).expenseId) {
+    await store.update(actor, "expenses", String((approval.payload as { expenseId: string }).expenseId), { status: "rejected" });
   }
 }

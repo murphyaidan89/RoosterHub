@@ -76,15 +76,35 @@ export async function claimExpense(input: z.input<typeof expenseSchema>): Promis
   try {
     const { user, actor } = await currentActor();
     const data = expenseSchema.parse(input);
-    await getStore().insert(actor, "expenses", {
+    const store = getStore();
+    const amount = { amountCents: Math.round(data.euro * 100), currency: "EUR" as const };
+    const expense = await store.insert(actor, "expenses", {
       userId: user.id,
       projectId: data.projectId,
       category: data.category,
       description: data.description,
-      amount: { amountCents: Math.round(data.euro * 100), currency: "EUR" },
+      amount,
       date: data.date,
       receiptUrl: data.receiptUrl || null,
       status: "submitted",
+    });
+    // Like leave, an expense claim waits in Approvals for Leadership & Ops.
+    await store.systemInsert(actor, "approvals", {
+      agent: null,
+      runId: null,
+      kind: "status_change",
+      title: `${user.fullName}: expense €${data.euro.toFixed(2)} for ${data.description}`,
+      summary: `${data.category[0].toUpperCase()}${data.category.slice(1)} on ${formatDate(data.date)}.${data.receiptUrl ? " Receipt linked." : " No receipt linked."}`,
+      payload: { expenseId: expense.id },
+      recordTable: "expenses",
+      recordId: expense.id,
+      projectId: data.projectId,
+      audience: "leadership",
+      assigneeId: null,
+      status: "pending",
+      decidedBy: null,
+      decidedAt: null,
+      aiGenerated: false,
     });
     revalidatePath("/", "layout");
     return { ok: true, message: "Expense submitted for approval." };

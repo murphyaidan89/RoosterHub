@@ -21,6 +21,8 @@ export type CalendarEvent = {
   description?: string | null;
   /** Guests' email addresses (not including you). */
   attendees?: string[];
+  /** Set for the hub's own entries (shoot days): opens this page in the hub instead of the meeting editor. */
+  hubHref?: string;
 };
 
 /** What the Calendar page's form sends to add or change a meeting. */

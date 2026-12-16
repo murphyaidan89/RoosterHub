@@ -105,6 +105,9 @@ export function DataView(props: DataViewProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const byKey = useMemo(() => new Map(fields.map((field) => [field.key, field])), [fields]);
+  // Card and bar titles read as people see them: option labels, linked names, DD/MM/YYYY.
+  const titleDef = byKey.get(titleField);
+  const titleOf = (row: Record<string, unknown>) => (titleDef ? displayText(titleDef, row[titleField]) : String(row[titleField] ?? ""));
   const filterable = fields.filter((field) => (field.type === "select" || field.type === "ref") && !field.hidden).slice(0, 3);
   const groupable = fields.filter((field) => field.type === "select" || field.type === "ref" || field.type === "tags");
 
@@ -236,6 +239,8 @@ export function DataView(props: DataViewProps) {
         resolve(true);
       }),
     );
+  // Type-a-name-and-Enter adding only works when the title is free text (not a date, option or link).
+  const titleIsText = !titleDef || titleDef.type === "text" || titleDef.type === "longtext";
   const missingForQuickAdd = fields.filter(
     (field) => field.inForm && field.required && field.key !== titleField && (createDefaults[field.key] === undefined || createDefaults[field.key] === null),
   );
@@ -493,7 +498,7 @@ export function DataView(props: DataViewProps) {
           onError={setError}
           parentField={parentField}
           completeToggle={completeToggle}
-          quickAdd={canEdit && canCreate ? { noun, onAdd: quickCreate, missing: missingForQuickAdd } : undefined}
+          quickAdd={canEdit && canCreate && titleIsText ? { noun, onAdd: quickCreate, missing: missingForQuickAdd } : undefined}
           selected={selected}
           onSelect={selectToggle}
           summaryKey={kanbanField}
@@ -504,18 +509,19 @@ export function DataView(props: DataViewProps) {
           fields={fields}
           field={kanban}
           titleField={titleField}
+          titleOf={titleOf}
           canEdit={canEdit}
           onMove={move}
           onOpen={onOpen}
           noun={noun}
-          onAdd={canCreate && missingForQuickAdd.length === 0 ? quickCreate : undefined}
+          onAdd={canCreate && titleIsText && missingForQuickAdd.length === 0 ? quickCreate : undefined}
         />
       ) : view === "calendar" && date ? (
-        <CalendarView rows={visibleRows} dateField={date} titleField={titleField} toneField={toneField} onOpen={onOpen} />
+        <CalendarView rows={visibleRows} dateField={date} titleField={titleField} titleOf={titleOf} toneField={toneField} onOpen={onOpen} />
       ) : view === "gantt" && start && end ? (
-        <GanttView rows={visibleRows} startField={start} endField={end} titleField={titleField} toneField={toneField} onOpen={onOpen} />
+        <GanttView rows={visibleRows} startField={start} endField={end} titleField={titleField} titleOf={titleOf} toneField={toneField} onOpen={onOpen} />
       ) : view === "gallery" ? (
-        <GalleryView rows={visibleRows} fields={fields} titleField={titleField} galleryFields={props.galleryFields} toneField={toneField} onOpen={onOpen} />
+        <GalleryView rows={visibleRows} fields={fields} titleField={titleField} titleOf={titleOf} galleryFields={props.galleryFields} toneField={toneField} onOpen={onOpen} />
       ) : view === "form" ? (
         <FormView fields={fields} defaults={createDefaults} onSubmit={create} pending={pending} submitLabel={createLabel === "New" ? "Create" : createLabel} />
       ) : null}

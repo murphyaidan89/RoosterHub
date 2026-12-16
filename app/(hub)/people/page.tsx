@@ -67,7 +67,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             ["userId", "kind", "start", "end", "note"],
             ["userId", "kind", "start", "end"],
           )}
-          titleField="kind"
+          titleField="userId"
           views={["kanban", "grid", "gantt", "form"]}
           kanbanField="status"
           startField="start"

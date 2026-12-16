@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { formatDateTime } from "@/lib/dates";
 import { REGISTRY, type TableName } from "@/lib/db/registry";
 import { InlineCell } from "./inline-cell";
+import { displayText } from "./format";
 import type { FieldDef } from "./types";
 
 type Row = Record<string, unknown>;
@@ -81,13 +82,13 @@ export function RecordDrawer({
   const setExtras = (data: RecordExtras | null) => id && data && setLoaded({ id, data });
 
   if (!row) return null;
-  const title = String(row[titleField] ?? REGISTRY[table].label);
+  const titleDef = fields.find((field) => field.key === titleField);
+  const title = (titleDef ? displayText(titleDef, row[titleField]) : String(row[titleField] ?? "")) || REGISTRY[table].label;
 
   const report = (message: string) => {
     setError(message);
     onError?.(message);
   };
-  const titleDef = fields.find((field) => field.key === titleField);
   const subtasks = parentField && id ? allRows.filter((candidate) => candidate[parentField] === id) : [];
   const parent = parentField && typeof row[parentField] === "string" ? allRows.find((candidate) => candidate.id === row[parentField]) : undefined;
 

@@ -7,6 +7,7 @@ import { MonthGrid, TimeGrid, YearGrid } from "@/components/calendar/views";
 import { PageBody, PageHeader } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { requireStaff } from "@/lib/auth/session";
+import { staffHub } from "@/lib/hub";
 import { cn } from "@/lib/utils";
 import { getGoogleWorkspace, type CalendarEvent } from "@/integrations/google";
 import { CALENDAR_VIEWS, calendarRange, dublinDay, type CalendarView } from "@/integrations/google/calendar-view";
@@ -41,6 +42,25 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   } catch {
     failed = true;
   }
+  // The hub's own shoot days sit on the calendar as all-day entries that open the shoot day.
+  const hub = await staffHub();
+  const [shootDays, projects] = await Promise.all([hub.load("shootDays"), hub.load("projects")]);
+  const projectNames = new Map(projects.map((row) => [row.id, row.name]));
+  const shoots: CalendarEvent[] = shootDays
+    .filter((day) => day.date >= range.firstDay && day.date <= range.lastDay)
+    .map((day) => ({
+      id: `hub-shoot-${day.id}`,
+      title: `Shoot: ${projectNames.get(day.projectId) ?? "Project"}${day.callTime ? ` · call ${day.callTime}` : ""}`,
+      start: day.date,
+      end: addDays(day.date, 1),
+      allDay: true,
+      location: day.location,
+      meetingLink: null,
+      attendeeCount: 0,
+      url: null,
+      hubHref: `/production/${day.id}`,
+    }));
+  events = [...shoots, ...events];
   const canEdit = connection.canEditCalendar;
   const newDate = range.firstDay <= today && today <= range.lastDay ? today : range.view === "month" || range.view === "year" ? range.date : range.firstDay;
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(range.firstDay, i));
@@ -49,7 +69,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <PageBody wide>
       <PageHeader
         title="Calendar"
-        description="Your calendar in one place. Add, change and remove meetings, and join calls straight from here."
+        description="Your meetings and the studio's shoot days in one place. Add, change and remove meetings, and join calls straight from here."
         actions={
           canEdit && (
             <Button asChild>

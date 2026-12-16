@@ -49,6 +49,7 @@ export function KanbanView({
   fields,
   field,
   titleField,
+  titleOf,
   canEdit,
   onMove,
   onOpen,
@@ -59,6 +60,8 @@ export function KanbanView({
   fields: FieldDef[];
   field: FieldDef;
   titleField: string;
+  /** Display text for a card or bar title (labels for options and links, DD/MM/YYYY for dates). */
+  titleOf?: (row: Row) => string;
   canEdit: boolean;
   onMove: (row: Row, value: string) => void;
   onOpen: (row: Row) => void;
@@ -113,7 +116,7 @@ export function KanbanView({
                   className="flex flex-col gap-1.5 rounded-md border bg-card p-3 text-left text-sm shadow-xs transition-shadow hover:shadow-md"
                   data-testid="kanban-card"
                 >
-                  <span className="font-medium leading-snug">{String(row[titleField] ?? "")}</span>
+                  <span className="font-medium leading-snug">{(titleOf ? titleOf(row) : String(row[titleField] ?? ""))}</span>
                   {meta.map((metaField) => (
                     <span key={metaField.key} className="text-xs text-muted-foreground">
                       <Cell field={metaField} value={row[metaField.key]} />
@@ -175,12 +178,15 @@ export function CalendarView({
   rows,
   dateField,
   titleField,
+  titleOf,
   toneField,
   onOpen,
 }: {
   rows: Row[];
   dateField: FieldDef;
   titleField: string;
+  /** Display text for a card or bar title (labels for options and links, DD/MM/YYYY for dates). */
+  titleOf?: (row: Row) => string;
   toneField?: FieldDef;
   onOpen: (row: Row) => void;
 }) {
@@ -235,7 +241,7 @@ export function CalendarView({
                       className="flex items-center gap-1 truncate rounded bg-secondary px-1.5 py-1 text-left text-[11px] font-medium text-secondary-foreground hover:bg-accent"
                     >
                       <span className={cn("size-1.5 shrink-0 rounded-full", TONE_BAR[tone])} aria-hidden />
-                      <span className="truncate">{String(row[titleField] ?? "")}</span>
+                      <span className="truncate">{(titleOf ? titleOf(row) : String(row[titleField] ?? ""))}</span>
                     </button>
                   );
                 })}
@@ -257,6 +263,7 @@ export function GanttView({
   startField,
   endField,
   titleField,
+  titleOf,
   toneField,
   onOpen,
 }: {
@@ -264,6 +271,8 @@ export function GanttView({
   startField: FieldDef;
   endField: FieldDef;
   titleField: string;
+  /** Display text for a card or bar title (labels for options and links, DD/MM/YYYY for dates). */
+  titleOf?: (row: Row) => string;
   toneField?: FieldDef;
   onOpen: (row: Row) => void;
 }) {
@@ -303,7 +312,7 @@ export function GanttView({
             return (
               <div key={String(row.id)} className="flex border-b last:border-b-0 hover:bg-accent/40">
                 <button type="button" onClick={() => onOpen(row)} className="sticky left-0 z-10 w-64 shrink-0 truncate border-r bg-card px-3 py-2 text-left text-sm font-medium hover:underline">
-                  {String(row[titleField] ?? "")}
+                  {(titleOf ? titleOf(row) : String(row[titleField] ?? ""))}
                 </button>
                 <div className="relative flex-1 py-2">
                   <button
@@ -335,6 +344,7 @@ export function GalleryView({
   rows,
   fields,
   titleField,
+  titleOf,
   galleryFields,
   toneField,
   onOpen,
@@ -342,6 +352,8 @@ export function GalleryView({
   rows: Row[];
   fields: FieldDef[];
   titleField: string;
+  /** Display text for a card or bar title (labels for options and links, DD/MM/YYYY for dates). */
+  titleOf?: (row: Row) => string;
   galleryFields?: string[];
   toneField?: FieldDef;
   onOpen: (row: Row) => void;
@@ -352,7 +364,7 @@ export function GalleryView({
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" data-testid="gallery-view">
       {rows.map((row, index) => {
-        const title = String(row[titleField] ?? "");
+        const title = (titleOf ? titleOf(row) : String(row[titleField] ?? ""));
         const hue = HUES[(title.charCodeAt(0) + index) % HUES.length];
         return (
           <button

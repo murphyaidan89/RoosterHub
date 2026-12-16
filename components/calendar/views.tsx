@@ -22,6 +22,7 @@ const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 type Common = { events: CalendarEvent[]; today: string; canEdit: boolean; back: string };
 
 function eventHref(event: CalendarEvent, canEdit: boolean, back: string) {
+  if (event.hubHref) return event.hubHref;
   if (canEdit) return `/calendar/${encodeURIComponent(event.id)}?back=${encodeURIComponent(back)}`;
   return event.url ?? null;
 }
@@ -121,7 +122,7 @@ export function TimeGrid({ days, events, today, canEdit, back }: Common & { days
                     data-testid="calendar-event"
                   >
                     {href ? (
-                      <Link href={href} className="block h-full" data-testid="edit-meeting" target={canEdit ? undefined : "_blank"}>
+                      <Link href={href} className="block h-full" data-testid="edit-meeting" target={canEdit || event.hubHref ? undefined : "_blank"}>
                         {body}
                       </Link>
                     ) : (
@@ -164,10 +165,10 @@ function EventChip({ event, canEdit, back }: { event: CalendarEvent; canEdit: bo
   );
   const className = cn(
     "block truncate rounded px-1 py-0.5 text-[11px] leading-tight",
-    event.allDay ? "bg-info-soft" : "hover:bg-accent",
+    event.hubHref ? "bg-highlight-soft" : event.allDay ? "bg-info-soft" : "hover:bg-accent",
   );
   return href ? (
-    <Link href={href} className={className} data-testid="calendar-event" target={canEdit ? undefined : "_blank"}>
+    <Link href={href} className={className} data-testid={event.hubHref ? "calendar-shoot" : "calendar-event"} target={canEdit || event.hubHref ? undefined : "_blank"}>
       {label}
     </Link>
   ) : (
