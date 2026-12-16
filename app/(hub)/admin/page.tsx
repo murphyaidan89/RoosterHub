@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 
 import { backupNow, logRestoreTest, restoreStartingRecords } from "@/app/actions/admin";
 import { enableMondayAutoSync, fillMondayWithDemo, syncFromMonday } from "@/app/actions/monday";
-import { AGENTS } from "@/agents";
+import { AddAgentForm } from "@/components/admin/add-agent-form";
 import { AgentControls } from "@/components/admin/agent-controls";
+import { AgentRunNow } from "@/components/admin/agent-run-now";
 import { IntegrationCard } from "@/components/admin/integration-card";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { Empty, List, ListRow, Meter, Panel } from "@/components/dashboard/parts";
@@ -19,6 +20,9 @@ import { formatDate, formatDateTime, isoInDays } from "@/lib/dates";
 import { getStore } from "@/lib/db";
 import { f } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
+import { allAgents } from "@/lib/ai/agents";
+import { aiIsLive, resolveModel } from "@/lib/ai/router";
+import { canRunNow } from "@/lib/ai/run-now";
 import { integrationCatalog } from "@/lib/integrations/catalog";
 import { autoSyncStatus } from "@/lib/monday/webhook";
 import { formatMoney } from "@/lib/money";
@@ -32,6 +36,20 @@ const CONNECT_RESULTS: Record<string, string> = {
   "no-organisation": "connected, but no organisation was picked. Press Connect again and choose one.",
   "no-account": "connected, but no Frame.io account was found for that Adobe ID.",
   error: "couldn't connect. Check the redirect address in its developer settings matches the one on its card, then try again.",
+};
+
+/** Where each built-in agent is started from, so the team can find it. */
+const RUNS_FROM: Record<string, string> = {
+  digest: "Home → Today (refresh button)",
+  estimate: "Clients & sales → a lead → Draft estimate",
+  deck: "a project → Deck → Redraft AI sections, and on every new project",
+  "crew-finder": "Crew → Find crew near the shoot",
+  weather: "a shoot day → Check weather now",
+  "call-sheet": "a shoot day → Draft call sheet",
+  "review-feedback": "Reviews → Turn comments into editor tasks",
+  email: "Inbox → a thread → Send for approval",
+  "invoice-chaser": "Finance → an invoice → Draft reminder",
+  "ask-hub": "the Ask the Hub box at the top of every page",
 };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; frameio?: string; xero?: string }> }) {
@@ -52,6 +70,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     hub.load("restoreTests"),
   ]);
   const month = isoInDays(0).slice(0, 7);
+  const agents = tab === "agents" ? await allAgents() : [];
+  const live = aiIsLive();
   const storeKind = getStore().kind;
 
   return (
@@ -73,31 +93,51 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </PageHeader>
 
       {tab === "agents" && (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {AGENTS.map((agent) => {
-            const setting = settings.find((row) => row.agent === agent.id);
-            const budget = setting?.monthlyBudget.amountCents ?? agent.monthlyBudgetCents;
-            const spent = runs.filter((row) => row.agent === agent.id && row.date.startsWith(month)).reduce((sum, row) => sum + row.cost.amountCents, 0);
-            const paused = setting?.paused ?? false;
-            return (
-              <Card key={agent.id} className="flex flex-col gap-3 p-5" data-testid={`agent-${agent.id}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold">{agent.name}</h3>
-                    <p className="text-sm text-muted-foreground">{agent.purpose}</p>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-2xl text-sm text-muted-foreground" data-testid="ai-status">
+              {live
+                ? `AI is connected: agents write with Grok (${resolveModel("xai:grok-4").modelId} unless an agent picks another model).`
+                : "AI isn't connected yet: no XAI_API_KEY is set in Vercel, so every agent writes built-in drafts from the records instead of using Grok. Admin → Integrations has the steps."}
+            </p>
+            <AddAgentForm />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {agents.map((agent) => {
+              const setting = settings.find((row) => row.agent === agent.id);
+              const budget = setting?.monthlyBudget.amountCents ?? agent.monthlyBudgetCents;
+              const agentRuns = runs.filter((row) => row.agent === agent.id).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+              const spent = agentRuns.filter((row) => row.date.startsWith(month)).reduce((sum, row) => sum + row.cost.amountCents, 0);
+              const last = agentRuns[0];
+              const paused = setting?.paused ?? false;
+              return (
+                <Card key={agent.id} className="flex flex-col gap-3 p-5" data-testid={`agent-${agent.id}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold">
+                        {agent.name}
+                        {agent.custom && <span className="ml-2 text-xs font-normal text-muted-foreground">added by {agent.owner}</span>}
+                      </h3>
+                      <p className="text-sm text-muted-foreground">{agent.purpose}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <TonePill tone={paused ? "warn" : "good"}>{paused ? "Paused" : "On"}</TonePill>
+                      <TonePill tone={live ? "good" : "muted"}>{live ? "Live AI" : "Built-in drafts"}</TonePill>
+                    </div>
                   </div>
-                  <TonePill tone={paused ? "warn" : "good"}>{paused ? "Paused" : "On"}</TonePill>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Model {setting?.model ?? agent.model} · owner {agent.owner}
-                  {agent.schedule ? ` · runs on a schedule (${agent.schedule})` : " · runs when asked"}
-                  {agent.touchesMoneyOrMessages ? " · always drafts for approval" : ""}
-                </div>
-                <Meter pct={(spent / Math.max(1, budget)) * 100} warnAt={80} badAt={100} label={`${formatMoney(spent, "EUR")} of ${formatMoney(budget, "EUR")} this month`} />
-                <AgentControls agentId={agent.id} paused={paused} level={setting?.level ?? agent.level} budgetEuro={budget / 100} maxLevel={agent.touchesMoneyOrMessages ? 2 : 3} />
-              </Card>
-            );
-          })}
+                  <div className="text-xs text-muted-foreground">
+                    Model {setting?.model ?? agent.model} · owner {agent.owner}
+                    {agent.custom ? " · runs from this card" : RUNS_FROM[agent.id] ? ` · runs from ${RUNS_FROM[agent.id]}` : agent.schedule ? " · runs from this card and the daily run" : ""}
+                    {agent.touchesMoneyOrMessages ? " · always drafts for approval" : ""}
+                    {last ? ` · last ran ${formatDateTime(last.startedAt)}${last.mock ? " (built-in draft)" : " (live AI)"}` : " · hasn't run yet"}
+                  </div>
+                  <Meter pct={(spent / Math.max(1, budget)) * 100} warnAt={80} badAt={100} label={`${formatMoney(spent, "EUR")} of ${formatMoney(budget, "EUR")} this month`} />
+                  <AgentControls agentId={agent.id} paused={paused} level={setting?.level ?? agent.level} budgetEuro={budget / 100} maxLevel={agent.touchesMoneyOrMessages ? 2 : 3} />
+                  {canRunNow(agent) && <AgentRunNow agentId={agent.id} custom={agent.custom} />}
+                </Card>
+              );
+            })}
+          </div>
         </div>
       )}
 

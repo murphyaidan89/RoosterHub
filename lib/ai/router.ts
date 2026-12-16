@@ -13,7 +13,7 @@ export type ModelCall = { system: string; prompt: string; model: string };
 export type ModelResult = { text: string; tokens: number; mock: boolean };
 
 /** Approximate list prices per million tokens, euro cents (input, output blended). */
-const PRICE_PER_MTOK_CENTS: Record<string, number> = { "xai:grok-4": 900, "xai:grok-4-fast": 120, "xai:grok-3-mini": 60 };
+const PRICE_PER_MTOK_CENTS: Record<string, number> = { "xai:grok-4": 900, "xai:grok-4-fast": 120, "xai:grok-4-fast-reasoning": 120, "xai:grok-3-mini": 60 };
 
 export function hasModelKey(model: string): boolean {
   const provider = model.split(":")[0];

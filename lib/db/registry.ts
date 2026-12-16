@@ -653,6 +653,19 @@ export const REGISTRY = {
     model: "text",
     monthlyBudget: "money",
   }),
+  /** Agents Leadership adds from Admin → Agents (the built-in ones live in /agents). */
+  customAgents: def("Custom agent", "name", {
+    agentKey: "text",
+    name: "text",
+    purpose: "text",
+    prompt: "text",
+    model: "text",
+    level: "int",
+    tools: "text[]",
+    touchesMoneyOrMessages: "bool",
+    monthlyBudget: "money",
+    owner: "text",
+  }),
   approvals: def("Approval", "title", {
     agent: "text?",
     runId: "text?",
@@ -807,6 +820,7 @@ export type Rows = {
   emailThreads: T.EmailThread;
   agentRuns: T.AgentRun;
   agentSettings: T.AgentSetting;
+  customAgents: T.CustomAgent;
   approvals: T.Approval;
   notifications: T.Notification;
   activityLog: T.ActivityEntry;

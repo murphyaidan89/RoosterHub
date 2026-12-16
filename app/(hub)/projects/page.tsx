@@ -41,9 +41,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         title="Projects"
         description="Every project from template to wrap. Open one for its tasks, timeline, deck, shoot days, crew and deliverables."
         actions={
-          <Button asChild size="sm">
-            <Link href="/projects/new">
-              <Plus className="size-4" /> New project
+          <Button asChild size="lg" variant="highlight" className="text-base">
+            <Link href="/projects/new" data-testid="new-project">
+              <Plus className="size-5" strokeWidth={2.5} /> New Project
             </Link>
           </Button>
         }

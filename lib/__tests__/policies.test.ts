@@ -62,7 +62,7 @@ describe("seed matches the data model", () => {
 describe("Leadership & Ops sees everything", () => {
   it("reads every table", async () => {
     for (const table of TABLE_NAMES) {
-      if (table === "notifications" || table === "emailThreads" || table === "savedViews" || table === "checkIns" || table === "customOptions") continue;
+      if (table === "notifications" || table === "emailThreads" || table === "savedViews" || table === "checkIns" || table === "customOptions" || table === "customAgents") continue;
       expect((await store.list(viewer("leadership"), table)).length, table).toBeGreaterThan(0);
     }
   });
@@ -309,5 +309,32 @@ describe("editing like a PM tool keeps the role rules", () => {
     await store.remove(actor("employee"), "tasks", parent.id);
     await expect(store.remove(actor("employee"), "projects", project.id)).rejects.toThrow(PermissionError);
     await expect(store.insert(actor("freelance"), "tasks", { ...parent, id: undefined, title: "Nope" } as never)).rejects.toThrow(PermissionError);
+  });
+});
+
+describe("custom agents (Admin → Agents → Add AI agent)", () => {
+  const agent = {
+    agentKey: "custom-brief-checker",
+    name: "Brief checker",
+    purpose: "Checks new briefs for missing details",
+    prompt: "Look at each new brief and list what's missing.",
+    model: "xai:grok-4",
+    level: 1 as const,
+    tools: ["hub.read"],
+    touchesMoneyOrMessages: false,
+    monthlyBudget: { amountCents: 1000, currency: "EUR" as const },
+    owner: "Leadership & Ops",
+  };
+
+  it("only Leadership & Ops can add, see or remove them", async () => {
+    const row = await store.insert(actor("leadership"), "customAgents", agent);
+    expect((await store.list(viewer("leadership"), "customAgents")).map((r) => r.agentKey)).toContain("custom-brief-checker");
+    for (const role of ["employee", "freelance", "client"] as const) {
+      expect(await store.list(viewer(role), "customAgents"), role).toHaveLength(0);
+      await expect(store.insert(actor(role), "customAgents", { ...agent, agentKey: `custom-${role}` }), role).rejects.toBeInstanceOf(PermissionError);
+      await expect(store.remove(actor(role), "customAgents", row.id), role).rejects.toThrow();
+    }
+    await store.remove(actor("leadership"), "customAgents", row.id);
+    expect(await store.list(viewer("leadership"), "customAgents")).toHaveLength(0);
   });
 });

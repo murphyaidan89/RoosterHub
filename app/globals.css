@@ -45,6 +45,7 @@
    *   success (sage):   done, on track
    */
   --highlight: #8a5a12;
+  --highlight-foreground: #fffaf0;
   --highlight-soft: #f5e8cc;
   --info: #2f5d8a;
   --info-soft: #e3ecf5;
@@ -87,6 +88,7 @@
   --brand-soft: #2e2b27;
 
   --highlight: #e6b960;
+  --highlight-foreground: #151413;
   --highlight-soft: #3a2e1a;
   --info: #8db8e8;
   --info-soft: #1d2a38;
@@ -134,6 +136,7 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
   --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
   --color-highlight-soft: var(--highlight-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);

@@ -860,6 +860,20 @@ export type AgentSetting = Audit & {
   monthlyBudget: Money;
 };
 
+/** An agent added from Admin → Agents. agentKey is its id in agent_runs and agent_settings. */
+export type CustomAgent = Audit & {
+  agentKey: string;
+  name: string;
+  purpose: string;
+  prompt: string;
+  model: string;
+  level: AutonomyLevel;
+  tools: string[];
+  touchesMoneyOrMessages: boolean;
+  monthlyBudget: Money;
+  owner: string;
+};
+
 export type ApprovalKind =
   | "email"
   | "crew_email"

@@ -3,10 +3,10 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { agentConfig, type AgentId } from "@/agents";
 import type { Actor } from "@/lib/db/store";
 import { getStore } from "@/lib/db";
 import type { Approval, ApprovalKind } from "@/lib/db/types";
+import { findAgent, type HubAgent } from "./agents";
 import { callModel, costCents } from "./router";
 
 /**
@@ -35,9 +35,12 @@ export type AgentDraft = {
 
 export type RunResult = { ok: true; runId: string; approvalId: string | null; text: string; mock: boolean } | { ok: false; error: string };
 
-function promptFor(id: string): string {
+const AI_LABEL = "Anything you write is labelled as AI-generated in the hub.";
+
+function promptFor(agent: HubAgent): string {
+  if (agent.custom) return `${agent.prompt?.trim() || "You are an assistant for a video production studio."}\n\nUse Irish/UK English and DD/MM/YYYY dates. Never send messages, spend money or change usage rights yourself: write drafts for a person to approve. ${AI_LABEL}`;
   try {
-    return readFileSync(path.join(process.cwd(), "agents", id, "prompt.md"), "utf8");
+    return readFileSync(path.join(process.cwd(), "agents", agent.id, "prompt.md"), "utf8");
   } catch {
     return "You are an assistant for a video production studio. Be concise and use Irish/UK English.";
   }
@@ -49,19 +52,19 @@ const monthStart = () => new Date().toISOString().slice(0, 7);
  * Checks an agent may run (not paused, budget left) and which model it uses,
  * before a caller spends tokens on a live call of its own.
  */
-export async function agentReady(agentId: AgentId): Promise<{ ok: true; model: string; system: string } | { ok: false; error: string }> {
-  const config = agentConfig(agentId);
+export async function agentReady(agentId: string): Promise<{ ok: true; model: string; system: string } | { ok: false; error: string }> {
+  const config = await findAgent(agentId);
   const store = getStore();
   const settings = (await store.systemList("agentSettings")).find((row) => row.agent === agentId);
   const budgetCents = settings?.monthlyBudget.amountCents ?? config.monthlyBudgetCents;
   const spent = (await store.systemList("agentRuns")).filter((run) => run.agent === agentId && run.date.startsWith(monthStart())).reduce((sum, run) => sum + run.cost.amountCents, 0);
   if (settings?.paused) return { ok: false, error: `${config.name} is paused. Leadership can turn it back on in Admin → Agents.` };
   if (spent >= budgetCents) return { ok: false, error: `${config.name} has used its monthly budget, so it's paused until next month.` };
-  return { ok: true, model: settings?.model ?? config.model, system: promptFor(agentId) };
+  return { ok: true, model: settings?.model ?? config.model, system: promptFor(config) };
 }
 
 export async function runAgent(
-  agentId: AgentId,
+  agentId: string,
   actor: Actor,
   options: {
     trigger: "manual" | "schedule" | "event";
@@ -72,7 +75,7 @@ export async function runAgent(
     precomputed?: { text: string; tokens: number } | null;
   },
 ): Promise<RunResult> {
-  const config = agentConfig(agentId);
+  const config = await findAgent(agentId);
   const store = getStore();
   const settings = (await store.systemList("agentSettings")).find((row) => row.agent === agentId);
   const paused = settings?.paused ?? false;
@@ -87,7 +90,7 @@ export async function runAgent(
   const draft = options.draft();
   const result = options.precomputed
     ? { text: options.precomputed.text, tokens: options.precomputed.tokens || config.typicalTokens, mock: false }
-    : await callModel({ system: promptFor(agentId), prompt: `${options.prompt}\n\nStarting draft:\n${draft.text ?? draft.summary}`, model }, () => draft.text ?? draft.summary, config.typicalTokens);
+    : await callModel({ system: promptFor(config), prompt: `${options.prompt}\n\nStarting draft:\n${draft.text ?? draft.summary}`, model }, () => draft.text ?? draft.summary, config.typicalTokens);
   const cents = result.mock ? costCents(model, config.typicalTokens) : costCents(model, result.tokens);
   const now = new Date().toISOString();
   const agentActor: Actor = { viewer: actor.viewer, name: `${config.name} (AI)`, type: "agent" };

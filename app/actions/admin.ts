@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { agentConfig } from "@/agents";
+import { findAgent } from "@/lib/ai/agents";
 import { currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
 import { runBackup } from "@/lib/jobs/backup";
@@ -27,7 +27,7 @@ const settingSchema = z.object({
 export async function updateAgentSetting(agentId: string, input: z.input<typeof settingSchema>): Promise<Result> {
   try {
     const { actor } = await leader();
-    const config = agentConfig(agentId);
+    const config = await findAgent(agentId);
     const data = settingSchema.parse(input);
     if (data.level === 3 && config.touchesMoneyOrMessages) throw new Error(`${config.name} sends messages or touches money, so it always drafts for approval (level 2 at most).`);
     const store = getStore();
@@ -86,6 +86,73 @@ export async function restoreStartingRecords(): Promise<Result> {
     await getStore().reset(actor);
     revalidatePath("/", "layout");
     return { ok: true, message: "Starting records restored." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Custom agents (Admin → Agents → Add agent)                          */
+/* ------------------------------------------------------------------ */
+
+const agentSchema = z.object({
+  name: z.string().trim().min(2, "Give the agent a name.").max(60),
+  purpose: z.string().trim().min(5, "Say in a line what it does.").max(240),
+  prompt: z.string().trim().min(20, "Write a few lines of instructions.").max(8000),
+  model: z.string().regex(/^xai:[a-z0-9.-]+$/, "Pick a model."),
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  tools: z.array(z.enum(["hub.read", "web.search"])).max(5),
+  touchesMoneyOrMessages: z.boolean(),
+  budgetEuro: z.number().min(0).max(10000),
+});
+
+const slugify = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "agent";
+
+export async function createCustomAgent(input: z.input<typeof agentSchema>): Promise<Result & { id?: string }> {
+  try {
+    const { user, actor } = await leader();
+    const data = agentSchema.parse(input);
+    // Outbound messages, money and rights are always level 2 at most (CLAUDE.md rule 2).
+    const level = data.touchesMoneyOrMessages ? (Math.min(data.level, 2) as 1 | 2) : data.level;
+    const store = getStore();
+    const taken = new Set((await store.list(actor.viewer, "customAgents")).map((row) => row.agentKey));
+    const base = `custom-${slugify(data.name)}`;
+    let agentKey = base;
+    for (let n = 2; taken.has(agentKey); n++) agentKey = `${base}-${n}`;
+    const monthlyBudget = { amountCents: Math.round(data.budgetEuro * 100), currency: "EUR" as const };
+    await store.insert(actor, "customAgents", {
+      agentKey,
+      name: data.name,
+      purpose: data.purpose,
+      prompt: data.prompt,
+      model: data.model,
+      level,
+      tools: data.tools,
+      touchesMoneyOrMessages: data.touchesMoneyOrMessages,
+      monthlyBudget,
+      owner: user.fullName,
+    });
+    await store.insert(actor, "agentSettings", { agent: agentKey, paused: false, level, model: data.model, monthlyBudget });
+    revalidatePath("/admin", "layout");
+    return { ok: true, message: `${data.name} added.`, id: agentKey };
+  } catch (error) {
+    if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Check the fields and try again." };
+    if (error instanceof Error && /custom_agents|customAgents/.test(error.message)) return { ok: false, error: "The database doesn't have the custom agents table yet. Run db/supabase/patches/2026-12-16-custom-agents.sql in the Supabase SQL editor, then try again." };
+    return fail(error);
+  }
+}
+
+export async function removeCustomAgent(agentKey: string): Promise<Result> {
+  try {
+    const { actor } = await leader();
+    const store = getStore();
+    const row = (await store.list(actor.viewer, "customAgents")).find((item) => item.agentKey === agentKey);
+    if (!row) throw new Error("That agent has already been removed.");
+    await store.remove(actor, "customAgents", row.id);
+    const setting = (await store.list(actor.viewer, "agentSettings")).find((item) => item.agent === agentKey);
+    if (setting) await store.remove(actor, "agentSettings", setting.id);
+    revalidatePath("/admin", "layout");
+    return { ok: true, message: `${row.name} removed. Its past runs stay in the log.` };
   } catch (error) {
     return fail(error);
   }
