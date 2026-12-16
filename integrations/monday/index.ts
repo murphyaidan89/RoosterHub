@@ -29,13 +29,15 @@ export function createMockMonday(now: Date = new Date()): MondayAdapter {
       for (const item of group.items) {
         n += 1;
         const columns: Record<string, string> = {};
+        const types: Record<string, string> = {};
         for (const column of spec.columns) {
+          types[column.title.toLowerCase()] = column.type;
           const value = item.values[column.key];
           if (value === null || value === undefined || value === "") continue;
           columns[column.title.toLowerCase()] = typeof value === "object" ? `${value.from} - ${value.to}` : value;
         }
         const id = String(Number(boardId) + n);
-        items.push({ id, boardId, boardName: spec.name, name: item.name, group: group.title, url: null, updatedAt: updated, columns });
+        items.push({ id, boardId, boardName: spec.name, name: item.name, group: group.title, url: null, updatedAt: updated, columns, types, parentId: null });
       }
     }
     boards.push({ id: boardId, name: spec.name, kind: spec.kind, items: n, url: null, updatedAt: updated });
@@ -63,6 +65,9 @@ export function createMockMonday(now: Date = new Date()): MondayAdapter {
     // The built-in boards are read-only: nothing is sent anywhere without a token.
     async updateItem() {},
     async createItem() {
+      return { id: "" };
+    },
+    async createSubitem() {
       return { id: "" };
     },
     async webhookEvents() {

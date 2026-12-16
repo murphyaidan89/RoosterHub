@@ -67,13 +67,20 @@ To turn automatic updates off, open the board in Monday, click **Integrate** at 
 
 ## What the sync does
 
-- Boards with **Projects** or **Tasks** in their name are read; other boards are listed but left alone.
-- Projects match by Monday ID, then the **Hub ref** column, then the exact name.
-- Tasks match by Monday ID, then by title within the project named in the **Project** column (or the group).
-- Whichever side changed last wins. Tasks that only exist in Monday are added to the hub.
-- Money, rates and internal notes never go to Monday.
-- Nothing in the hub is deleted, and every change is in the activity log under your name.
-- Until the Supabase database is connected, the hub keeps records in the memory of whichever Vercel server answers, so an update from Monday may not show on every page load and records reset when the hub redeploys. Press **Sync from Monday** to catch up. Once the database is connected, automatic updates are dependable.
+Every board in your Monday account comes in, whatever it's called:
+
+| Board name has… | How it comes in |
+| --- | --- |
+| **Projects**, **Jobs**, **Productions** or **Shoots** | Each item becomes a project. Its subitems become the project's tasks. |
+| **Tasks** or **To-do** | Each item becomes a task on the project named in its **Project** column, or its group. |
+| Anything else | The whole board becomes one project, named after the board. Its items become tasks, and their subitems become subtasks. |
+
+- Columns are read by name first (**Status**, **Owner**, **Due**, **Timeline**, **Client**, **Priority**, **Phase**) and otherwise by type (the first status, people, date or timeline column), so boards set up any way still map.
+- A project's client comes from a **Client** (or Company/Customer) column. If a board has none, the project goes under a client called **Client to be confirmed**, which you can rename or change later.
+- Owners are matched to the team by name. Nobody is invited or given access by the sync.
+- Each Monday item keeps its Monday ID in the hub, so syncing again never makes duplicates.
+- Whichever side changed last wins. Money, rates and internal notes never go to Monday.
+- Nothing in the hub is deleted, and every change is in the activity log as "… via Monday.com".
 
 ## If something goes wrong
 

@@ -56,18 +56,33 @@ export function mondayClient(token: string, fetchImpl: Fetch = fetch) {
   };
 }
 
-type RawColumnValue = { id: string; text: string | null };
-type RawItem = { id: string; name: string; url: string | null; updated_at: string | null; group: { title: string } | null; column_values: RawColumnValue[] };
+type RawColumnValue = { id: string; text: string | null; type?: string | null; column?: { title: string } | null };
+type RawSubitem = { id: string; name: string; url: string | null; updated_at: string | null; column_values: RawColumnValue[] };
+type RawItem = RawSubitem & {
+  group: { title: string } | null;
+  subitems?: RawSubitem[] | null;
+  parent_item?: { id: string; board: { id: string; name: string } | null } | null;
+};
 
-const ITEM_FIELDS = "id name url updated_at group { title } column_values { id text }";
+const VALUE_FIELDS = "column_values { id text type column { title } }";
+const ITEM_FIELDS = `id name url updated_at group { title } ${VALUE_FIELDS} subitems { id name url updated_at ${VALUE_FIELDS} }`;
 
-function toItem(raw: RawItem, boardId: string, titles: Map<string, string>): MondayItem {
+function cells(values: RawColumnValue[]) {
   const columns: Record<string, string> = {};
-  for (const value of raw.column_values) {
-    const title = titles.get(value.id);
-    if (title && value.text) columns[title.toLowerCase()] = value.text;
+  const types: Record<string, string> = {};
+  for (const value of values) {
+    const title = (value.column?.title ?? value.id).trim().toLowerCase();
+    if (value.type) types[title] = value.type === "color" ? "status" : value.type;
+    if (value.text) columns[title] = value.text;
   }
-  return { id: String(raw.id), boardId, name: raw.name, group: raw.group?.title ?? null, url: raw.url, updatedAt: raw.updated_at, columns };
+  return { columns, types };
+}
+
+/** One item, and its subitems after it (filed under the parent's board, with parentId set). */
+function toItems(raw: RawItem, boardId: string, boardName?: string): MondayItem[] {
+  const item: MondayItem = { id: String(raw.id), boardId, boardName, name: raw.name, group: raw.group?.title ?? null, url: raw.url, updatedAt: raw.updated_at, parentId: null, ...cells(raw.column_values) };
+  const subitems = (raw.subitems ?? []).map((sub) => ({ id: String(sub.id), boardId, boardName, name: sub.name, group: null, url: sub.url, updatedAt: sub.updated_at, parentId: item.id, ...cells(sub.column_values) }));
+  return [item, ...subitems];
 }
 
 /** Monday's JSON for one cell, by column type. */
@@ -81,14 +96,6 @@ export function cellJson(type: MondayColumnType, value: MondayCellValue): unknow
 export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): MondayAdapter {
   const gql = mondayClient(token, fetchImpl);
 
-  async function columnTitles(boardIds: string[]): Promise<Map<string, Map<string, string>>> {
-    const data = await gql<{ boards: { id: string; columns: { id: string; title: string }[] }[] }>(
-      "query ($ids: [ID!]) { boards(ids: $ids) { id columns { id title } } }",
-      { ids: boardIds },
-    );
-    return new Map(data.boards.map((board) => [String(board.id), new Map(board.columns.map((column) => [column.id, column.title]))]));
-  }
-
   async function allBoards(): Promise<MondayBoard[]> {
     const boards: MondayBoard[] = [];
     for (let page = 1; page <= 10; page += 1) {
@@ -97,7 +104,7 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
         { page },
       );
       for (const board of data.boards) {
-        // Subitem boards and documents aren't boards the team plans in.
+        // Subitem boards are read through their parent board; documents aren't boards.
         if (board.type && board.type !== "board") continue;
         boards.push({ id: String(board.id), name: board.name, kind: boardKind(board.name), items: board.items_count ?? 0, url: board.url, updatedAt: board.updated_at });
       }
@@ -128,6 +135,19 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
     return out;
   }
 
+  async function updateItem(itemId: string, values: Record<string, MondayCellValue | null>, name?: string): Promise<void> {
+    const found = await gql<{ items: { board: { id: string } | null }[] }>("query ($ids: [ID!]) { items(ids: $ids) { board { id } } }", { ids: [itemId] });
+    const boardId = found.items[0]?.board?.id;
+    if (!boardId) throw new MondayError("That Monday item no longer exists.");
+    const columns = columnJson(await writableColumns(String(boardId)), values);
+    if (name) columns.name = name;
+    if (Object.keys(columns).length === 0) return;
+    await gql(
+      "mutation ($board: ID!, $item: ID!, $values: JSON!) { change_multiple_column_values(board_id: $board, item_id: $item, column_values: $values, create_labels_if_missing: true) { id } }",
+      { board: String(boardId), item: itemId, values: JSON.stringify(columns) },
+    );
+  }
+
   return {
     live: true,
 
@@ -139,7 +159,6 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
     boards: allBoards,
 
     async items(boardId) {
-      const titles = (await columnTitles([boardId])).get(boardId) ?? new Map();
       const first = await gql<{ boards: { items_page: { cursor: string | null; items: RawItem[] } }[] }>(
         `query ($id: [ID!]) { boards(ids: $id) { items_page(limit: 500) { cursor items { ${ITEM_FIELDS} } } } }`,
         { id: [boardId] },
@@ -157,20 +176,22 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
         raw.push(...next.next_items_page.items);
         cursor = next.next_items_page.cursor;
       }
-      return raw.map((item) => toItem(item, boardId, titles));
+      return raw.flatMap((item) => toItems(item, boardId));
     },
 
     async itemsById(ids) {
       if (ids.length === 0) return [];
       const data = await gql<{ items: (RawItem & { board: { id: string; name: string } | null })[] }>(
-        `query ($ids: [ID!]) { items(ids: $ids, limit: 100) { ${ITEM_FIELDS} board { id name } } }`,
+        `query ($ids: [ID!]) { items(ids: $ids, limit: 100) { ${ITEM_FIELDS} board { id name } parent_item { id board { id name } } } }`,
         { ids: ids.slice(0, 100) },
       );
-      const boardIds = [...new Set(data.items.map((item) => String(item.board?.id ?? "")).filter(Boolean))];
-      const titles = boardIds.length ? await columnTitles(boardIds) : new Map<string, Map<string, string>>();
-      return data.items.map((item) => {
-        const boardId = String(item.board?.id ?? "");
-        return { ...toItem(item, boardId, titles.get(boardId) ?? new Map()), boardName: item.board?.name };
+      return data.items.map((raw) => {
+        // A subitem is filed under its parent's board, so it's planned with it.
+        const parent = raw.parent_item;
+        if (parent) {
+          return { ...toItems({ ...raw, subitems: [] }, String(parent.board?.id ?? ""), parent.board?.name)[0], group: null, parentId: String(parent.id) };
+        }
+        return toItems({ ...raw, subitems: [] }, String(raw.board?.id ?? ""), raw.board?.name)[0];
       });
     },
 
@@ -247,23 +268,15 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
       return result;
     },
 
-    async updateItem(itemId, values, name) {
-      const found = await gql<{ items: { board: { id: string } | null }[] }>("query ($ids: [ID!]) { items(ids: $ids) { board { id } } }", { ids: [itemId] });
-      const boardId = found.items[0]?.board?.id;
-      if (!boardId) throw new MondayError("That Monday item no longer exists.");
-      const columns = columnJson(await writableColumns(String(boardId)), values);
-      if (name) columns.name = name;
-      if (Object.keys(columns).length === 0) return;
-      await gql(
-        "mutation ($board: ID!, $item: ID!, $values: JSON!) { change_multiple_column_values(board_id: $board, item_id: $item, column_values: $values, create_labels_if_missing: true) { id } }",
-        { board: String(boardId), item: itemId, values: JSON.stringify(columns) },
-      );
-    },
+    updateItem,
 
     async createItem(boardId, groupTitle, name, values) {
-      const groups = await gql<{ boards: { groups: { id: string; title: string }[] }[] }>("query ($id: [ID!]) { boards(ids: $id) { groups { id title } } }", { id: [boardId] });
-      let groupId = groups.boards[0]?.groups.find((group) => group.title.trim().toLowerCase() === groupTitle.trim().toLowerCase())?.id;
-      if (!groupId) {
+      let groupId: string | undefined;
+      if (groupTitle) {
+        const groups = await gql<{ boards: { groups: { id: string; title: string }[] }[] }>("query ($id: [ID!]) { boards(ids: $id) { groups { id title } } }", { id: [boardId] });
+        groupId = groups.boards[0]?.groups.find((group) => group.title.trim().toLowerCase() === groupTitle.trim().toLowerCase())?.id;
+      }
+      if (groupTitle && !groupId) {
         const created = await gql<{ create_group: { id: string } }>("mutation ($board: ID!, $name: String!) { create_group(board_id: $board, group_name: $name) { id } }", { board: boardId, name: groupTitle });
         groupId = created.create_group.id;
       }
@@ -272,6 +285,17 @@ export function createLiveMonday(token: string, fetchImpl: Fetch = fetch): Monda
         { board: boardId, group: groupId, name, values: JSON.stringify(columnJson(await writableColumns(boardId), values)) },
       );
       return { id: String(item.create_item.id) };
+    },
+
+    async createSubitem(parentItemId, name, values) {
+      const created = await gql<{ create_subitem: { id: string } }>(
+        "mutation ($parent: ID!, $name: String!) { create_subitem(parent_item_id: $parent, item_name: $name, create_labels_if_missing: true) { id } }",
+        { parent: parentItemId, name },
+      );
+      const id = String(created.create_subitem.id);
+      // Subitems have their own columns; write them by title once it exists.
+      await updateItem(id, values);
+      return { id };
     },
 
     async webhookEvents(boardId) {

@@ -12,8 +12,14 @@ export type MondayAccount = {
   userName: string;
 };
 
-/** Which hub table a board feeds, worked out from its name. */
-export type MondayBoardKind = "projects" | "tasks" | "other";
+/**
+ * How a board comes into the hub, worked out from its name:
+ * - projects: each item is a project (subitems are its tasks)
+ * - tasks: each item is a task on the project named in its Project column or group
+ * - project: the whole board is one project, items are its tasks (subitems are subtasks)
+ * - other: not synced (subitem boards, which come in with their parent board)
+ */
+export type MondayBoardKind = "projects" | "tasks" | "project" | "other";
 
 export type MondayBoard = {
   id: string;
@@ -35,6 +41,10 @@ export type MondayItem = {
   updatedAt: string | null;
   /** Column title (lower case) → the text Monday shows in that cell. */
   columns: Record<string, string>;
+  /** Column title (lower case) → Monday's column type (status, people, date, timeline, text…). */
+  types?: Record<string, string>;
+  /** Set on a subitem: its parent item's id. */
+  parentId?: string | null;
 };
 
 export type MondayColumnType = "status" | "text" | "date" | "timeline";
@@ -76,8 +86,10 @@ export interface MondayAdapter {
    * skipped. `name` renames the item.
    */
   updateItem(itemId: string, values: Record<string, MondayCellValue | null>, name?: string): Promise<void>;
-  /** Adds an item to a board, in the group with this title (made if missing). */
-  createItem(boardId: string, groupTitle: string, name: string, values: Record<string, MondayCellValue | null>): Promise<{ id: string }>;
+  /** Adds an item to a board, in the group with this title (made if missing), or the top group when null. */
+  createItem(boardId: string, groupTitle: string | null, name: string, values: Record<string, MondayCellValue | null>): Promise<{ id: string }>;
+  /** Adds a subitem under an item. */
+  createSubitem(parentItemId: string, name: string, values: Record<string, MondayCellValue | null>): Promise<{ id: string }>;
   /** The events a board already sends to the hub. */
   webhookEvents(boardId: string): Promise<string[]>;
   /** Asks Monday to send an event on this board to the hub. Monday checks the address straight away. */
@@ -85,12 +97,13 @@ export interface MondayAdapter {
 }
 
 /** The Monday events the hub listens to. Deleting an item in Monday never deletes anything in the hub. */
-export const MONDAY_WEBHOOK_EVENTS = ["create_item", "change_column_value", "change_name"] as const;
+export const MONDAY_WEBHOOK_EVENTS = ["create_item", "change_column_value", "change_name", "create_subitem", "change_subitem_column_value", "change_subitem_name"] as const;
 export type MondayWebhookEvent = (typeof MONDAY_WEBHOOK_EVENTS)[number];
 
 export function boardKind(name: string): MondayBoardKind {
-  const lower = name.toLowerCase();
-  if (lower.includes("task")) return "tasks";
-  if (lower.includes("project")) return "projects";
-  return "other";
+  const lower = name.trim().toLowerCase();
+  if (!lower || lower.startsWith("subitems of")) return "other";
+  if (/\btasks?\b|to-?dos?\b/.test(lower)) return "tasks";
+  if (/\bprojects?\b|\bjobs?\b|\bproductions?\b|\bshoots\b/.test(lower)) return "projects";
+  return "project";
 }

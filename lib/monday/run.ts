@@ -33,39 +33,108 @@ async function extraOptions(): Promise<ExtraOptions> {
   return extra;
 }
 
+/** Clients added for Monday projects whose board names none; one shared record. */
+export const NO_CLIENT_NAME = "Client to be confirmed";
+
 export async function applyPlanFromMonday(actor: Actor, boards: MondayBoard[], items: MondayItem[]): Promise<SyncPlan> {
   const store = getStore();
   const by = viaMonday(actor);
-  const [projects, tasks, people, extra] = await Promise.all([store.systemList("projects"), store.systemList("tasks"), store.systemList("profiles"), extraOptions()]);
+  const [projects, tasks, people, clients, extra] = await Promise.all([
+    store.systemList("projects"),
+    store.systemList("tasks"),
+    store.systemList("profiles"),
+    store.systemList("clients"),
+    extraOptions(),
+  ]);
   const plan = planSync({ boards, items, projects, tasks, people, extra });
   const now = new Date().toISOString();
+
+  // New projects, each with a client: matched by name, otherwise added.
+  const clientIds = new Map(clients.map((row) => [row.name.trim().toLowerCase(), row.id]));
+  const clientFor = async (name: string | null) => {
+    const wanted = (name ?? NO_CLIENT_NAME).trim();
+    const found = clientIds.get(wanted.toLowerCase());
+    if (found) return found;
+    const created = await store.systemInsert(by, "clients", {
+      name: wanted,
+      kind: "other" as never,
+      brands: [],
+      billingAddress: "",
+      paymentTermsDays: 30,
+      currency: "EUR",
+      accountingId: null,
+      ownerId: null,
+      website: null,
+      brandKit: null,
+      seasonMonth: null,
+    });
+    clientIds.set(wanted.toLowerCase(), created.id);
+    return created.id;
+  };
+  const projectIds = new Map<string, string>(); // project key → new hub id
+  for (const project of plan.newProjects) {
+    const row = await store.systemInsert(by, "projects", {
+      name: project.name,
+      clientId: await clientFor(project.clientName),
+      template: "other",
+      tier: null,
+      producerId: project.producerId,
+      stage: project.stage,
+      health: project.health,
+      startDate: project.startDate,
+      endDate: project.endDate,
+      nextMilestone: project.nextMilestone,
+      locationId: null,
+      summary: "Brought across from Monday.com.",
+      driveUrl: null,
+      frameioUrl: null,
+      mondayId: project.key,
+      reviewRounds: 2,
+      rainLimitPct: 60,
+      windLimitMph: 25,
+    });
+    projectIds.set(project.key, row.id);
+  }
 
   for (const link of plan.linkProjects) await store.systemUpdate(by, "projects", link.projectId, { mondayId: link.mondayId });
   for (const change of plan.updateProjects) await store.systemUpdate(by, "projects", change.id, change.patch);
   for (const link of plan.linkTasks) await store.systemUpdate(by, "tasks", link.taskId, { mondayId: link.mondayId });
   for (const change of plan.updateTasks) await store.systemUpdate(by, "tasks", change.id, { ...change.patch, lastConfirmedAt: now });
-  for (const task of plan.newTasks) {
-    await store.systemInsert(by, "tasks", {
-      title: task.title,
-      projectId: task.projectId,
-      phase: task.phase,
-      assigneeId: task.assigneeId,
-      start: null,
-      due: task.due,
-      status: task.status,
-      priority: task.priority,
-      parentId: null,
-      dependsOn: null,
-      notes: "Brought across from Monday.com.",
-      lastConfirmedAt: now,
-      snoozedUntil: null,
-      mondayId: task.mondayId,
-    });
+
+  // New tasks: top-level ones in one go, then subtasks level by level so each finds its parent.
+  const taskIds = new Map(tasks.filter((row) => row.mondayId).map((row) => [row.mondayId!, row.id]));
+  let pending = plan.newTasks.filter((task) => task.projectId ?? projectIds.get(task.projectKey ?? ""));
+  for (let level = 0; pending.length && level < 5; level += 1) {
+    const ready = pending.filter((task) => !task.parentMondayId || taskIds.has(task.parentMondayId) || !pending.some((row) => row.mondayId === task.parentMondayId));
+    if (ready.length === 0) break;
+    const rows = await store.insertMany(
+      by,
+      "tasks",
+      ready.map((task) => ({
+        title: task.title,
+        projectId: (task.projectId ?? projectIds.get(task.projectKey!))!,
+        phase: task.phase,
+        assigneeId: task.assigneeId,
+        start: task.start,
+        due: task.due,
+        status: task.status,
+        priority: task.priority,
+        parentId: task.parentMondayId ? (taskIds.get(task.parentMondayId) ?? null) : null,
+        dependsOn: null,
+        notes: "Brought across from Monday.com.",
+        lastConfirmedAt: now,
+        snoozedUntil: null,
+        mondayId: task.mondayId,
+      })),
+    );
+    rows.forEach((row) => row.mondayId && taskIds.set(row.mondayId, row.id));
+    const done = new Set(ready.map((task) => task.mondayId));
+    pending = pending.filter((task) => !done.has(task.mondayId));
   }
   return plan;
 }
 
-/** Every project and task board: the button and the daily catch-up. */
+/** Every board: the button and the daily catch-up. */
 export async function syncAllFromMonday(actor: Actor, monday: MondayAdapter = getMondayAdapter()): Promise<SyncPlan | null> {
   const boards = (await monday.boards()).filter((board) => board.kind !== "other");
   if (boards.length === 0) return null;

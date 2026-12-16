@@ -298,8 +298,8 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
       auto = null;
     }
   }
-  const order = { projects: 0, tasks: 1, other: 2 } as const;
-  const shown = [...boards].sort((a, b) => order[a.kind] - order[b.kind]).slice(0, 8);
+  const order = { projects: 0, tasks: 1, project: 2, other: 3 } as const;
+  const shown = [...boards].sort((a, b) => order[a.kind] - order[b.kind]).slice(0, 12);
   return (
     <Panel
       title="Monday.com"
@@ -307,7 +307,7 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
       testId="monday-panel"
       description={
         monday.live
-          ? `Reading ${account?.name ?? "your Monday account"}${account ? ` as ${account.userName}` : ""}. Boards with "Projects" or "Tasks" in the name are linked to the hub. Changes go both ways: edits in Monday come into the hub, and edits to linked tasks and projects in the hub go back to Monday.`
+          ? `Reading ${account?.name ?? "your Monday account"}${account ? ` as ${account.userName}` : ""}. Every board comes in: a board with "Projects", "Jobs" or "Productions" in its name brings each item in as a project, a board with "Tasks" brings in tasks, and any other board becomes one project with its items as tasks. Changes go both ways: edits in Monday come into the hub, and edits to linked tasks and projects in the hub go back to Monday.`
           : "Not connected to your Monday account yet, so this shows the hub's built-in copy of the Rooster boards, which match the starting records. Add MONDAY_API_TOKEN in Vercel to read your own Monday account (docs/setup-monday.md)."
       }
     >
@@ -328,9 +328,10 @@ async function MondayPanel({ lastSyncAt, error }: { lastSyncAt: string | null; e
                 key={board.id}
                 title={board.url ? <a href={board.url} target="_blank" rel="noreferrer" className="hover:underline">{board.name}</a> : board.name}
                 meta={`${board.items} item${board.items === 1 ? "" : "s"}${board.updatedAt ? ` · updated ${formatDate(board.updatedAt)}` : ""}`}
-                aside={<TonePill tone={board.kind === "other" ? "neutral" : "info"} icon={false}>{board.kind === "projects" ? "Projects" : board.kind === "tasks" ? "Tasks" : "Not linked"}</TonePill>}
+                aside={<TonePill tone={board.kind === "other" ? "neutral" : "info"} icon={false}>{board.kind === "projects" ? "Each item a project" : board.kind === "tasks" ? "Tasks" : board.kind === "project" ? "One project" : "Not synced"}</TonePill>}
               />
             ))}
+            {boards.length > shown.length && <ListRow title={`and ${boards.length - shown.length} more board${boards.length - shown.length === 1 ? "" : "s"}`} />}
             {shown.length === 0 && <Empty>No boards in this Monday account yet. Use “Add Rooster boards to Monday” to add the hub’s projects and tasks.</Empty>}
           </List>
         )}
