@@ -2640,8 +2640,9 @@ declare
 begin
   set constraints all deferred;
   perform set_config('hub.skip_activity', 'on', true);
+  -- "where true": Supabase's API refuses a DELETE without a WHERE clause (safeupdate).
   foreach tbl in array tables loop
-    execute format('delete from public.%I', tbl);
+    execute format('delete from public.%I where true', tbl);
   end loop;
   foreach tbl in array tables loop
     if payload ? tbl then
