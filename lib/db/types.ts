@@ -781,6 +781,14 @@ export type Leave = Audit & {
 };
 
 /** Resource planner: who (staff, crew or kit) is on which project, when. */
+/** A link on a project: brief docs, references, decks, assets, folders. Links only, no files (rule 3). */
+export type ProjectLink = Audit & {
+  projectId: string;
+  label: string;
+  url: string;
+  kind: string;
+};
+
 export type Assignment = Audit & {
   kind: "staff" | "crew" | "kit";
   personId: string;

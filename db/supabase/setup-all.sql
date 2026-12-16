@@ -1166,6 +1166,20 @@ create table public."leave" (
 );
 comment on table public."leave" is 'Leave';
 
+create table public."project_links" (
+  id text primary key default gen_random_uuid()::text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  updated_by uuid,
+  actor_type public.actor_type not null default 'person',
+  "project_id" text not null,
+  "label" text not null,
+  "url" text not null,
+  "kind" text not null
+);
+comment on table public."project_links" is 'Project link';
+
 create table public."assignments" (
   id text primary key default gen_random_uuid()::text,
   created_at timestamptz not null default now(),
@@ -1543,6 +1557,7 @@ alter table public."time_entries" add foreign key ("project_id") references publ
 alter table public."time_entries" add foreign key ("task_id") references public."tasks" (id) on delete set null deferrable initially immediate;
 alter table public."leave" add foreign key ("user_id") references public.profiles (id) on delete cascade deferrable initially immediate;
 alter table public."leave" add foreign key ("approver_id") references public.profiles (id) on delete set null deferrable initially immediate;
+alter table public."project_links" add foreign key ("project_id") references public."projects" (id) on delete cascade deferrable initially immediate;
 alter table public."assignments" add foreign key ("project_id") references public."projects" (id) on delete cascade deferrable initially immediate;
 alter table public."knowledge_docs" add foreign key ("owner_id") references public.profiles (id) on delete set null deferrable initially immediate;
 alter table public."email_threads" add foreign key ("owner_id") references public.profiles (id) on delete set null deferrable initially immediate;
@@ -1650,6 +1665,7 @@ create index on public."time_entries" ("project_id");
 create index on public."time_entries" ("task_id");
 create index on public."leave" ("user_id");
 create index on public."leave" ("approver_id");
+create index on public."project_links" ("project_id");
 create index on public."assignments" ("project_id");
 create index on public."knowledge_docs" ("owner_id");
 create index on public."email_threads" ("owner_id");
@@ -1979,6 +1995,9 @@ create trigger time_entries_activity after insert or update or delete on public.
 create trigger leave_audit before insert or update on public."leave" for each row execute function public.set_audit_columns();
 create trigger leave_guard before update on public."leave" for each row execute function public.guard_columns('', '');
 create trigger leave_activity after insert or update or delete on public."leave" for each row execute function public.log_activity('leave', 'Leave', 'kind');
+create trigger project_links_audit before insert or update on public."project_links" for each row execute function public.set_audit_columns();
+create trigger project_links_guard before update on public."project_links" for each row execute function public.guard_columns('', '');
+create trigger project_links_activity after insert or update or delete on public."project_links" for each row execute function public.log_activity('projectLinks', 'Project link', 'label');
 create trigger assignments_audit before insert or update on public."assignments" for each row execute function public.set_audit_columns();
 create trigger assignments_guard before update on public."assignments" for each row execute function public.guard_columns('', '');
 create trigger assignments_activity after insert or update or delete on public."assignments" for each row execute function public.log_activity('assignments', 'Assignment', 'person_name');
@@ -2486,6 +2505,15 @@ revoke all on public."leave" from anon;
 grant select, insert, update, delete on public."leave" to authenticated;
 grant all on public."leave" to service_role;
 
+alter table public."project_links" enable row level security;
+create policy "project_links: read" on public."project_links" for select to authenticated using (public.is_staff());
+create policy "project_links: add" on public."project_links" for insert to authenticated with check (public.is_staff());
+create policy "project_links: change" on public."project_links" for update to authenticated using (public.is_staff()) with check (public.is_staff());
+create policy "project_links: remove" on public."project_links" for delete to authenticated using (public.is_staff());
+revoke all on public."project_links" from anon;
+grant select, insert, update, delete on public."project_links" to authenticated;
+grant all on public."project_links" to service_role;
+
 alter table public."assignments" enable row level security;
 create policy "assignments: read" on public."assignments" for select to authenticated using (public.is_staff());
 create policy "assignments: add" on public."assignments" for insert to authenticated with check (public.is_staff());
@@ -2635,7 +2663,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  tables text[] := array['staff_rates', 'clients', 'contacts', 'leads', 'estimates', 'estimate_lines', 'rate_card', 'packages', 'package_prices', 'case_studies', 'pitches', 'projects', 'project_financials', 'budget_lines', 'tasks', 'check_ins', 'briefs', 'decks', 'deck_sections', 'shots', 'locations', 'shoot_days', 'weather_checks', 'call_sheets', 'call_sheet_confirmations', 'offload_logs', 'incidents', 'equipment', 'kit_bookings', 'crew', 'crew_rates', 'crew_availability', 'crew_bookings', 'crew_searches', 'crew_search_results', 'suppliers', 'deliverables', 'review_rounds', 'review_comments', 'footage_clips', 'licences', 'invoices', 'billing_milestones', 'freelancer_invoices', 'purchase_orders', 'expenses', 'usage_buyouts', 'contracts', 'client_feedback', 'time_entries', 'leave', 'assignments', 'knowledge_docs', 'email_threads', 'agent_runs', 'agent_settings', 'custom_agents', 'approvals', 'notifications', 'activity_log', 'comments', 'saved_views', 'custom_options', 'backups', 'integrations', 'restore_tests'];
+  tables text[] := array['staff_rates', 'clients', 'contacts', 'leads', 'estimates', 'estimate_lines', 'rate_card', 'packages', 'package_prices', 'case_studies', 'pitches', 'projects', 'project_financials', 'budget_lines', 'tasks', 'check_ins', 'briefs', 'decks', 'deck_sections', 'shots', 'locations', 'shoot_days', 'weather_checks', 'call_sheets', 'call_sheet_confirmations', 'offload_logs', 'incidents', 'equipment', 'kit_bookings', 'crew', 'crew_rates', 'crew_availability', 'crew_bookings', 'crew_searches', 'crew_search_results', 'suppliers', 'deliverables', 'review_rounds', 'review_comments', 'footage_clips', 'licences', 'invoices', 'billing_milestones', 'freelancer_invoices', 'purchase_orders', 'expenses', 'usage_buyouts', 'contracts', 'client_feedback', 'time_entries', 'leave', 'project_links', 'assignments', 'knowledge_docs', 'email_threads', 'agent_runs', 'agent_settings', 'custom_agents', 'approvals', 'notifications', 'activity_log', 'comments', 'saved_views', 'custom_options', 'backups', 'integrations', 'restore_tests'];
   tbl text;
 begin
   set constraints all deferred;

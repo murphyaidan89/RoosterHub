@@ -6,7 +6,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { Combobox } from "@/components/ui/combobox";
 import { optionLabel, optionTone } from "@/lib/labels";
-import { cn } from "@/lib/utils";
+import { cn, safeUrl } from "@/lib/utils";
 import { Cell } from "./format";
 import { TONE_BLOCK } from "./pill";
 import { PlaceSearch } from "@/components/places/place-search";
@@ -62,7 +62,7 @@ export function InlineCell({
   const linkHref =
     editable && !emptyValue(value)
       ? field.type === "url"
-        ? String(value)
+        ? safeUrl(value)
         : field.type === "ref" && field.refHref
           ? field.refHref.replace("{id}", String(value))
           : null
