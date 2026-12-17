@@ -13,7 +13,7 @@ export function CalendarBanner({ connection, live, manageInSettings = false }: {
           </Badge>
         ) : (
           <Badge variant="outline" data-testid="calendar-source">
-            Sample calendar
+            Google not connected
           </Badge>
         )}
         <GoogleControls connection={connection} manageInSettings={manageInSettings} />
@@ -24,10 +24,10 @@ export function CalendarBanner({ connection, live, manageInSettings = false }: {
             ? connection.connected
               ? "Your Google Calendar is connected but hidden. Press Show my Google to see it."
               : manageInSettings
-                ? "This is a sample calendar. Connect Google in Settings → Integrations to see and manage your own."
-                : "This is a sample calendar. Press Connect Google to see and manage your own."
-            : "This is a sample calendar, because this copy of the hub can't see the Google keys."}{" "}
-          Changes here are only for the demo and reset when the hub restarts.
+                ? "These meetings are placeholders. Connect Google in Settings → Integrations to see and manage your own calendar."
+                : "These meetings are placeholders. Press Connect Google to see and manage your own calendar."
+            : "These meetings are placeholders, because the hub can't see the Google keys."}{" "}
+          Changes to them aren&apos;t saved.
         </p>
       )}
       {live && !connection.canEditCalendar && (

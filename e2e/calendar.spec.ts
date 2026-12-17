@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { signInAs } from "./helpers";
 
 test.describe("Calendar", () => {
-  test("sits under Work below Inbox, shows the sample calendar and switches views", async ({ page }) => {
+  test("sits under Work below Inbox, shows the placeholder calendar and switches views", async ({ page }) => {
     await signInAs(page, "employee");
     const names = await page.getByRole("navigation").getByRole("link").allInnerTexts();
     expect(names.indexOf("Calendar")).toBe(names.indexOf("Inbox") + 1);
     await page.getByRole("link", { name: "Calendar" }).first().click();
-    await expect(page.getByTestId("calendar-source")).toHaveText("Sample calendar");
+    await expect(page.getByTestId("calendar-source")).toHaveText("Google not connected");
     await expect(page.getByTestId("calendar-time-grid")).toBeVisible();
     await expect(page.getByTestId("calendar-day-column")).toHaveCount(7);
 

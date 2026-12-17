@@ -1,5 +1,6 @@
 "use client";
 
+import { readableSummary } from "@/lib/activity/summary";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Circle, CircleCheck, History, ListTree, MessageSquare, PanelRightOpen, Plus, Trash2 } from "lucide-react";
@@ -292,7 +293,7 @@ export function RecordDrawer({
             {extras?.activity.map((entry) => (
               <li key={entry.id} className="flex items-start justify-between gap-3">
                 <span>
-                  {entry.summary}
+                  {readableSummary(entry.summary, entry.field)}
                   {entry.field && entry.oldValue !== null && (
                     <span className="text-muted-foreground">
                       {" "}

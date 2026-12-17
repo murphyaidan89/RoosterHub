@@ -23,7 +23,7 @@ export default async function NewMeetingPage({ searchParams }: { searchParams: P
       <PageHeader
         title="New meeting"
         crumbs={[{ label: "Calendar", href: backHref }]}
-        description={live ? `Adds it to ${connection.accountEmail ?? "your Google Calendar"}.` : "Adds it to the sample calendar."}
+        description={live ? `Adds it to ${connection.accountEmail ?? "your Google Calendar"}.` : "Adds it to the placeholder calendar until Google is connected."}
       />
       <MeetingForm
         live={live}

@@ -191,7 +191,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           fields={inForm(
             [
               f.text("name", "Location", { width: "16rem" }),
-              f.text("kind", "Kind"),
+              f.sel("kind", "Kind", "locationKind"),
               f.place("address", "Address", { lat: "lat", lng: "lng" }),
               f.text("contactName", "Contact"),
               f.text("contactPhone", "Phone"),

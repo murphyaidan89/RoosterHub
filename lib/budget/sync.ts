@@ -81,3 +81,31 @@ export async function startBudgetSheet(
   await syncProjectFinancials(store, actor, input.projectId);
   return lines.length;
 }
+
+let legacySettled = false;
+
+/**
+ * Budget sheets on projects made before the sheet existed have cost lines
+ * but no production fee, so the sheet's total (costs only) disagreed with
+ * the agreed price shown on the overview, Finance and Reports. This sets the
+ * fee so the sheet's total matches the agreed price (no insurance, as
+ * before), then writes the sheet's figures back. Where costs already
+ * exceed the agreed price it changes nothing. Leadership only; runs until
+ * nothing is left to settle, then stops checking.
+ */
+export async function settleLegacyBudgetSheets(store: HubStore, actor: Actor): Promise<number> {
+  if (legacySettled || actor.viewer.role !== "leadership") return 0;
+  if (!(await budgetSheetReady())) return 0;
+  const [financials, lines] = await Promise.all([store.list(actor.viewer, "projectFinancials"), store.list(actor.viewer, "budgetLines")]);
+  const pending = financials.filter((fin) => fin.feePct == null && fin.insurancePct == null && fin.budget.amountCents > 0 && lines.some((line) => line.projectId === fin.projectId));
+  for (const fin of pending) {
+    const subtotal = lines.filter((line) => line.projectId === fin.projectId).reduce((sum, line) => sum + line.estimate.amountCents, 0);
+    // Costs above the agreed price: leave it for a person to decide, so the agreed price isn't overwritten.
+    const feePct = subtotal === fin.budget.amountCents ? 0 : feeToMatch(subtotal, 0, fin.budget.amountCents);
+    if (feePct === null) continue;
+    await store.update(actor, "projectFinancials", fin.id, { feePct, insurancePct: 0 });
+    await syncProjectFinancials(store, actor, fin.projectId);
+  }
+  legacySettled = true;
+  return pending.length;
+}

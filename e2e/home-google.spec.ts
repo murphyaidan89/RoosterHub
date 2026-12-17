@@ -7,7 +7,7 @@ test.describe("Home: meetings and inbox summary", () => {
     await signInAs(page, "leadership");
     const summary = page.getByTestId("google-summary");
     await expect(summary).toBeVisible();
-    await expect(page.getByTestId("google-source")).toHaveText("Sample data");
+    await expect(page.getByTestId("google-source")).toHaveText("Google not connected");
     await expect(page.getByTestId("google-not-configured")).toBeVisible();
     await expect(page.getByTestId("google-meetings").locator("li").first()).toBeVisible();
     await expect(page.getByTestId("google-messages").locator("li")).toHaveCount(3);

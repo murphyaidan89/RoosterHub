@@ -278,7 +278,7 @@ export default async function ResourcePlannerPage({ searchParams }: { searchPara
           fields={inForm(
             [
               f.text("personName", "Who", { width: "12rem" }),
-              f.text("kind", "Kind"),
+              f.sel("kind", "Kind", "assignmentKind"),
               f.ref("projectId", "Project", names.projects, "/projects/{id}"),
               f.date("start", "From"),
               f.date("end", "To"),

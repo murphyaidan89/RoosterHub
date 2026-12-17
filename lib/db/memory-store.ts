@@ -134,6 +134,25 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
       if (!canWrite(table, "delete", rows[index], ctx)) throw new PermissionError();
       const [removed] = rows.splice(index, 1);
       const record = removed as unknown as Record<string, unknown>;
+      // As the database's foreign keys do: rows that must point here go too,
+      // optional links are cleared.
+      const follow = (target: TableName, targetId: string) => {
+        for (const other of TABLE_NAMES) {
+          for (const [field, type] of Object.entries(REGISTRY[other].columns as Record<string, string>)) {
+            if (type !== `ref:${target}` && type !== `ref:${target}?`) continue;
+            const list = db()[other] as unknown as Record<string, unknown>[];
+            for (let i = list.length - 1; i >= 0; i--) {
+              if (list[i][field] !== targetId) continue;
+              if (type.endsWith("?")) list[i] = { ...list[i], [field]: null };
+              else {
+                const [gone] = list.splice(i, 1);
+                follow(other, String(gone.id));
+              }
+            }
+          }
+        }
+      };
+      follow(table, id);
       log(actor, {
         recordTable: table,
         recordId: id,

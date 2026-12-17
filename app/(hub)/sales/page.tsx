@@ -234,7 +234,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           tableKey="pitches"
           rows={plain(pitches)}
           fields={inForm(
-            [f.text("prospect", "Prospect", { width: "16rem" }), f.text("kind", "Kind"), f.date("due", "Due"), f.sel("status", "Status", "pitchStatus"), f.url("deckUrl", "Deck"), f.ref("leadId", "Lead", Object.fromEntries(leads.map((row) => [row.id, row.name])))],
+            [f.text("prospect", "Prospect", { width: "16rem" }), f.sel("kind", "Kind", "pitchKind"), f.date("due", "Due"), f.sel("status", "Status", "pitchStatus"), f.url("deckUrl", "Deck"), f.ref("leadId", "Lead", Object.fromEntries(leads.map((row) => [row.id, row.name])))],
             ["prospect", "kind", "due", "deckUrl"],
             ["prospect", "due"],
           )}

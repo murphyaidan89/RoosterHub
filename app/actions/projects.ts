@@ -1,5 +1,6 @@
 "use server";
 
+import { projectDisplayName } from "@/lib/projects/name";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
@@ -109,7 +110,7 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
     const end = addDays(dates[dates.length - 1], lastTask);
 
     const project = await store.insert(actor, "projects", {
-      name: `${client.name.split(" ")[0]} · ${data.name}`,
+      name: projectDisplayName(client.name, data.name),
       clientId: data.clientId,
       template: data.template,
       tier: data.tier,
@@ -389,5 +390,26 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       ok: false,
       error: error instanceof Error ? error.message : "Something went wrong.",
     };
+  }
+}
+
+/**
+ * Deletes a project and everything that hangs off it (tasks, shoot days,
+ * bookings, deliverables, budget, links). Leadership & Ops only, and the
+ * database checks that too. Files already copied to Google Drive stay there.
+ */
+export async function deleteProject(id: string): Promise<{ ok: true; message: string; id?: string } | { ok: false; error: string }> {
+  try {
+    const { user, actor } = await currentActor();
+    if (user.role !== "leadership") throw new PermissionError("Only Leadership & Ops can delete projects.");
+    const projectId = z.string().min(1).parse(id);
+    const store = getStore();
+    const project = await store.get(actor.viewer, "projects", projectId);
+    if (!project) return { ok: false, error: "That project has already gone." };
+    await store.remove(actor, "projects", projectId);
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Deleted ${project.name}.` };
+  } catch (error) {
+    return { ok: false, error: error instanceof PermissionError ? error.message : error instanceof Error ? error.message : "Couldn't delete the project." };
   }
 }

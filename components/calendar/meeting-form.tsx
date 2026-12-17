@@ -99,7 +99,7 @@ export function MeetingForm({
           {defaults.hasMeet && <input type="hidden" name="addMeet" value="on" />}
           <label className="flex items-center gap-2 text-sm">
             <Checkbox name="notifyGuests" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Email guests about this
-            {live ? "" : " (sample calendar: nothing is sent)"}
+            {live ? "" : " (Google not connected: nothing is sent)"}
           </label>
         </div>
         {state.error && (
@@ -122,7 +122,7 @@ export function MeetingForm({
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm">
-                Remove this meeting from {live ? "your Google Calendar" : "the sample calendar"}
+                Remove this meeting from {live ? "your Google Calendar" : "the placeholder calendar"}
                 {notify ? " and email the guests" : ""}?
               </span>
               <Button

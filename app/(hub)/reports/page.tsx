@@ -8,6 +8,8 @@ import { guardSection } from "@/components/page/no-access";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { staffCapacityThisWeek } from "@/lib/data/store-source";
 import { isoInDays } from "@/lib/dates";
+import { settleLegacyBudgetSheets } from "@/lib/budget/sync";
+import { getStore } from "@/lib/db";
 import { lookups, staffHub } from "@/lib/hub";
 import { OPTIONS } from "@/lib/labels";
 import { formatMoney, formatMoneyWhole } from "@/lib/money";
@@ -36,6 +38,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const hub = await staffHub();
   const blocked = guardSection(hub, "reports");
   if (blocked) return blocked;
+  await settleLegacyBudgetSheets(getStore(), hub.actor).catch(() => 0);
   const { tab = "health" } = await searchParams;
   const names = await lookups(hub);
   const [projects, tasks, leads, financials, runs, approvals, deliverables, rounds, checkIns, profiles, assignments, leave, feedback] = await Promise.all([

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readableSummary } from "@/lib/activity/summary";
 import Link from "next/link";
 import { MapPreview } from "@/components/places/map-preview";
 import { FileLinks } from "@/components/production/file-links";
@@ -6,6 +7,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink, FolderOpen } from "lucide-react";
 
 import { createProjectDriveFolder } from "@/app/actions/project-files";
+import { deleteProject } from "@/app/actions/projects";
 import { AttachFiles } from "@/components/projects/attach-files";
 import { ProjectCode } from "@/components/projects/project-code";
 import { driveStatus, driveStatusHint } from "@/integrations/google/drive";
@@ -33,6 +35,8 @@ import { optionLabel, tierName } from "@/lib/labels";
 import { formatMoneyWhole, type Currency } from "@/lib/money";
 import { BudgetSheet } from "@/components/budget/budget-sheet";
 import { budgetSheetReady } from "@/lib/budget/ready";
+import { settleLegacyBudgetSheets } from "@/lib/budget/sync";
+import { getStore } from "@/lib/db";
 import type { BudgetLine, ProjectFinancials } from "@/lib/db/types";
 import { getMondayAdapter, type MondayItem } from "@/integrations/monday";
 
@@ -45,6 +49,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const projects = await hub.load("projects");
   const project = projects.find((row) => row.id === id);
   if (!project) notFound();
+  // Older projects' budget sheets have no fee yet: settle them before reading figures.
+  await settleLegacyBudgetSheets(getStore(), hub.actor).catch(() => 0);
   const names = await lookups(hub);
   const drive = tab === "files" || !project.driveUrl ? await driveStatus(hub.user) : null;
   const canMakeFolder = drive === "ready" || drive === "sample";
@@ -135,6 +141,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   Frame.io <ExternalLink className="size-3" />
                 </a>
               </Button>
+            )}
+            {hub.isLeadership && (
+              <ActionButton
+                action={deleteProject.bind(null, project.id)}
+                label="Delete project"
+                variant="ghost"
+                then="/projects"
+                confirm={`Delete ${project.name} for everyone, with its tasks, shoot days, crew bookings, deliverables and budget? This can't be undone. Files already in Google Drive stay there.`}
+              />
             )}
           </>
         }
@@ -456,7 +471,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               .filter((row) => row.projectId === id || (row.recordTable === "projects" && row.recordId === id))
               .slice(0, 80)
               .map((row) => (
-                <ListRow key={row.id} title={row.summary} meta={`${row.actorName} · ${formatDateTime(row.createdAt)}`} />
+                <ListRow key={row.id} title={readableSummary(row.summary, row.field)} meta={`${row.actorName} · ${formatDateTime(row.createdAt)}`} />
               ))}
           </List>
         </Panel>

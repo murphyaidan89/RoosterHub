@@ -11,6 +11,8 @@ import { getXeroAdapter } from "@/integrations/xero";
 import { formatDate, formatDateTime, isoInDays } from "@/lib/dates";
 import { invoiceFields } from "@/lib/field-sets";
 import { f, inForm } from "@/lib/fields";
+import { settleLegacyBudgetSheets } from "@/lib/budget/sync";
+import { getStore } from "@/lib/db";
 import { lookups, plain, staffHub } from "@/lib/hub";
 import { formatMoneyWhole, type Money } from "@/lib/money";
 
@@ -22,6 +24,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const hub = await staffHub();
   const blocked = guardSection(hub, "finance");
   if (blocked) return blocked;
+  await settleLegacyBudgetSheets(getStore(), hub.actor).catch(() => 0);
   const { tab = "overview" } = await searchParams;
   const names = await lookups(hub);
   const [invoices, milestones, freelancerInvoices, financials, pos, expenses, buyouts, contracts, budgetLines] = await Promise.all([

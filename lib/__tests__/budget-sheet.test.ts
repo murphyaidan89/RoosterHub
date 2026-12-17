@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 import { demoUserForRole } from "@/lib/auth/demo-users";
 import type { Role } from "@/lib/auth/roles";
 import { feeToMatch, financialsFromSheet, lineEstimateCents, lineForecastCents, pricedStarterLines, sectionOf, sheetTotals, starterLines } from "@/lib/budget/sheet";
-import { startBudgetSheet, syncProjectFinancials } from "@/lib/budget/sync";
+import { settleLegacyBudgetSheets, startBudgetSheet, syncProjectFinancials } from "@/lib/budget/sync";
 import { createMemoryStore, resetMemoryStoreForTests } from "@/lib/db/memory-store";
 import { buildSeed } from "@/lib/db/seed";
 import { PermissionError } from "@/lib/db/store";
@@ -109,6 +109,19 @@ describe("the sheet drives project financials", () => {
     expect(after.budget.amountCents).toBe(fin.budget.amountCents);
     expect(after.forecastCost.amountCents).toBeLessThan(after.budget.amountCents);
     expect(after.feePct).toBeGreaterThan(0);
+  });
+
+  it("settles older sheets with no fee so the total matches the agreed price", async () => {
+    const lead = actor("leadership");
+    const fin = (await store.list(lead.viewer, "projectFinancials")).find((row) => row.projectId === "pr-harbour")!;
+    const subtotal = (await store.list(lead.viewer, "budgetLines")).filter((row) => row.projectId === "pr-harbour").reduce((sum, row) => sum + row.estimate.amountCents, 0);
+    const agreed = Math.round(subtotal * 1.4);
+    await store.update(lead, "projectFinancials", fin.id, { feePct: null, insurancePct: null, budget: { amountCents: agreed, currency: "EUR" } });
+    expect(await settleLegacyBudgetSheets(store, lead)).toBeGreaterThan(0);
+    const after = (await store.list(lead.viewer, "projectFinancials")).find((row) => row.projectId === "pr-harbour")!;
+    expect(after.budget.amountCents).toBe(agreed);
+    expect(after.feePct).toBeCloseTo(40, 3);
+    expect(after.insurancePct).toBe(0);
   });
 
   it("only Leadership & Ops can see or change budget lines", async () => {

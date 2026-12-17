@@ -13,7 +13,7 @@ const NOTICES: Record<string, string> = {
   connected: "Google connected. Home now shows your own meetings and inbox in this browser.",
   cancelled: "Google connection cancelled. Nothing was shared.",
   "missing-scopes": "Google didn't grant both Gmail and Calendar. Connect again and leave both boxes ticked.",
-  "not-configured": "Google keys aren't set up on this deployment yet, so Home shows sample data.",
+  "not-configured": "Google keys aren't set up on this deployment yet, so Home shows placeholder meetings and mail.",
   error: "Something went wrong connecting Google. Please try again.",
 };
 
@@ -41,7 +41,7 @@ export function GoogleSummary({ day, notice, manageInSettings = false }: { day: 
             </Badge>
           ) : (
             <Badge variant="outline" data-testid="google-source">
-              Sample data
+              Google not connected
             </Badge>
           )}
         </div>
@@ -155,7 +155,7 @@ export function GoogleControls({ connection, manageInSettings = false }: { conne
     <div className="flex items-center gap-2">
       <form action={setGoogleView.bind(null, other)}>
         <Button size="sm" variant="outline" type="submit" data-testid="google-toggle">
-          {other === "sample" ? "Show sample data" : "Show my Google"}
+          {other === "sample" ? "Show placeholders" : "Show my Google"}
         </Button>
       </form>
       {manageInSettings ? (

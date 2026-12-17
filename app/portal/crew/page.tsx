@@ -38,8 +38,8 @@ export default async function Page() {
                       <span>
                         <span className="font-medium">{projectOf.get(row.projectId)?.name}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {row.role} · {day ? formatDayDate(day.date) : ""} · {day?.location}
-                          {row.backup ? " · backup date" : ""}
+                          {row.role} · {row.backup && day?.backupDate ? `backup date ${formatDayDate(day.backupDate)} (if ${formatDayDate(day.date)} moves)` : day ? formatDayDate(day.date) : ""} · {day?.location}
+                          {row.backup && !day?.backupDate ? " · backup date" : ""}
                           {row.holdExpires ? ` · hold until ${formatDayDate(row.holdExpires)}` : ""}
                         </span>
                       </span>

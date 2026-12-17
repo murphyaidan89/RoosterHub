@@ -207,6 +207,22 @@ export const OPTIONS = {
     ["folder", "Folder", "neutral"],
     ["other", "Other", "neutral"],
   ]),
+  locationKind: opts([
+    ["golf_club", "Golf club"],
+    ["hotel", "Hotel"],
+    ["venue", "Venue"],
+    ["outdoor", "Outdoor"],
+    ["studio", "Studio"],
+  ]),
+  pitchKind: opts([
+    ["credentials", "Credentials"],
+    ["tender", "Tender"],
+  ]),
+  assignmentKind: opts([
+    ["staff", "Staff"],
+    ["crew", "Freelancer"],
+    ["kit", "Kit"],
+  ]),
   contactKind: opts([
     ["client", "Client"],
     ["venue", "Venue"],
