@@ -73,6 +73,10 @@ export type DataViewProps = {
   dateField?: string;
   startField?: string;
   endField?: string;
+  /** Timeline view: single dates are deadlines, shown as diamonds (deliverables). */
+  ganttMilestones?: boolean;
+  /** Timeline view: a field shown under each title, e.g. the project. */
+  ganttSubField?: string;
   /** Fields shown under the title on gallery cards. */
   galleryFields?: string[];
   canEdit?: boolean;

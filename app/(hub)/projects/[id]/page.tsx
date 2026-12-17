@@ -286,7 +286,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           canCreate
           createLabel="New task"
           createDefaults={{ projectId: id, status: "todo", priority: "normal", phase: "pre_production" }}
-          presets={[{ name: "By phase", config: { groupBy: "phase" } }, { name: "Timeline", config: { view: "gantt" } }]}
+          ganttSubField="assigneeId"
+          presets={[{ name: "By phase", config: { groupBy: "phase" } }, { name: "Timeline by phase", config: { view: "gantt", groupBy: "phase" } }]}
         />
       )}
 
@@ -328,7 +329,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           rows={plain(days)}
           fields={shootDayFields(names, false)}
           titleField="location"
-          views={["grid", "calendar", "form"]}
+          views={["grid", "calendar", "gantt", "form"]}
           dateField="date"
           href="/production/{id}"
           canCreate
@@ -370,8 +371,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           rows={plain(dels)}
           fields={deliverableFields(names, false)}
           titleField="title"
-          views={["grid", "kanban", "gallery", "form"]}
+          views={["grid", "kanban", "gantt", "gallery", "form"]}
           kanbanField="editStage"
+          dateField="due"
+          ganttMilestones
+          ganttSubField="platform"
           galleryFields={["platform", "aspect", "status", "due"]}
           canCreate
           createLabel="Add deliverable"
