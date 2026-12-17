@@ -184,3 +184,48 @@ describe("every documented placeholder has data", () => {
     for (const field of FIELD_GUIDE) expect(data, field.tag).toHaveProperty(normaliseTag(field.tag));
   });
 });
+
+describe("Maverick template: props, kit, wardrobe and the map", () => {
+  const maverick = new Uint8Array(readFileSync("public/templates/maverick-call-sheet-template.docx"));
+
+  it("asks the AI only for the fields and the wardrobe rows the hub doesn't have", () => {
+    expect(unknownTags(templateTags(maverick)).sort()).toEqual(["#Wardrobe table", "Client contacts on the day", "Talent"].sort());
+  });
+
+  it("fills props per shot, kit rows, wardrobe rows and swaps in the map picture", async () => {
+    const { replaceImage, MAP_IMAGE_ALT } = await import("@/lib/production/call-sheet-template");
+    const withProps: CallSheetInput = {
+      ...input,
+      shoot: { ...input.shoot, runningOrder: [{ time: "09:00", item: "Pro shop", props: "Branded umbrellas" }] },
+      kit: [{ name: "DJI Inspire 3", category: "drone", broughtBy: "Tom Ashworth" }],
+    };
+    const map = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+    const filled = fillTemplate(maverick, templateData(withProps), { Talent: "Two members", "Client contacts on the day": "Pat", "Wardrobe table": [{ Who: "Crew", Wardrobe: "Dark, no logos" }] }, map);
+    const text = docText(filled);
+    expect(text).not.toContain("{{");
+    for (const expected of ["Branded umbrellas", "DJI Inspire 3", "Drone", "Tom Ashworth", "Dark, no logos", "Two members"]) expect(text).toContain(expected);
+    const zip = new PizZip(filled);
+    const media = Object.keys(zip.files).filter((name) => name.startsWith("word/media/"));
+    expect(media.some((name) => Buffer.from(zip.file(name)!.asUint8Array()).equals(Buffer.from(map)))).toBe(true);
+    expect(replaceImage(new PizZip(starter), MAP_IMAGE_ALT, map)).toBe(false);
+  });
+
+  it("stitches OpenStreetMap tiles into one map with a pin when there's no Google key", async () => {
+    const { PNG } = await import("pngjs");
+    const { locationMap, MAP_WIDTH, MAP_HEIGHT } = await import("@/lib/production/static-map");
+    const tile = new PNG({ width: 256, height: 256 });
+    tile.data.fill(200);
+    const tileBytes = PNG.sync.write(tile);
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      return new Response(new Uint8Array(tileBytes));
+    }) as unknown as typeof fetch;
+    const map = await locationMap(53.1, -6.2, fetchImpl);
+    expect(map?.source).toBe("osm");
+    const png = PNG.sync.read(Buffer.from(map!.png));
+    expect([png.width, png.height]).toEqual([MAP_WIDTH, MAP_HEIGHT]);
+    expect(urls.every((url) => url.startsWith("https://tile.openstreetmap.org/15/"))).toBe(true);
+    expect(await locationMap(null, null, fetchImpl)).toBeNull();
+  });
+});

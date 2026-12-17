@@ -38,7 +38,9 @@ Google's wording for the drafts permission mentions sending because that's how G
    - `{{Project}}`, `{{Date}}`, `{{Call time}}`, `{{Location}}`, `{{Parking}}`, `{{Nearest A&E}}`, `{{Weather}}`, `{{Sunset}}`, `{{Crew}}`, `{{Running order}}`, `{{Notes}}`
    - Capitals and spaces don't matter: `{{call time}}` works too.
    - Make up your own, such as `{{Dress code}}` or `{{Catering}}`: the AI writes those from the shoot's details.
-   - For a crew table with one row per person, make a table with one row: first cell `{{#Crew table}}{{Role}}`, then `{{Name}}`, last cell `{{Phone}}{{/Crew table}}`. The same works for `{{#Schedule}}{{Time}}` … `{{Item}}{{/Schedule}}`.
+   - For a crew table with one row per person, make a table with one row: first cell `{{#Crew table}}{{Role}}`, then `{{Name}}`, `{{Phone}}`, `{{Email}}`, last cell `{{Call}}{{/Crew table}}`. The same works for the shot schedule (`{{#Schedule}}{{Time}}` … `{{Item}}` … `{{Props}}{{/Schedule}}`), kit (`{{#Kit table}}{{Kit}}` … `{{Type}}` … `{{Brought by}}{{/Kit table}}`) and wardrobe (`{{#Wardrobe table}}{{Who}}` … `{{Wardrobe}}{{/Wardrobe table}}`, written by the AI).
+   - **Map picture:** insert any picture where the map should go, right-click it → **Edit Alt Text** (Word) or **Alt text** (Google Docs) and type `Location map`. The hub swaps it for a map of the location (Google Maps when `GOOGLE_MAPS_API_KEY` is set and the Maps Static API is turned on for it, otherwise OpenStreetMap).
+   - **Props per shot:** on the shoot day, **Edit running order** now has a **Props needed** box on each line.
 4. Save it as Word: in Google Docs, **File** → **Download** → **Microsoft Word (.docx)**. Keep it under 4 MB.
 5. Back in the hub, click **Choose file**, pick the .docx, give it a name and click **Upload template**. The hub lists the placeholders it found and which ones the AI will write.
 

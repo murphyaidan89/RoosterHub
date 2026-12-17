@@ -9,7 +9,8 @@ import type { Actor } from "@/lib/db/store";
 import type { CallSheet, CallSheetTemplate, ProjectFile } from "@/lib/db/types";
 import type { CallSheetInput } from "./call-sheet";
 import { callSheetPdf } from "./call-sheet-pdf";
-import { DOCX_TYPE, fillTemplate, templateData, templateTags, unknownTags } from "./call-sheet-template";
+import { AI_LOOPS, DOCX_TYPE, fillTemplate, hasMapPicture, normaliseTag, templateData, templateTags, unknownTags } from "./call-sheet-template";
+import { locationMap } from "./static-map";
 
 /**
  * Turns a drafted call sheet into a PDF and files it on the project
@@ -30,20 +31,39 @@ export async function defaultTemplate(): Promise<CallSheetTemplate | null> {
 }
 
 /** The AI's values for placeholders the hub has no field for (e.g. {{Dress code}}). */
-async function aiValues(tags: string[], plainSheet: string, model: string | undefined): Promise<Record<string, string>> {
+type AiValues = Record<string, string | Record<string, string>[]>;
+
+async function aiValues(tags: string[], plainSheet: string, model: string | undefined): Promise<AiValues> {
   if (!tags.length) return {};
+  const loops = tags.filter((tag) => tag.startsWith("#")).map((tag) => ({ tag: tag.slice(1), fields: AI_LOOPS[normaliseTag(tag)] ?? [] }));
+  const fields = tags.filter((tag) => !tag.startsWith("#"));
+  const asks = [
+    ...fields.map((tag) => `"${tag}": a few words to three short lines`),
+    ...loops.map((loop) => `"${loop.tag}": an array of 1 to 8 rows, each an object with keys ${loop.fields.map((f) => `"${f}"`).join(", ")} (short text)`),
+  ];
   const live = await generateLive({
     model,
     maxOutputTokens: 800,
     system:
       "You fill in extra fields on a film crew call sheet for Maverick Social, a social video production agency in Ireland. Use only the call sheet details given and sensible production practice. Short, practical, Irish/UK English, 24-hour times. Never include rates, budgets, fees or internal notes. If a field can't be worked out, write \"TBC\".",
-    prompt: `Call sheet:\n${plainSheet}\n\nFill these fields: ${tags.map((tag) => `"${tag}"`).join(", ")}.\nReply with JSON only: an object with exactly those keys and string values (a few words to three short lines each).`,
+    prompt: `Call sheet:\n${plainSheet}\n\nReply with JSON only: one object with exactly these keys:\n${asks.join("\n")}`,
   });
   const parsed = live ? extractJson(live.text) : null;
-  const values: Record<string, string> = {};
-  for (const tag of tags) {
-    const value = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>)[tag] : undefined;
+  const got = (key: string) => (parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>)[key] : undefined);
+  const values: AiValues = {};
+  for (const tag of fields) {
+    const value = got(tag);
     values[tag] = typeof value === "string" && value.trim() ? value.trim() : "TBC";
+  }
+  for (const loop of loops) {
+    const value = got(loop.tag);
+    const rows = Array.isArray(value)
+      ? value
+          .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
+          .slice(0, 8)
+          .map((row) => Object.fromEntries(loop.fields.map((field) => [field, typeof row[field] === "string" ? String(row[field]) : ""])))
+      : [];
+    values[loop.tag] = rows.length ? rows : [Object.fromEntries(loop.fields.map((field, index) => [field, index === 0 ? "All crew" : "TBC"]))];
   }
   return values;
 }
@@ -80,8 +100,11 @@ export async function makeCallSheetPdf(opts: {
     const stored = await getFileStorage().get(template.filePath);
     if (stored) {
       const tags = templateTags(stored.bytes);
-      const extra = await aiValues(unknownTags(tags), plainSheet, opts.model);
-      const filled = fillTemplate(stored.bytes, templateData(input), extra);
+      const [extra, map] = await Promise.all([
+        aiValues(unknownTags(tags), plainSheet, opts.model),
+        hasMapPicture(stored.bytes) ? locationMap(input.location?.lat, input.location?.lng).catch(() => null) : Promise.resolve(null),
+      ]);
+      const filled = fillTemplate(stored.bytes, templateData(input), extra, map?.png);
       const google = await getGoogleOutbox(opts.user).catch(() => null);
       if (google?.canConvert) {
         try {

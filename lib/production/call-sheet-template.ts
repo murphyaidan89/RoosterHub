@@ -61,8 +61,16 @@ export const FIELD_GUIDE: { tag: string; fills: string }[] = [
 /** Table rows that repeat: {{#Crew table}}{{Role}} {{Name}} {{Phone}}{{/Crew table}}. */
 export const LOOP_GUIDE = [
   { loop: "Crew table", fields: ["Role", "Name", "Phone", "Email", "Call"] },
-  { loop: "Schedule", fields: ["Time", "Item"] },
+  { loop: "Schedule", fields: ["Time", "Item", "Props"] },
+  { loop: "Kit table", fields: ["Kit", "Type", "Brought by"] },
+  { loop: "Wardrobe table", fields: ["Who", "Wardrobe"] },
 ];
+
+/** Row loops the AI writes (the hub has no data for them), with their fields. */
+export const AI_LOOPS: Record<string, string[]> = { wardrobetable: ["Who", "Wardrobe"] };
+
+/** A picture in the template whose Alt Text (description) is this gets the location map. */
+export const MAP_IMAGE_ALT = "Location map";
 
 const LOOP_FIELDS = new Set(LOOP_GUIDE.flatMap((loop) => [normaliseTag(loop.loop), ...loop.fields.map(normaliseTag)]));
 const KNOWN = new Set([...FIELD_GUIDE.map((field) => normaliseTag(field.tag)), "safety", "safetynotes", "shootdate", "time", "calltimes"]);
@@ -111,7 +119,8 @@ export function templateData(input: CallSheetInput): TemplateData {
   return {
     ...data,
     crewtable: input.crew.map(({ booking, member }) => ({ role: booking.role, name: member?.name ?? "TBC", phone: member?.phone ?? "", email: member?.email ?? "", call: shoot.callTime })),
-    schedule: shoot.runningOrder.map((item) => ({ time: item.time, item: item.item })),
+    schedule: shoot.runningOrder.map((item) => ({ time: item.time, item: item.item, props: item.props ?? "" })),
+    kittable: (input.kit ?? []).map((k) => ({ kit: k.name, type: k.category ? k.category[0].toUpperCase() + k.category.slice(1) : "", broughtby: k.broughtBy ?? "" })),
   };
 }
 
@@ -174,18 +183,57 @@ export function templateTags(docx: Uint8Array): string[] {
   return [...seen.values()];
 }
 
-/** Placeholders the hub has no data for, which the AI writes. */
+/** Placeholders the hub has no data for, which the AI writes (AI loops are listed with their #). */
 export function unknownTags(tags: string[]): string[] {
-  return tags.filter((tag) => !tag.startsWith("#") && !KNOWN.has(normaliseTag(tag)) && !LOOP_FIELDS.has(normaliseTag(tag)));
+  return tags.filter((tag) => {
+    const key = normaliseTag(tag);
+    if (tag.startsWith("#")) return key in AI_LOOPS;
+    return !KNOWN.has(key) && !LOOP_FIELDS.has(key);
+  });
 }
 
-/** The filled Word file. `extra` holds the AI's values for unknown placeholders, keyed as written. */
-export function fillTemplate(docx: Uint8Array, data: TemplateData, extra: Record<string, string> = {}): Uint8Array {
+/** True when the template has a picture with the "Location map" Alt Text. */
+export function hasMapPicture(docx: Uint8Array): boolean {
+  try {
+    return /<wp:docPr[^>]*descr="Location map"/i.test(new PizZip(docx).file("word/document.xml")?.asText() ?? "");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Swaps the picture whose Alt Text is `alt` for new PNG bytes. The frame
+ * keeps the template's size, so the new image should have the same shape.
+ */
+export function replaceImage(zip: PizZip, alt: string, png: Uint8Array): boolean {
+  const xml = zip.file("word/document.xml")?.asText();
+  const rels = zip.file("word/_rels/document.xml.rels")?.asText();
+  if (!xml || !rels) return false;
+  const escaped = alt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const drawing = xml.match(new RegExp(`<wp:docPr[^>]*descr="${escaped}"[^>]*/?>[\\s\\S]*?r:embed="([^"]+)"`, "i"));
+  if (!drawing) return false;
+  const target = rels.match(new RegExp(`<Relationship[^>]*Id="${drawing[1]}"[^>]*Target="([^"]+)"`))?.[1]
+    ?? rels.match(new RegExp(`<Relationship[^>]*Target="([^"]+)"[^>]*Id="${drawing[1]}"`))?.[1];
+  if (!target || !/\.png$/i.test(target)) return false;
+  zip.file(`word/${target.replace(/^\/?word\//, "").replace(/^\.\//, "")}`, png);
+  return true;
+}
+
+/**
+ * The filled Word file. `extra` holds the AI's values for unknown placeholders,
+ * keyed as written (an array of rows for an AI loop). `mapPng` replaces the
+ * picture whose Alt Text is "Location map".
+ */
+export function fillTemplate(docx: Uint8Array, data: TemplateData, extra: Record<string, string | Record<string, string>[]> = {}, mapPng?: Uint8Array | null): Uint8Array {
   const doc = open(docx);
+  if (mapPng) replaceImage(doc.getZip(), MAP_IMAGE_ALT, mapPng);
   const merged: TemplateData = { ...data };
   for (const [tag, value] of Object.entries(extra)) {
     const key = normaliseTag(tag);
-    if (key && !(key in data)) merged[key] = value;
+    if (!key || key in data) continue;
+    merged[key] = Array.isArray(value)
+      ? value.map((row) => Object.fromEntries(Object.entries(row).map(([field, text]) => [normaliseTag(field), text])))
+      : value;
   }
   try {
     doc.render(merged);
