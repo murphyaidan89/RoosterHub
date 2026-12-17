@@ -13,20 +13,15 @@ import { StatusPill, TonePill } from "@/components/data/pill";
 import { TableBlock } from "@/components/data/table-block";
 import { PageBody, PageHeader } from "@/components/page/page-header";
 import { RunningOrder } from "@/components/production/running-order";
+import { WorkingTimePanel } from "@/components/production/working-time";
 import { getWeatherAdapter } from "@/integrations/weather";
 import { formatDate, formatDateTime, formatLongDate } from "@/lib/dates";
 import { bookingFields } from "@/lib/field-sets";
 import { f, inForm } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
+import { checkDays } from "@/lib/working-time";
 
 export const metadata: Metadata = { title: "Shoot day" };
-
-const hours = (from: string | null, to: string | null) => {
-  if (!from || !to) return 0;
-  const [fh, fm] = from.split(":").map(Number);
-  const [th, tm] = to.split(":").map(Number);
-  return (th * 60 + tm - (fh * 60 + fm)) / 60;
-};
 
 export default async function ShootDayPage({ params }: { params: Promise<{ id: string }> }) {
   const hub = await staffHub();
@@ -66,7 +61,9 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
   const dayOffloads = offloads.filter((row) => row.shootDayId === id);
   const dayIncidents = incidents.filter((row) => row.shootDayId === id);
   const dayShots = shots.filter((row) => row.projectId === day.projectId && (row.shootDayId === id || row.shootDayId === null));
-  const length = hours(day.callTime, day.wrapTime);
+  // Warnings only: a schedule that breaks a rule still saves.
+  const workingTime = checkDays([day], { allDays: shootDays, locations, bookings, crewNames: names.crew }).get(id)!;
+  const timeAlerts = workingTime.findings.filter((row) => row.severity !== "info");
   const breach = day.outdoor && (forecast.rainPct > project.rainLimitPct || forecast.windMph > project.windLimitMph);
   const unsafeOffloads = dayOffloads.filter((row) => row.cleared && (row.verifiedCopies < 2 || !row.checksumVerified));
   const equipmentNames = Object.fromEntries(equipment.map((row) => [row.id, row.name]));
@@ -98,7 +95,7 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
         }
       />
 
-      {(length > 11 || unsafeOffloads.length > 0 || breach) && (
+      {(timeAlerts.length > 0 || unsafeOffloads.length > 0 || breach) && (
         <div className="mb-4 flex flex-col gap-2">
           {breach && (
             <Alert>
@@ -106,7 +103,15 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
               {day.backupDate ? "Run a weather check to draft the move to the backup date." : "There's no backup date set."}
             </Alert>
           )}
-          {length > 11 && <Alert>This is a {length.toFixed(1)}-hour day from call to wrap. Plan breaks and an 11-hour turnaround before the next call.</Alert>}
+          {timeAlerts.length > 0 && (
+            <Alert>
+              Working time: {timeAlerts.map((row) => row.title.charAt(0).toLowerCase() + row.title.slice(1)).join("; ")}.{" "}
+              <a href="#working-time" className="underline">
+                See the suggested fixes
+              </a>{" "}
+              (guidance, not legal advice).
+            </Alert>
+          )}
           {unsafeOffloads.length > 0 && <Alert>{unsafeOffloads.length} card{unsafeOffloads.length === 1 ? " was" : "s were"} cleared without two verified copies. Check the offload log.</Alert>}
         </div>
       )}
@@ -197,6 +202,10 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="mt-6 flex flex-col gap-6">
+        <div id="working-time" className="scroll-mt-20">
+          <WorkingTimePanel check={workingTime} />
+        </div>
+
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">Crew on the day</h2>
           <TableBlock
