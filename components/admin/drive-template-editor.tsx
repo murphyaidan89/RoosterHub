@@ -19,7 +19,7 @@ import {
 } from "@/lib/drive/template";
 import { cn } from "@/lib/utils";
 
-const EXAMPLE = { code: "M-4821", client: "Kilbrannagh Golf Club", project: "Summer membership film", year: "2027" };
+const EXAMPLE = { code: "M26-4821", client: "Kilbrannagh Golf Club", project: "Summer membership film", year: "2027" };
 
 /**
  * Settings → Workspace: how every project's Google Drive folder is laid out

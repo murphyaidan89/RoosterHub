@@ -45,7 +45,7 @@ export default async function NewProjectPage() {
           status: drive,
           hint: driveStatusHint(drive),
           rootName: template.rootName,
-          example: projectFolderName(template, { code: "M-1234", name: "Client · Project name" }, "Client"),
+          example: projectFolderName(template, { code: "M26-1234", name: "Client · Project name" }, "Client"),
           folders: template.folders.map((row) => row.path),
         }}
       />

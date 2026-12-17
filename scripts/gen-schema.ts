@@ -506,7 +506,7 @@ $$;`,
 
 out(
   "-- ---------------------------------------------------------------------------",
-  "-- Project codes: M- and four random digits, unique, given when a project is",
+  "-- Project codes: M, the two-digit year and four random digits (M26-4821), unique, given when a project is",
   "-- made (lib/projects/code.ts does the same for the in-memory store).",
   "-- ---------------------------------------------------------------------------",
   PROJECT_CODE_SQL,

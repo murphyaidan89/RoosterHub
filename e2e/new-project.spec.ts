@@ -46,7 +46,7 @@ test.describe("New Project", () => {
 
     // The project code is on the page, and on the attached file's name.
     const code = (await page.getByTestId("project-code").innerText()).trim().split(/\s/)[0];
-    expect(code).toMatch(/^M-\d{4}$/);
+    expect(code).toMatch(/^M\d{2}-\d{4}$/);
     await expect(page.getByTestId("drive-folder-link")).toHaveAttribute("href", /drive\.google\.com\/drive\/folders\//);
 
     await page.goto(`${url}?tab=files`);

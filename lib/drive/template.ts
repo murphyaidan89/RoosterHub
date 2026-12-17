@@ -145,7 +145,7 @@ export function projectFolderName(template: DriveTemplate, project: { code: stri
   );
 }
 
-/** "M-4821 · Brief · Client brief.pdf": the pattern, then the original extension. */
+/** "M26-4821 · Brief · Client brief.pdf": the pattern, then the original extension. */
 export function projectFileName(
   template: DriveTemplate,
   project: { code: string | null; name: string; startDate?: string },

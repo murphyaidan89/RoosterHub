@@ -28,7 +28,7 @@ export async function searchRecords(query: string): Promise<SearchHit[]> {
     const project = projects.find((row) => row.id === id);
     return project ? projectTitle(project) : "";
   };
-  // Searching a project code ("M-4821" or "4821") finds the project and everything on it.
+  // Searching a project code ("M26-4821" or "4821") finds the project and everything on it.
   const codeProjects = new Set(projects.filter((row) => row.code && has(row.code)).map((row) => row.id));
   const hits: SearchHit[] = [
     ...projects.filter((row) => has(row.name, row.code)).slice(0, 5).map((row) => ({ group: "Projects", title: projectTitle(row), detail: row.nextMilestone, href: `/projects/${row.id}` })),

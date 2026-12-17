@@ -5,7 +5,7 @@ import { Check, Copy } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** The project code (M-4821) as a badge; click to copy it for an email, invoice or file name. */
+/** The project code (M26-4821) as a badge; click to copy it for an email, invoice or file name. */
 export function ProjectCode({ code, className }: { code: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   return (

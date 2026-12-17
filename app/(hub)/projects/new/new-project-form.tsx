@@ -435,7 +435,7 @@ export function NewProjectForm({
             <li>{ticked.length ? `${ticked.length} deliverable${ticked.length === 1 ? "" : "s"}` : "No deliverables yet (add them on the project)"}</li>
             <li>The deck, with AI-drafted sections for the team to edit</li>
             <li>Budget and billing schedule (Leadership & Ops)</li>
-            <li>A unique project code (M- and four digits) for invoices, reviews, footage, folders and files</li>
+            <li>A unique project code (M, the year and four digits, e.g. M26-4821) for invoices, reviews, footage, folders and files</li>
             {files.length > 0 && <li>{files.length} attached file{files.length === 1 ? "" : "s"}, named with the code</li>}
           </ul>
           <div className="flex flex-col gap-1.5 rounded-md border p-3" data-testid="drive-folder-option">

@@ -1,11 +1,12 @@
--- Project codes (M-1234), files attached to projects with their Google Drive
+-- Project codes (M26-1234), files attached to projects with their Google Drive
 -- copies, and the Drive folder template (Settings → Workspace), for a database
 -- set up before 17/12/2026.
 --
 -- Paste the whole file into Supabase → SQL Editor → New query and press Run once.
 -- Safe to run more than once. It also includes the two patches from 16/12/2026
 -- (call sheets, project links), so it doesn't matter whether those were run.
--- Every existing project gets its own random code; codes already given are kept.
+-- Every existing project gets its own code (M + the year it was made + four random
+-- digits, e.g. M26-4821); codes already given are kept.
 -- Copied from the generated migration (npm run db:schema).
 
 -- ===== Part 1 of 4: call sheets (2026-12-16-call-sheets.sql) =====
@@ -212,22 +213,25 @@ alter table if exists public."project_files" add column if not exists "drive_url
 drop trigger if exists projects_guard on public."projects";
 create trigger projects_guard before update on public."projects" for each row execute function public.guard_columns('', 'code');
 
-create or replace function public.new_project_code()
+drop function if exists public.new_project_code();
+create or replace function public.new_project_code(made_at timestamptz default now())
 returns text
 language plpgsql
 set search_path = ''
 as $$
 declare
   candidate text;
+  -- M26-: "M" and the two-digit year the project was made, in Irish time.
+  prefix text := 'M' || to_char(made_at at time zone 'Europe/Dublin', 'YY') || '-';
 begin
-  -- 9,000 possible codes: try random ones until a free one turns up.
+  -- 9,000 possible codes a year: try random ones until a free one turns up.
   for attempt in 1..200 loop
-    candidate := 'M-' || (1000 + floor(random() * 9000))::int::text;
+    candidate := prefix || (1000 + floor(random() * 9000))::int::text;
     if not exists (select 1 from public.projects where code = candidate) then
       return candidate;
     end if;
   end loop;
-  raise exception 'No free project code found. Ask for codes to be made longer.';
+  raise exception 'No free project code found for this year.';
 end;
 $$;
 
@@ -243,7 +247,7 @@ begin
     new.code := old.code;
   end if;
   if new.code is null or btrim(new.code) = '' then
-    new.code := public.new_project_code();
+    new.code := public.new_project_code(coalesce(new.created_at, now()));
   end if;
   return new;
 end;
@@ -259,8 +263,8 @@ declare
   r record;
 begin
   perform set_config('hub.skip_activity', 'on', true);
-  for r in select id from public.projects where code is null or btrim(code) = '' order by created_at loop
-    update public.projects set code = public.new_project_code() where id = r.id;
+  for r in select id, created_at from public.projects where code is null or code !~ '^M[0-9]{2}-[0-9]{4}$' order by created_at loop
+    update public.projects set code = public.new_project_code(r.created_at) where id = r.id;
   end loop;
   perform set_config('hub.skip_activity', 'off', true);
 end;

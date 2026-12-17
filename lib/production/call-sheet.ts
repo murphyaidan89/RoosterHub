@@ -13,6 +13,8 @@ export type CallSheetInput = {
   version: number;
   project: (Pick<Project, "name"> & Partial<Pick<Project, "code">>) | null;
   clientName: string | null;
+  /** Kit booked for the day (no costs). */
+  kit?: { name: string; category: string; broughtBy: string | null }[];
   shoot: Pick<ShootDay, "date" | "location" | "callTime" | "firstShot" | "lunch" | "wrapTime" | "outdoor" | "runningOrder" | "dayNumber">;
   location: Pick<Location, "name" | "address" | "lat" | "lng" | "parking" | "reportTo" | "rules" | "what3words" | "nearestAe" | "contactName" | "contactPhone"> | null;
   crew: { booking: Pick<CrewBooking, "role">; member: (Pick<Crew, "name" | "phone"> & { email?: string | null }) | null }[];
@@ -55,7 +57,8 @@ export function buildCallSheet(input: CallSheetInput): string {
       : "Check the forecast the day before.",
     "",
     "RUNNING ORDER",
-    ...(shoot.runningOrder.length ? shoot.runningOrder.map((item) => `${item.time}  ${item.item}`) : ["To follow."]),
+    ...(shoot.runningOrder.length ? shoot.runningOrder.map((item) => `${item.time}  ${item.item}${item.props ? ` (props: ${item.props})` : ""}`) : ["To follow."]),
+    ...(input.kit?.length ? ["", "KIT", ...input.kit.map((k) => `${k.name}${k.broughtBy ? `: ${k.broughtBy}` : ""}`)] : []),
     "",
     "CREW",
     ...(input.crew.length ? input.crew.map(({ booking, member }) => `${booking.role}: ${member?.name ?? "TBC"}${member?.phone ? `, ${member.phone}` : ""}`) : ["To be confirmed."]),

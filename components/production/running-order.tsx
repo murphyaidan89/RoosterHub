@@ -8,7 +8,7 @@ import { updateRecord } from "@/app/actions/records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-type Item = { time: string; item: string };
+type Item = { time: string; item: string; props?: string };
 
 /** The day's running order, edited in place and saved on the shoot day. */
 export function RunningOrder({ shootDayId, items, canEdit }: { shootDayId: string; items: Item[]; canEdit: boolean }) {
@@ -25,7 +25,10 @@ export function RunningOrder({ shootDayId, items, canEdit }: { shootDayId: strin
           {items.map((row, index) => (
             <li key={index} className="flex gap-3">
               <span className="w-12 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{row.time}</span>
-              {row.item}
+              <span>
+                {row.item}
+                {row.props ? <span className="text-muted-foreground"> · Props: {row.props}</span> : null}
+              </span>
             </li>
           ))}
         </ol>
@@ -43,7 +46,8 @@ export function RunningOrder({ shootDayId, items, canEdit }: { shootDayId: strin
       {rows.map((row, index) => (
         <div key={index} className="flex gap-2">
           <Input className="w-24" value={row.time} onChange={(e) => setRows((prev) => prev.map((r, i) => (i === index ? { ...r, time: e.target.value } : r)))} aria-label="Time" />
-          <Input value={row.item} onChange={(e) => setRows((prev) => prev.map((r, i) => (i === index ? { ...r, item: e.target.value } : r)))} aria-label="What happens" />
+          <Input value={row.item} onChange={(e) => setRows((prev) => prev.map((r, i) => (i === index ? { ...r, item: e.target.value } : r)))} aria-label="What happens" placeholder="What happens" />
+          <Input className="w-56" value={row.props ?? ""} onChange={(e) => setRows((prev) => prev.map((r, i) => (i === index ? { ...r, props: e.target.value } : r)))} aria-label="Props needed" placeholder="Props needed" />
           <Button size="icon" variant="ghost" aria-label="Remove" onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}>
             <X className="size-4" />
           </Button>
@@ -58,7 +62,10 @@ export function RunningOrder({ shootDayId, items, canEdit }: { shootDayId: strin
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const clean = rows.filter((row) => row.item.trim()).sort((a, b) => a.time.localeCompare(b.time));
+              const clean = rows
+                .filter((row) => row.item.trim())
+                .map(({ time, item, props }) => (props?.trim() ? { time, item, props: props.trim() } : { time, item }))
+                .sort((a, b) => a.time.localeCompare(b.time));
               const result = await updateRecord("shootDays", shootDayId, { runningOrder: clean });
               if (!result.ok) setError(result.error);
               else {

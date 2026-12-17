@@ -235,7 +235,7 @@ export type ProjectHealth = "on_track" | "at_risk" | "off_track";
 
 export type Project = Audit & {
   name: string;
-  /** Unique project code, M- and four digits (e.g. M-4821). Null only until the database patch has run. */
+  /** Unique project code, M, the two-digit year and four digits (e.g. M26-4821). Null only until the database patch has run. */
   code: string | null;
   clientId: string;
   template: ProjectTemplate;
@@ -396,7 +396,8 @@ export type Location = Audit & {
 
 export type WeatherRisk = "clear" | "watch" | "poor";
 
-export type RunningOrderItem = { time: string; item: string };
+/** One line of the day; props are what that shot needs (shown on the call sheet). */
+export type RunningOrderItem = { time: string; item: string; props?: string };
 
 export type ShootDay = Audit & {
   projectId: string;

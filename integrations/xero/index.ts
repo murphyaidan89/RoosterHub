@@ -14,7 +14,7 @@ export type XeroInvoiceInput = {
   number: string;
   contactName: string;
   description: string;
-  /** The project code (M-4821), shown as the invoice reference in Xero. */
+  /** The project code (M26-4821), shown as the invoice reference in Xero. */
   reference?: string | null;
   amountCents: number;
   currency: string;

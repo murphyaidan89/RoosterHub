@@ -152,7 +152,7 @@ export const REGISTRY = {
   }),
   projects: def("Project", "name", {
     name: "text",
-    /** M-1234: unique, given when the project is made (DB trigger / memory store), never changed. */
+    /** M26-1234: unique, given when the project is made (DB trigger / memory store), never changed. */
     code: "text?",
     clientId: "ref:clients",
     template: "text",

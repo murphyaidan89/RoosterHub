@@ -175,7 +175,7 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
       const at = now().toISOString();
       const row = {
         ...(values as NewRow<typeof table>),
-        ...(table === "projects" && !(values as { code?: string | null }).code ? { code: newProjectCode(db().projects.map((p) => p.code)) } : {}),
+        ...(table === "projects" && !(values as { code?: string | null }).code ? { code: newProjectCode(db().projects.map((p) => p.code), Math.random, now()) } : {}),
         id: values.id ?? newId(table),
         createdAt: at,
         updatedAt: at,

@@ -129,10 +129,10 @@ reset role;
 
 -- Project codes and workspace settings -------------------------------------
 select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000001');
-select pg_temp.assert((select count(*) = count(distinct code) and bool_and(code ~ '^M-[0-9]{4}$') from public.projects), 'every project has its own M-#### code');
+select pg_temp.assert((select count(*) = count(distinct code) and bool_and(code ~ '^M[0-9]{2}-[0-9]{4}$') from public.projects), 'every project has its own M##-#### code');
 insert into public.projects (name, client_id, template, stage, start_date, end_date, next_milestone, review_rounds, rain_limit_pct, wind_limit_mph)
   values ('Code test', 'cl-kilbrannagh', 'golf', 'lead', current_date, current_date, 'x', 1, 60, 20);
-select pg_temp.assert((select code ~ '^M-[0-9]{4}$' from public.projects where name = 'Code test'), 'a new project is given a code');
+select pg_temp.assert((select code ~ '^M[0-9]{2}-[0-9]{4}$' from public.projects where name = 'Code test'), 'a new project is given a code');
 select pg_temp.assert((select count(distinct code) = count(*) from public.projects), 'the new code is not already in use');
 update public.projects set code = null where name = 'Code test';
 select pg_temp.assert((select code is not null from public.projects where name = 'Code test'), 'a code cannot be cleared');
@@ -141,7 +141,7 @@ select pg_temp.assert((select count(*) from public.workspace_settings) = 1, 'lea
 reset role;
 
 select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000002');
-select pg_temp.assert(pg_temp.blocked($$update public.projects set code = 'M-0000' where name = 'Code test'$$), 'employee cannot change a project code');
+select pg_temp.assert(pg_temp.blocked($$update public.projects set code = 'M26-0000' where name = 'Code test'$$), 'employee cannot change a project code');
 select pg_temp.assert((select count(*) from public.workspace_settings) = 1, 'employee can read the folder template');
 select pg_temp.assert(pg_temp.blocked($$update public.workspace_settings set value = '{"x":1}'::jsonb$$), 'employee cannot change the folder template');
 reset role;

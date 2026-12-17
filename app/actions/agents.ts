@@ -125,20 +125,29 @@ async function callSheetContext(actor: Actor, shootDayId: string) {
   const store = getStore();
   const shoot = await store.get(actor.viewer, "shootDays", shootDayId);
   if (!shoot) throw new Error("Shoot day not found.");
-  const [project, location, allBookings, crew, profiles] = await Promise.all([
+  const [project, location, allBookings, crew, profiles, kitBookings, equipment] = await Promise.all([
     store.get(actor.viewer, "projects", shoot.projectId),
     shoot.locationId ? store.get(actor.viewer, "locations", shoot.locationId) : Promise.resolve(null),
     store.list(actor.viewer, "crewBookings"),
     store.list(actor.viewer, "crew"),
     store.systemList("profiles"),
+    store.list(actor.viewer, "kitBookings"),
+    store.list(actor.viewer, "equipment"),
   ]);
   const client = project ? await store.get(actor.viewer, "clients", project.clientId) : null;
   const bookings = allBookings.filter((row) => row.shootDayId === shootDayId && row.status === "confirmed" && !row.backup);
+  const kit = kitBookings
+    .filter((row) => row.shootDayId === shootDayId)
+    .map((row) => {
+      const item = equipment.find((e) => e.id === row.equipmentId);
+      return { name: item?.name ?? "Kit", category: item?.category ?? "", broughtBy: row.broughtBy };
+    });
   const place = { name: location?.name ?? shoot.location, lat: location?.lat ?? 53.35, lng: location?.lng ?? -6.26 };
   const forecast = await getWeatherAdapter().forecast(place, shoot.date, today());
   const producer = profiles.find((row) => row.id === project?.producerId) ?? null;
   const input = (version: number, notes: string | null, nearestAe: string | null): CallSheetInput => ({
     version,
+    kit,
     project,
     clientName: client?.name ?? null,
     shoot,
