@@ -76,6 +76,16 @@ export const OPTIONS = {
     ["licence", "Licence"],
     ["travel", "Travel"],
   ]),
+  budgetSection: opts([
+    ["pre_production", "Pre-production"],
+    ["production", "Production crew"],
+    ["talent", "Talent & locations"],
+    ["equipment", "Equipment"],
+    ["post", "Post production"],
+    ["travel", "Travel & expenses"],
+    ["licence", "Music & licences"],
+    ["other", "Other"],
+  ]),
   weatherRisk: opts([
     ["clear", "Fair", "good"],
     ["watch", "Keep an eye", "warn"],

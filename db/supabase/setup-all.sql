@@ -429,7 +429,9 @@ create table public."project_financials" (
   "actual_cost_cents" bigint not null,
   "actual_cost_currency" text not null,
   "forecast_cost_cents" bigint not null,
-  "forecast_cost_currency" text not null
+  "forecast_cost_currency" text not null,
+  "fee_pct" double precision,
+  "insurance_pct" double precision
 );
 comment on table public."project_financials" is 'Project financials';
 
@@ -446,7 +448,15 @@ create table public."budget_lines" (
   "estimate_cents" bigint not null,
   "estimate_currency" text not null,
   "actual_cents" bigint not null,
-  "actual_currency" text not null
+  "actual_currency" text not null,
+  "sort_order" integer,
+  "units" double precision,
+  "unit_label" text,
+  "time" double precision,
+  "time_label" text,
+  "rate_cents" bigint,
+  "rate_currency" text,
+  "notes" text
 );
 comment on table public."budget_lines" is 'Budget line';
 

@@ -269,15 +269,41 @@ export type ProjectFinancials = Audit & {
   actualCost: Money;
   /** Costs expected by the end of the project. */
   forecastCost: Money;
+  /**
+   * Budget sheet markups, as percentages of the lines' estimate (lib/budget/sheet.ts).
+   * Null until the sheet is used. Once a project has budget lines, the sheet sets
+   * budget, actualCost and forecastCost.
+   */
+  feePct: number | null;
+  insurancePct: number | null;
 };
 
-/** Leadership & Ops only. */
+/** Sections of a project's line-item budget, in the order the sheet shows them. */
+export const BUDGET_SECTIONS = ["pre_production", "production", "talent", "equipment", "post", "travel", "licence", "other"] as const;
+export type BudgetSection = (typeof BUDGET_SECTIONS)[number];
+
+/**
+ * Leadership & Ops only. One line of a project's budget sheet: units × time ×
+ * rate gives the estimate (or the estimate is typed in as a lump sum when
+ * there's no rate); actual is what it really cost.
+ */
 export type BudgetLine = Audit & {
   projectId: string;
-  category: RateCategory;
+  /** A BudgetSection. Older rows may still say crew or kit (see lib/budget/sheet.ts). */
+  category: string;
   description: string;
   estimate: Money;
   actual: Money;
+  sortOrder: number | null;
+  units: number | null;
+  /** e.g. crew, kit, allow. */
+  unitLabel: string | null;
+  time: number | null;
+  /** e.g. days, hours, each. */
+  timeLabel: string | null;
+  /** Cost per unit per time. Null means the estimate is a lump sum. */
+  rate: Money | null;
+  notes: string | null;
 };
 
 export const PHASES = ["pre_production", "production", "post", "delivery"] as const;

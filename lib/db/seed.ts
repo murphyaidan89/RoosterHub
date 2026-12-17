@@ -7,6 +7,7 @@ import { buildCrew } from "./seed-crew";
 import { buildContent } from "./seed-content";
 import { calendar, eur, gbp, rowsFor } from "./seed-helpers";
 import type * as T from "./types";
+import { DEFAULT_FEE_PCT, DEFAULT_INSURANCE_PCT, feeToMatch, financialsFromSheet, lineEstimateCents, sheetTotals } from "@/lib/budget/sheet";
 
 /**
  * The hub's starting records (docs/demo-setup.md): nine clubs and hotels,
@@ -186,35 +187,130 @@ export function buildSeed(now: Date = new Date()): SeedData {
     ],
   );
 
-  const projectFinancials = R<"projectFinancials">({}, [
-    { id: "pf-1", projectId: "pr-kil-summer", budget: eur(18500), actualCost: eur(7900), forecastCost: eur(12600) },
+  // Line-item budgets (the project Budget tab) for four projects. Their financials
+  // come from the sheet, so the dashboards and the sheet agree.
+  type SeedLine = [section: T.BudgetSection, description: string, units: number, unitLabel: string, time: number, timeLabel: string, rate: number | null, estimate: number | null, actual: number, notes?: string];
+  const sheets: Record<string, { agreed: number; lines: SeedLine[] }> = {
+    "pr-rathcoole": {
+      agreed: 28500,
+      lines: [
+        ["pre_production", "Producer (prep)", 1, "crew", 4, "days", 340, null, 1360],
+        ["pre_production", "Recce and shot list", 1, "crew", 1, "days", 900, null, 900],
+        ["production", "Director", 1, "crew", 3, "days", 1000, null, 3000],
+        ["production", "Director of photography", 1, "crew", 3, "days", 900, null, 2700],
+        ["production", "Camera assistant", 1, "crew", 3, "days", 340, null, 1360, "Extra half day for the castle interiors"],
+        ["production", "Drone pilot (with drone)", 1, "crew", 2, "days", 700, null, 2450, "Weather day added"],
+        ["production", "Sound recordist", 1, "crew", 3, "days", 460, null, 1380],
+        ["production", "Photographer", 1, "crew", 2, "days", 580, null, 1160],
+        ["production", "Meals and craft service", 1, "allow", 3, "days", 150, null, 520],
+        ["talent", "Featured talent (golfers)", 3, "talent", 1, "days", 350, null, 1050],
+        ["equipment", "Cinema camera package", 1, "kit", 3, "days", 350, null, 1400],
+        ["equipment", "Lighting package", 1, "kit", 3, "days", 220, null, 880],
+        ["equipment", "Gimbal and slider", 1, "kit", 3, "days", 80, null, 240],
+        ["post", "Editor", 1, "crew", 10, "days", 330, null, 5610, "Three extra rounds of changes"],
+        ["post", "Colour grade", 1, "crew", 2, "days", 450, null, 1350],
+        ["post", "Sound mix", 1, "crew", 1, "days", 400, null, 800],
+        ["post", "Captions and subtitles", 19, "videos", 1, "each", 15, null, 285],
+        ["travel", "Hotel nights", 4, "rooms", 2, "nights", 140, null, 1260],
+        ["travel", "Mileage", 2, "vehicles", 280, "miles", 0.42, null, 235],
+        ["licence", "Premium music licence", 1, "track", 1, "each", 900, null, 1200],
+      ],
+    },
+    "pr-kil-summer": {
+      agreed: 18500,
+      lines: [
+        ["pre_production", "Producer (prep)", 1, "crew", 3, "days", 340, null, 1020],
+        ["production", "Director of photography", 1, "crew", 2, "days", 900, null, 900],
+        ["production", "Camera assistant", 1, "crew", 2, "days", 340, null, 340],
+        ["production", "Drone pilot (with drone)", 1, "crew", 2, "days", 700, null, 700],
+        ["production", "Producer (shoot)", 1, "crew", 2, "days", 340, null, 340],
+        ["production", "Sound recordist", 1, "crew", 2, "days", 460, null, 460],
+        ["talent", "Members as talent (club vouchers)", 1, "allow", 1, "each", null, 600, 0],
+        ["production", "Meals and craft service", 1, "allow", 2, "days", 120, null, 0],
+        ["equipment", "Cinema camera package", 1, "kit", 2, "days", 350, null, 350],
+        ["equipment", "Gimbal and slider", 1, "kit", 2, "days", 80, null, 0],
+        ["post", "Editor", 1, "crew", 8, "days", 330, null, 0],
+        ["post", "Colour grade", 1, "crew", 1, "days", 450, null, 0],
+        ["post", "Sound mix", 1, "crew", 1, "days", 400, null, 0],
+        ["post", "Captions and subtitles", 13, "videos", 1, "each", 15, null, 0],
+        ["travel", "Mileage", 1, "vehicle", 160, "miles", 0.42, null, 70],
+        ["travel", "Hotel nights", 2, "rooms", 1, "nights", 140, null, 280],
+        ["licence", "Library music licence", 2, "tracks", 1, "each", 120, null, 0],
+      ],
+    },
+    "pr-leinster": {
+      agreed: 22500,
+      lines: [
+        ["pre_production", "Producer (prep)", 1, "crew", 4, "days", 340, null, 1360],
+        ["production", "Camera operator", 3, "crew", 2, "days", 620, null, 1860],
+        ["production", "Camera assistant", 2, "crew", 2, "days", 340, null, 680],
+        ["production", "Drone pilot (with drone)", 1, "crew", 2, "days", 700, null, 700],
+        ["production", "Sound recordist", 1, "crew", 2, "days", 460, null, 460],
+        ["production", "Producer (race days)", 1, "crew", 2, "days", 340, null, 340],
+        ["talent", "Race access and permits", 1, "allow", 1, "each", null, 650, 650],
+        ["equipment", "Cinema camera package", 2, "kits", 2, "days", 350, null, 700],
+        ["post", "Same-day editor", 1, "crew", 2, "days", 520, null, 0],
+        ["post", "Editor", 1, "crew", 8, "days", 330, null, 0],
+        ["post", "Motion graphics (results and sponsors)", 1, "crew", 3, "days", 450, null, 0],
+        ["post", "Sound mix", 1, "crew", 1, "days", 400, null, 0],
+        ["travel", "Hotel nights", 3, "rooms", 2, "nights", 140, null, 0],
+      ],
+    },
+    "pr-harbour": {
+      agreed: 8900,
+      lines: [
+        ["pre_production", "Producer (prep)", 1, "crew", 2, "days", 340, null, 680],
+        ["production", "Shooter/editor", 1, "crew", 1, "days", 520, null, 520],
+        ["production", "Food stylist", 1, "crew", 1, "days", 450, null, 600, "Booked a senior stylist"],
+        ["production", "Hair & make-up", 1, "crew", 1, "days", 400, null, 400],
+        ["talent", "Restaurant buy-out (shoot morning)", 1, "allow", 1, "each", null, 900, 900],
+        ["equipment", "Lighting package", 1, "kit", 1, "days", 220, null, 220],
+        ["post", "Editor", 1, "crew", 6, "days", 330, null, 2640, "Extra cut-downs"],
+        ["post", "Captions and subtitles", 6, "videos", 1, "each", 15, null, 90],
+        ["licence", "Library music licence", 3, "tracks", 1, "each", 120, null, 360],
+      ],
+    },
+  };
+  const budgetLines = R<"budgetLines">(
+    { notes: null },
+    Object.entries(sheets).flatMap(([projectId, sheet], p) =>
+      sheet.lines.map(([category, description, units, unitLabel, time, timeLabel, rate, estimate, actual, notes], i) => ({
+        id: `bl-${p + 1}-${i + 1}`,
+        projectId,
+        category,
+        description,
+        units,
+        unitLabel,
+        time,
+        timeLabel,
+        rate: rate === null ? null : eur(rate),
+        estimate: rate === null ? eur(estimate ?? 0) : { amountCents: lineEstimateCents(units, time, Math.round(rate * 100)), currency: "EUR" as const },
+        actual: eur(actual),
+        sortOrder: (i + 1) * 10,
+        notes: notes ?? null,
+      })),
+    ),
+  );
+  const fromSheet = (projectId: string) => {
+    const lines = budgetLines.filter((row) => row.projectId === projectId);
+    const subtotal = lines.reduce((sum, row) => sum + row.estimate.amountCents, 0);
+    const feePct = feeToMatch(subtotal, DEFAULT_INSURANCE_PCT, Math.round(sheets[projectId].agreed * 100)) ?? DEFAULT_FEE_PCT;
+    return { feePct, insurancePct: DEFAULT_INSURANCE_PCT, ...financialsFromSheet(sheetTotals(lines, feePct, DEFAULT_INSURANCE_PCT, "EUR")) };
+  };
+
+  const projectFinancials = R<"projectFinancials">({ feePct: null, insurancePct: null }, [
+    { id: "pf-1", projectId: "pr-kil-summer", ...fromSheet("pr-kil-summer") },
     { id: "pf-2", projectId: "pr-kil-clubhouse", budget: eur(6200), actualCost: eur(3650), forecastCost: eur(4050) },
     { id: "pf-3", projectId: "pr-kil-autumn", budget: eur(5400), actualCost: eur(3510), forecastCost: eur(3510) },
     { id: "pf-4", projectId: "pr-ballyfane", budget: eur(32000), actualCost: eur(2400), forecastCost: eur(21500) },
     { id: "pf-5", projectId: "pr-carrigmore", budget: eur(7800), actualCost: eur(0), forecastCost: eur(5100) },
-    { id: "pf-6", projectId: "pr-rathcoole", budget: eur(28500), actualCost: eur(27900), forecastCost: eur(31200) },
+    { id: "pf-6", projectId: "pr-rathcoole", ...fromSheet("pr-rathcoole") },
     { id: "pf-7", projectId: "pr-dunlewey", budget: eur(14200), actualCost: eur(950), forecastCost: eur(9400) },
     { id: "pf-8", projectId: "pr-glenmara", budget: eur(16800), actualCost: eur(10750), forecastCost: eur(10750) },
-    { id: "pf-9", projectId: "pr-harbour", budget: eur(8900), actualCost: eur(6100), forecastCost: eur(7300) },
-    { id: "pf-10", projectId: "pr-leinster", budget: eur(22500), actualCost: eur(9800), forecastCost: eur(15400) },
+    { id: "pf-9", projectId: "pr-harbour", ...fromSheet("pr-harbour") },
+    { id: "pf-10", projectId: "pr-leinster", ...fromSheet("pr-leinster") },
     { id: "pf-11", projectId: "pr-glenmara-spring", budget: eur(12400), actualCost: eur(8030), forecastCost: eur(8030) },
     { id: "pf-12", projectId: "pr-ashgrove", budget: eur(12000), actualCost: eur(0), forecastCost: eur(8200) },
-  ]);
-
-  const budgetLines = R<"budgetLines">({}, [
-    { id: "bl-1", projectId: "pr-rathcoole", category: "crew", description: "Shoot crew (3 days)", estimate: eur(11200), actual: eur(12850) },
-    { id: "bl-2", projectId: "pr-rathcoole", category: "kit", description: "Camera, drone and lighting", estimate: eur(3600), actual: eur(3900) },
-    { id: "bl-3", projectId: "pr-rathcoole", category: "post", description: "Edit, grade and mix", estimate: eur(6800), actual: eur(8650) },
-    { id: "bl-4", projectId: "pr-rathcoole", category: "licence", description: "Premium music licence", estimate: eur(900), actual: eur(1200) },
-    { id: "bl-5", projectId: "pr-rathcoole", category: "travel", description: "Hotels and mileage", estimate: eur(1100), actual: eur(1300) },
-    { id: "bl-6", projectId: "pr-kil-summer", category: "crew", description: "Shoot crew (2 days)", estimate: eur(6400), actual: eur(3900) },
-    { id: "bl-7", projectId: "pr-kil-summer", category: "kit", description: "Camera and drone", estimate: eur(1800), actual: eur(900) },
-    { id: "bl-8", projectId: "pr-kil-summer", category: "post", description: "Edit and grade", estimate: eur(4200), actual: eur(3100) },
-    { id: "bl-9", projectId: "pr-kil-summer", category: "licence", description: "Library music", estimate: eur(240), actual: eur(0) },
-    { id: "bl-10", projectId: "pr-leinster", category: "crew", description: "Race day crew", estimate: eur(7800), actual: eur(5100) },
-    { id: "bl-11", projectId: "pr-leinster", category: "post", description: "Same-day edit and highlights", estimate: eur(5200), actual: eur(4700) },
-    { id: "bl-12", projectId: "pr-harbour", category: "crew", description: "Shoot crew (1 day)", estimate: eur(2100), actual: eur(2300) },
-    { id: "bl-13", projectId: "pr-harbour", category: "post", description: "Edit and captions", estimate: eur(3300), actual: eur(3800) },
   ]);
 
   /* ---------------------------------------------------------------- */

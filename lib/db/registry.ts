@@ -177,6 +177,8 @@ export const REGISTRY = {
     budget: "money",
     actualCost: "money",
     forecastCost: "money",
+    feePct: "float?",
+    insurancePct: "float?",
   }),
   budgetLines: def("Budget line", "description", {
     projectId: "ref:projects",
@@ -184,6 +186,13 @@ export const REGISTRY = {
     description: "text",
     estimate: "money",
     actual: "money",
+    sortOrder: "int?",
+    units: "float?",
+    unitLabel: "text?",
+    time: "float?",
+    timeLabel: "text?",
+    rate: "money?",
+    notes: "text?",
   }),
   tasks: def("Task", "title", {
     title: "text",

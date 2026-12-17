@@ -307,8 +307,9 @@ export function DataView(props: DataViewProps) {
 
   const kanban = kanbanField ? byKey.get(kanbanField) : undefined;
   const date = dateField ? byKey.get(dateField) : undefined;
-  const start = startField ? byKey.get(startField) : undefined;
-  const end = endField ? byKey.get(endField) : undefined;
+  // A table with one date (shoot days, deadlines) still gets a timeline: one-day bars.
+  const start = byKey.get(startField ?? dateField ?? "");
+  const end = byKey.get(endField ?? dateField ?? "");
   const toneField = kanban ?? fields.find((field) => field.type === "select" && field.options);
   const activeFilters = Object.values(filters).filter(Boolean).length + (search ? 1 : 0);
 
@@ -362,7 +363,7 @@ export function DataView(props: DataViewProps) {
                   ))}
               </Select>
             ))}
-            {view === "grid" && groupable.length > 0 && (
+            {(view === "grid" || view === "gantt") && groupable.length > 0 && (
               <Select aria-label="Group by" value={groupBy ?? ""} onChange={(event) => setGroupBy(event.target.value || null)} className="h-8 w-auto text-xs">
                 <option value="">No grouping</option>
                 {groupable.map((field) => (
@@ -520,7 +521,23 @@ export function DataView(props: DataViewProps) {
       ) : view === "calendar" && date ? (
         <CalendarView rows={visibleRows} dateField={date} titleField={titleField} titleOf={titleOf} toneField={toneField} onOpen={onOpen} />
       ) : view === "gantt" && start && end ? (
-        <GanttView rows={visibleRows} startField={start} endField={end} titleField={titleField} titleOf={titleOf} toneField={toneField} onOpen={onOpen} />
+        <GanttView
+          rows={visibleRows}
+          startField={start}
+          endField={end}
+          titleField={titleField}
+          titleOf={titleOf}
+          toneField={toneField}
+          groupField={groupBy ? (byKey.get(groupBy) ?? null) : null}
+          subField={props.ganttSubField ? byKey.get(props.ganttSubField) : undefined}
+          milestones={props.ganttMilestones}
+          canEdit={canEdit}
+          onOpen={onOpen}
+          onDates={(row, patch) => {
+            const [first, ...rest] = Object.entries(patch);
+            if (first) patchField(row, first[0], first[1], Object.fromEntries(rest));
+          }}
+        />
       ) : view === "gallery" ? (
         <GalleryView rows={visibleRows} fields={fields} titleField={titleField} titleOf={titleOf} galleryFields={props.galleryFields} toneField={toneField} onOpen={onOpen} />
       ) : view === "form" ? (

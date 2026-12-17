@@ -91,6 +91,7 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
             { name: "Active projects", config: { view: "grid", filters: {}, groupBy: "stage" } },
             { name: "At risk", config: { view: "grid", filters: { health: "at_risk" } } },
             { name: "Timeline", config: { view: "gantt" } },
+            { name: "Timeline by client", config: { view: "gantt", groupBy: "clientId" } },
           ]}
         />
       )}
@@ -113,6 +114,7 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
           dateField="due"
           startField="start"
           endField="due"
+          ganttSubField="assigneeId"
           presets={[
             { name: "Open tasks", config: { filters: { status: "todo" } } },
             { name: "Stuck", config: { filters: { status: "blocked" } } },

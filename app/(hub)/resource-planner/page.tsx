@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { ResourceTimeline, type TimelineItem } from "@/components/data/resource-timeline";
 import { TableBlock } from "@/components/data/table-block";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatDate } from "@/lib/dates";
+import { formatDate, isoInDays } from "@/lib/dates";
+import { mergeAdjacent } from "@/lib/gantt";
 import { f, inForm } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
 import { weekDays } from "@/lib/resourcing";
@@ -55,6 +57,20 @@ export default async function ResourcePlannerPage({ searchParams }: { searchPara
   const kitThisWeek = kitBookings.filter((row) => days.includes(dayOf.get(row.shootDayId)?.date ?? ""));
   const kitIds = [...new Set(kitThisWeek.map((row) => row.equipmentId))];
 
+  // Timeline: a fortnight back to four months ahead.
+  const windowFrom = isoInDays(-14);
+  const windowTo = isoInDays(120);
+  const inWindow = (start: string, end: string) => Boolean(start && end) && end >= windowFrom && start <= windowTo;
+  const staffIds = new Set(staff.map((person) => person.id));
+  const timelineBookings = bookings.filter((row) => {
+    const date = dayOf.get(row.shootDayId)?.date;
+    return date && inWindow(date, date) && row.status !== "released" && row.status !== "declined";
+  });
+  const timelineKit = kitBookings.filter((row) => {
+    const date = dayOf.get(row.shootDayId)?.date;
+    return date && inWindow(date, date);
+  });
+
   return (
     <PageBody wide>
       <PageHeader title="Resource planner" description="Who's on what across staff, regular freelancers and kit. Check here before quoting dates.">
@@ -63,6 +79,7 @@ export default async function ResourcePlannerPage({ searchParams }: { searchPara
           active={tab}
           tabs={[
             { id: "week", label: "Week view" },
+            { id: "timeline", label: "Timeline" },
             { id: "assignments", label: "Assignments" },
           ]}
         />
@@ -195,6 +212,61 @@ export default async function ResourcePlannerPage({ searchParams }: { searchPara
             </Card>
           </div>
         </div>
+      )}
+
+      {tab === "timeline" && (
+        <ResourceTimeline
+          canEdit={hub.isStaff}
+          groups={[
+            ...staff.map((person) => ({ key: `p:${person.id}`, label: person.fullName, sub: person.title, section: "Team" })),
+            ...[...new Set(timelineBookings.map((row) => row.crewId))].map((crewId) => ({ key: `c:${crewId}`, label: names.crew[crewId] ?? "Freelancer", href: `/crew/${crewId}`, section: "Freelancers" })),
+            ...[...new Set(timelineKit.map((row) => row.equipmentId))].map((kitId) => ({ key: `k:${kitId}`, label: equipment.find((row) => row.id === kitId)?.name ?? "Kit", section: "Kit" })),
+          ]}
+          items={[
+            ...assignments
+              .filter((row) => row.kind === "staff" && staffIds.has(row.personId) && inWindow(row.start, row.end))
+              .map((row): TimelineItem => ({
+                id: `a:${row.id}`,
+                group: `p:${row.personId}`,
+                label: `${short(row.projectId)} · ${row.hoursPerDay}h`,
+                detail: names.projects[row.projectId],
+                start: row.start,
+                end: row.end,
+                tone: "info",
+                href: `/projects/${row.projectId}`,
+                edit: { table: "assignments", recordId: row.id, startKey: "start", endKey: "end" },
+              })),
+            ...leave
+              .filter((row) => row.status !== "declined" && staffIds.has(row.userId) && inWindow(row.start, row.end))
+              .map((row): TimelineItem => ({
+                id: `l:${row.id}`,
+                group: `p:${row.userId}`,
+                label: row.status === "approved" ? "On leave" : "Leave requested",
+                start: row.start,
+                end: row.end,
+                tone: row.status === "approved" ? "muted" : "warn",
+                href: "/people?tab=leave",
+                edit: { table: "leave", recordId: row.id, startKey: "start", endKey: "end" },
+              })),
+            ...mergeAdjacent(timelineBookings.map((row): TimelineItem => {
+              const date = dayOf.get(row.shootDayId)!.date;
+              return {
+                id: `b:${row.id}`,
+                group: `c:${row.crewId}`,
+                label: `${short(row.projectId)}${row.backup ? " (backup)" : ""}`,
+                detail: `${row.role} · ${row.status === "confirmed" ? "Confirmed" : "Pencilled"}`,
+                start: date,
+                end: date,
+                tone: row.status === "confirmed" ? "good" : "warn",
+                href: `/production/${row.shootDayId}`,
+              };
+            }), (item) => `${item.group}|${item.label}|${item.detail}`),
+            ...mergeAdjacent(timelineKit.map((row): TimelineItem => {
+              const date = dayOf.get(row.shootDayId)!.date;
+              return { id: `k:${row.id}`, group: `k:${row.equipmentId}`, label: short(row.projectId), start: date, end: date, tone: "neutral", href: `/production/${row.shootDayId}` };
+            }), (item) => `${item.group}|${item.label}`),
+          ]}
+        />
       )}
 
       {tab === "assignments" && (
