@@ -121,7 +121,7 @@ doc.add_paragraph("{{Notes}}")
 
 foot = doc.add_paragraph()
 foot.paragraph_format.space_before = Pt(14)
-r = foot.add_run("Please confirm you've read this in your jobs on the hub. No rates or budgets appear on call sheets.")
+r = foot.add_run("Please confirm receipt. No rates or budgets appear on call sheets.")
 r.font.size = Pt(8)
 r.font.color.rgb = STONE
 

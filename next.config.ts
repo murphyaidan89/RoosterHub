@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // the docs ship with the server bundle on Vercel.
   outputFileTracingIncludes: {
     "/**": ["./docs/modules/**/*.md", "./docs/build-plan.md"],
+    // Release forms are filled from the Word templates at download time.
+    "/api/templates/**": ["./public/templates/maverick-*-release.docx"],
   },
   // Call sheet templates are uploaded through a Server Action (default limit 1 MB).
   // Vercel caps a request at 4.5 MB, so templates stay under 4 MB.

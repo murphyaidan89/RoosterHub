@@ -12,6 +12,7 @@ import { driveStatus, driveStatusHint } from "@/integrations/google/drive";
 
 import { draftDeck } from "@/app/actions/agents";
 import { CrewSearch } from "@/components/crew/crew-search";
+import { ReleaseDownloads } from "@/components/production/release-downloads";
 import { Meter, Panel, StatTile, StatRow, List, ListRow, Empty } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
 import { StatusPill } from "@/components/data/pill";
@@ -368,20 +369,25 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "shoots" && (
-        <TableBlock
-          hub={hub}
-          table="shootDays"
-          tableKey={`shootDays:${id}`}
-          rows={plain(days)}
-          fields={shootDayFields(names, false)}
-          titleField="location"
-          views={["grid", "calendar", "gantt", "form"]}
-          dateField="date"
-          href="/production/{id}"
-          canCreate
-          createLabel="Add shoot day"
-          createDefaults={{ projectId: id, locationId: project.locationId, location: location?.name ?? "", callTime: "06:30", dayNumber: days.length + 1, outdoor: true, weatherRisk: "clear", callSheet: "not_started", status: "planned", runningOrder: [] }}
-        />
+        <div className="flex flex-col gap-6">
+          <TableBlock
+            hub={hub}
+            table="shootDays"
+            tableKey={`shootDays:${id}`}
+            rows={plain(days)}
+            fields={shootDayFields(names, false)}
+            titleField="location"
+            views={["grid", "calendar", "gantt", "form"]}
+            dateField="date"
+            href="/production/{id}"
+            canCreate
+            createLabel="Add shoot day"
+            createDefaults={{ projectId: id, locationId: project.locationId, location: location?.name ?? "", callTime: "06:30", dayNumber: days.length + 1, outdoor: true, weatherRisk: "clear", callSheet: "not_started", status: "planned", runningOrder: [] }}
+          />
+          <Panel title="Release forms" description="Talent and location releases filled in with this project, client, shoot dates and location. Open a shoot day for forms dated for that day.">
+            <ReleaseDownloads projectId={id} />
+          </Panel>
+        </div>
       )}
 
       {tab === "crew" && (

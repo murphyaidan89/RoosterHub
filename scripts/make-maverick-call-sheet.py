@@ -192,7 +192,7 @@ p = write(m, "Map data © OpenStreetMap contributors or Google", size=5.5, color
 
 foot = doc.add_paragraph()
 foot.paragraph_format.space_before = Pt(3)
-r = foot.add_run("Please confirm you've read this in your jobs on the hub.  ·  Maverick Social  ·  mavericksocial.com")
+r = foot.add_run("Please confirm receipt.  ·  Maverick Social  ·  mavericksocial.com")
 r.bold = True; r.font.size = Pt(6.5); r.font.color.rgb = STONE
 
 doc.save("public/templates/maverick-call-sheet-template.docx")

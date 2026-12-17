@@ -65,7 +65,7 @@ export function buildCallSheet(input: CallSheetInput): string {
     line("Producer on the day", input.producer ? `${input.producer.fullName}${input.producer.phone ? `, ${input.producer.phone}` : ""}` : null),
     ...(input.notes ? ["", "NOTES AND SAFETY", input.notes.trim()] : []),
     "",
-    "Please confirm you've read this in your jobs on the hub.",
+    "Please confirm receipt.",
   ];
   return sections.filter((row): row is string => row !== null).join("\n").replace(/\n{3,}/g, "\n\n");
 }
