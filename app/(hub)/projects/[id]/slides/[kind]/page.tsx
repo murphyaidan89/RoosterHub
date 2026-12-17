@@ -38,7 +38,7 @@ export default async function SlidesPage({ params }: { params: Promise<{ id: str
       <PageHeader
         crumbs={[
           { label: "Projects", href: "/projects" },
-          { label: input.project.name, href: `/projects/${id}?tab=slides` },
+          { label: input.project.name, href: `/projects/${id}?tab=deck` },
         ]}
         title={DECK_KIND_LABELS[kind]}
         description={`${deck.slides.length} slides, made from the project's latest details.`}

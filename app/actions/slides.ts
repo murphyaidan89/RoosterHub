@@ -60,7 +60,7 @@ export async function makeGoogleSlides(
       };
 
     const pptx = await deckToPptx(deck);
-    const folder = await deckFolder(hub, id, kind, deck.fileName).catch(
+    const folder = await deckFolder(hub, id, kind).catch(
       (error) => {
         console.error(
           "Deck folder lookup failed; saving to the Drive root",
