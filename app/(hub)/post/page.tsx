@@ -42,13 +42,16 @@ export default async function PostPage({ searchParams }: { searchParams: Promise
           rows={plain(open)}
           fields={deliverableFields(names)}
           titleField="title"
-          views={["kanban", "grid", "calendar", "gallery"]}
+          views={["kanban", "grid", "calendar", "gantt", "gallery"]}
           kanbanField="editStage"
           dateField="due"
+          ganttMilestones
+          ganttSubField="projectId"
           galleryFields={["projectId", "platform", "aspect", "status"]}
           presets={[
             { name: "Mine", config: { view: "kanban", filters: { editorId: hub.user.id } } },
             { name: "Due soon", config: { view: "grid", sort: { key: "due", dir: "asc" } } },
+            { name: "Deadlines by project", config: { view: "gantt", groupBy: "projectId" } },
           ]}
         />
       )}
@@ -98,12 +101,16 @@ export default async function PostPage({ searchParams }: { searchParams: Promise
           rows={plain(deliverables)}
           fields={deliverableFields(names)}
           titleField="title"
-          views={["grid", "kanban", "gallery"]}
+          views={["grid", "kanban", "gantt", "gallery"]}
           kanbanField="status"
+          dateField="due"
+          ganttMilestones
+          ganttSubField="platform"
           galleryFields={["projectId", "platform", "aspect", "status"]}
           presets={[
             { name: "By project", config: { groupBy: "projectId" } },
             { name: "By platform", config: { groupBy: "platform" } },
+            { name: "Deadlines by project", config: { view: "gantt", groupBy: "projectId" } },
           ]}
         />
       )}
