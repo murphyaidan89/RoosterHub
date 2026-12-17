@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Scale } from "lucide-react";
 
 import { TableBlock } from "@/components/data/table-block";
 import { CallSheetTemplates } from "@/components/production/call-sheet-templates";
@@ -7,6 +9,7 @@ import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { shootDayFields } from "@/lib/field-sets";
 import { f, inForm } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
+import { checkDays, needsAttention } from "@/lib/working-time";
 
 export const metadata: Metadata = { title: "Production" };
 
@@ -28,6 +31,17 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   const [templates, google] = tab === "callsheets" ? await Promise.all([hub.load("callSheetTemplates").catch(() => null), outboxStatus(hub.user)]) : [[], { status: "sample" as const, canConvert: false }];
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = shootDays.filter((row) => row.date >= today);
+  // Working time warnings for upcoming days (guidance only; saving is never blocked).
+  const timeIssues =
+    tab === "shoots"
+      ? await hub.load("crewBookings").then((bookings) => {
+          const checks = checkDays(upcoming, { allDays: shootDays, locations, bookings, crewNames: names.crew });
+          return upcoming
+            .filter((row) => needsAttention(checks.get(row.id)!))
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map((row) => ({ id: row.id, label: names.shootDays[row.id] ?? row.location, first: checks.get(row.id)!.findings[0].title }));
+        })
+      : [];
 
   return (
     <PageBody wide>
@@ -46,6 +60,25 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           ]}
         />
       </PageHeader>
+
+      {tab === "shoots" && timeIssues.length > 0 && (
+        <div className="mb-4 flex flex-col gap-1.5 rounded-md border border-warning/40 bg-highlight-soft px-3 py-2 text-sm" data-testid="working-time-summary">
+          <span className="flex items-center gap-2 font-medium">
+            <Scale className="size-4 shrink-0" />
+            {timeIssues.length} upcoming shoot day{timeIssues.length === 1 ? "" : "s"} may break working time rules for {timeIssues.length === 1 ? "its" : "their"} location. Guidance, not legal advice.
+          </span>
+          <ul className="flex flex-col gap-0.5 pl-6">
+            {timeIssues.slice(0, 6).map((row) => (
+              <li key={row.id}>
+                <Link href={`/production/${row.id}#working-time`} className="underline">
+                  {row.label}
+                </Link>
+                : {row.first.charAt(0).toLowerCase() + row.first.slice(1)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {tab === "shoots" && (
         <TableBlock

@@ -223,6 +223,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       )}
 
       {tab === "budgets" && (
+        <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">
+          A project with budget lines takes its budget, spend and forecast from its Budget tab, so change those figures there. Projects without lines can be edited here.
+        </p>
         <TableBlock
           hub={hub}
           table="projectFinancials"
@@ -231,6 +235,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             financials.map((row) => ({
               ...row,
               variancePct: row.budget.amountCents ? Math.round(((row.forecastCost.amountCents - row.budget.amountCents) / row.budget.amountCents) * 100) : 0,
+              marginPct: row.budget.amountCents ? Math.round(((row.budget.amountCents - row.forecastCost.amountCents) / row.budget.amountCents) * 100) : 0,
               lines: budgetLines.filter((line) => line.projectId === row.projectId).length,
             })),
           )}
@@ -240,12 +245,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             f.money("actualCost", "Spent"),
             f.money("forecastCost", "Forecast"),
             f.num("variancePct", "Forecast vs budget %", { editable: false }),
+            f.num("marginPct", "Margin at forecast %", { editable: false }),
             f.num("lines", "Budget lines", { editable: false }),
           ]}
           titleField="projectId"
           views={["grid"]}
           presets={[{ name: "Most over budget", config: { sort: { key: "variancePct", dir: "desc" } } }]}
         />
+        </div>
       )}
 
       {tab === "pos" && (
