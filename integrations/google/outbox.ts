@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { SessionUser } from "@/lib/auth/session";
 import { buildMimeMessage, type DraftEmail } from "./mime";
-import { canConvertDocs, canDraftEmail, GoogleAuthError, googleClientFromEnv, refreshAccessToken } from "./oauth";
+import { canConvertDocs, canDraftEmail, canEditCalendar, GoogleAuthError, googleClientFromEnv, refreshAccessToken } from "./oauth";
 import { defaultKeyMaterial, GOOGLE_TOKEN_COOKIE, openToken } from "./token-store";
 
 export type { DraftEmail, MailAttachment } from "./mime";
@@ -122,6 +122,33 @@ export async function outboxStatus(user: SessionUser): Promise<{ status: OutboxS
   const stored = await openToken((await cookies()).get(GOOGLE_TOKEN_COOKIE)?.value, user.id, material);
   if (!stored) return { status: "connect", canConvert: false };
   return { status: canDraftEmail(stored.scope) ? "ready" : "reconnect", canConvert: canConvertDocs(stored.scope) };
+}
+
+/** What Settings → Integrations shows about this person's Google connection, without calling Google. */
+export async function googleConnectionSummary(user: SessionUser): Promise<{
+  configured: boolean;
+  connected: boolean;
+  accountEmail: string | null;
+  connectedAt: string | null;
+  calendarEdit: boolean;
+  drafts: boolean;
+  pdfs: boolean;
+}> {
+  const none = { connected: false, accountEmail: null, connectedAt: null, calendarEdit: false, drafts: false, pdfs: false };
+  const client = googleClientFromEnv();
+  const material = defaultKeyMaterial();
+  if (!client || !material) return { configured: false, ...none };
+  const stored = await openToken((await cookies()).get(GOOGLE_TOKEN_COOKIE)?.value, user.id, material);
+  if (!stored) return { configured: true, ...none };
+  return {
+    configured: true,
+    connected: true,
+    accountEmail: stored.email,
+    connectedAt: stored.connectedAt,
+    calendarEdit: canEditCalendar(stored.scope),
+    drafts: canDraftEmail(stored.scope),
+    pdfs: canConvertDocs(stored.scope),
+  };
 }
 
 /**

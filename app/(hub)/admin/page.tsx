@@ -5,7 +5,9 @@ import { enableMondayAutoSync, fillMondayWithDemo, syncFromMonday } from "@/app/
 import { AddAgentForm } from "@/components/admin/add-agent-form";
 import { AgentControls } from "@/components/admin/agent-controls";
 import { AgentRunNow } from "@/components/admin/agent-run-now";
+import { GoogleConnection } from "@/components/admin/google-connection";
 import { IntegrationCard } from "@/components/admin/integration-card";
+import { googleConnectionSummary } from "@/integrations/google/outbox";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { Empty, List, ListRow, Meter, Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
@@ -52,13 +54,14 @@ const RUNS_FROM: Record<string, string> = {
   "ask-hub": "the Ask the Hub box at the top of every page",
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; frameio?: string; xero?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; frameio?: string; xero?: string; google?: string }> }) {
   const hub = await staffHub();
   const blocked = guardSection(hub, "admin");
   if (blocked) return blocked;
   const params = await searchParams;
   const { tab = "agents" } = params;
   const catalog = tab === "integrations" ? await integrationCatalog() : [];
+  const google = tab === "integrations" ? await googleConnectionSummary(hub.user) : null;
   const connectResult = params.frameio ? `Frame.io ${CONNECT_RESULTS[params.frameio] ?? "returned."}` : params.xero ? `Xero ${CONNECT_RESULTS[params.xero] ?? "returned."}` : null;
   const names = await lookups(hub);
   const [settings, runs, integrations, profiles, backups, restoreTests] = await Promise.all([
@@ -172,7 +175,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {connectResult && <p className="rounded-md border bg-muted/40 p-3 text-sm" data-testid="integration-result">{connectResult}</p>}
           <div className="grid gap-4 lg:grid-cols-2">
             {catalog.map((entry) => (
-              <IntegrationCard key={entry.key} entry={entry} />
+              <IntegrationCard key={entry.key} entry={entry}>
+                {entry.key === "google" && google && <GoogleConnection summary={google} notice={params.google} />}
+              </IntegrationCard>
             ))}
             <MondayPanel lastSyncAt={integrations.find((row) => row.key === "monday")?.lastSyncAt ?? null} error={integrations.find((row) => row.key === "monday")?.error ?? null} />
           </div>

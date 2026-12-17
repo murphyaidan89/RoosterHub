@@ -20,16 +20,18 @@ import {
 /** Starts "Connect Google": sends a signed-in staff member to Google's consent screen. */
 export async function GET(request: NextRequest) {
   const origin = publicOrigin(request);
-  const home = new URL("/home", origin);
   const user = await getSessionUser();
+  // Settings is Leadership only, so everyone else comes back to Home.
+  const returnTo = request.nextUrl.searchParams.get("return") === "home" || user?.role !== "leadership" ? "home" : "integrations";
+  const back = new URL(returnTo === "home" ? "/home" : "/admin?tab=integrations", origin);
   if (!user) return NextResponse.redirect(new URL("/login", origin));
   if (!isStaff(user.role)) return NextResponse.redirect(new URL(landingPath(user.role), origin));
 
   const client = googleClientFromEnv();
   const material = defaultKeyMaterial();
   if (!client || !material) {
-    home.searchParams.set("google", "not-configured");
-    return NextResponse.redirect(home);
+    back.searchParams.set("google", "not-configured");
+    return NextResponse.redirect(back);
   }
 
   const state = randomToken();
@@ -42,7 +44,7 @@ export async function GET(request: NextRequest) {
   });
 
   const response = NextResponse.redirect(url);
-  response.cookies.set(GOOGLE_OAUTH_COOKIE, await sealOAuth({ userId: user.id, state, verifier }, material), {
+  response.cookies.set(GOOGLE_OAUTH_COOKIE, await sealOAuth({ userId: user.id, state, verifier, returnTo }, material), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
