@@ -22,7 +22,10 @@ import { bookingFields, deliverableFields, shootDayFields, taskFields } from "@/
 import { f, inForm } from "@/lib/fields";
 import { creatableTablesFor, lookups, plain, staffHub } from "@/lib/hub";
 import { optionLabel, tierName } from "@/lib/labels";
-import { formatMoneyWhole } from "@/lib/money";
+import { formatMoneyWhole, type Currency } from "@/lib/money";
+import { BudgetSheet } from "@/components/budget/budget-sheet";
+import { budgetSheetReady } from "@/lib/budget/ready";
+import type { BudgetLine, ProjectFinancials } from "@/lib/db/types";
 import { getMondayAdapter, type MondayItem } from "@/integrations/monday";
 
 export const metadata: Metadata = { title: "Project" };
@@ -58,6 +61,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const projectBookings = mine(bookings);
   const fin = financials.find((row) => row.projectId === id);
   const location = locations.find((row) => row.id === project.locationId);
+  const clientCurrency = (await hub.load("clients")).find((row) => row.id === project.clientId)?.currency ?? "EUR";
   const today = new Date().toISOString().slice(0, 10);
   const openTasks = projectTasks.filter((row) => row.status !== "done");
   const lateTasks = openTasks.filter((row) => row.due && row.due < today);
@@ -380,36 +384,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "budget" && hub.isLeadership && (
-        <div className="flex flex-col gap-4">
-          {fin && (
-            <StatRow columns={4}>
-              <StatTile label="Budget" value={formatMoneyWhole(fin.budget.amountCents, fin.budget.currency)} />
-              <StatTile label="Spent" value={formatMoneyWhole(fin.actualCost.amountCents, fin.actualCost.currency)} />
-              <StatTile label="Forecast at wrap" value={formatMoneyWhole(fin.forecastCost.amountCents, fin.forecastCost.currency)} tone={fin.forecastCost.amountCents > fin.budget.amountCents ? "bad" : "good"} hint={fin.forecastCost.amountCents > fin.budget.amountCents ? "Over budget" : "Within budget"} />
-              <StatTile
-                label="Margin at forecast"
-                value={`${Math.round(((fin.budget.amountCents - fin.forecastCost.amountCents) / Math.max(1, fin.budget.amountCents)) * 100)}%`}
-              />
-            </StatRow>
-          )}
-          <TableBlock
-            hub={hub}
-            table="budgetLines"
-            tableKey={`budgetLines:${id}`}
-            rows={plain(budgetLines.filter((row) => row.projectId === id))}
-            fields={inForm(
-              [f.text("description", "Line", { width: "18rem" }), f.sel("category", "Category", "rateCategory"), f.money("estimate", "Estimate"), f.money("actual", "Actual")],
-              ["description", "category", "estimate", "actual"],
-              ["description"],
-            )}
-            titleField="description"
-            views={["grid", "form"]}
-            canCreate
-            createLabel="Add line"
-            createDefaults={{ projectId: id }}
-            presets={[{ name: "By category", config: { groupBy: "category" } }]}
-          />
-        </div>
+        <BudgetTab
+          hub={hub}
+          projectId={id}
+          projectName={project.name}
+          lines={budgetLines.filter((row) => row.projectId === id)}
+          fin={fin}
+          currency={fin?.budget.currency ?? clientCurrency}
+        />
       )}
 
       {tab === "activity" && (
@@ -425,6 +407,77 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </Panel>
       )}
     </PageBody>
+  );
+}
+
+async function BudgetTab({
+  hub,
+  projectId,
+  projectName,
+  lines,
+  fin,
+  currency,
+}: {
+  hub: Awaited<ReturnType<typeof staffHub>>;
+  projectId: string;
+  projectName: string;
+  lines: BudgetLine[];
+  fin: ProjectFinancials | undefined;
+  currency: Currency;
+}) {
+  if (!(await budgetSheetReady())) {
+    // The database hasn't had the budget sheet patch yet: keep the simple list working.
+    return (
+      <div className="flex flex-col gap-4">
+        <Panel title="One-off database update needed" description="The line-by-line budget sheet needs two small changes to the database before it can save.">
+          <p className="text-sm">
+            In Supabase, open SQL Editor → New query, paste the file <strong>supabase-patch-budget-sheet.sql</strong> from the project files and press Run. Then reload this page.
+          </p>
+        </Panel>
+        <TableBlock
+          hub={hub}
+          table="budgetLines"
+          tableKey={`budgetLines:${projectId}`}
+          rows={plain(lines)}
+          fields={inForm(
+            [f.text("description", "Line", { width: "18rem" }), f.sel("category", "Section", "budgetSection"), f.money("estimate", "Estimate"), f.money("actual", "Actual")],
+            ["description", "category", "estimate", "actual"],
+            ["description"],
+          )}
+          titleField="description"
+          views={["grid", "form"]}
+          canCreate
+          createLabel="Add line"
+          createDefaults={{ projectId, category: "production" }}
+          presets={[{ name: "By section", config: { groupBy: "category" } }]}
+        />
+      </div>
+    );
+  }
+  return (
+    <BudgetSheet
+      projectId={projectId}
+      projectName={projectName}
+      lines={lines.map((row) => ({
+        id: row.id,
+        category: row.category,
+        description: row.description,
+        estimate: row.estimate,
+        actual: row.actual,
+        sortOrder: row.sortOrder ?? null,
+        units: row.units ?? null,
+        unitLabel: row.unitLabel ?? null,
+        time: row.time ?? null,
+        timeLabel: row.timeLabel ?? null,
+        rate: row.rate ?? null,
+        notes: row.notes ?? null,
+        createdAt: row.createdAt,
+      }))}
+      feePct={fin?.feePct ?? null}
+      insurancePct={fin?.insurancePct ?? null}
+      currency={currency}
+      agreed={fin && fin.budget.amountCents > 0 ? fin.budget.amountCents : null}
+    />
   );
 }
 
