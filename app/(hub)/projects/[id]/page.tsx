@@ -19,7 +19,7 @@ import { StatusPill } from "@/components/data/pill";
 import { RecordFields } from "@/components/data/record-fields";
 import { TableBlock } from "@/components/data/table-block";
 import { DeckView } from "@/components/deck/deck-view";
-import { SlidesTab } from "@/components/slides/slides-tab";
+import { DeckDecks } from "@/components/slides/slides-tab";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { loadSearches } from "@/lib/crew/searches";
@@ -85,8 +85,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const tabs = [
     { id: "overview", label: "Overview" },
     { id: "tasks", label: "Tasks", count: openTasks.length },
-    { id: "deck", label: "Deck" },
-    { id: "slides", label: "Slides" },
+    { id: "deck", label: "Decks" },
     { id: "shoots", label: "Shoot days", count: days.length },
     { id: "crew", label: "Crew" },
     { id: "deliverables", label: "Deliverables", count: dels.length },
@@ -312,7 +311,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {tab === "deck" && <DeckTab hub={hub} projectId={id} />}
 
-      {tab === "slides" && <SlidesTab hub={hub} projectId={id} />}
+      {tab === "slides" && <DeckDecks hub={hub} projectId={id} />}
 
       {tab === "files" && (
         <div className="flex flex-col gap-3">
@@ -345,6 +344,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               {attached.length > 0 ? <FileLinks files={attached} showKind /> : <Empty>No files attached yet.</Empty>}
               <AttachFiles projectId={project.id} toDrive={Boolean(project.driveUrl) || canMakeFolder} />
             </div>
+          </Panel>
+          <Panel title="Decks" description="The pre-production and shoot day decks. Edit opens the Google Slides file; PDF and PowerPoint are exports." testId="files-decks">
+            <DeckDecks hub={hub} projectId={id} compact />
           </Panel>
           {callSheetFiles.length > 0 && (
             <Panel title="Call sheets" description="PDFs the hub made from each shoot day's call sheet. They go out with the crew email or Gmail draft.">
@@ -535,17 +537,24 @@ async function BudgetTab({
 
 async function DeckTab({ hub, projectId }: { hub: Awaited<ReturnType<typeof staffHub>>; projectId: string }) {
   const deck = await loadDeck(hub, projectId);
-  if (!deck.deckId) return <Empty>This project has no deck yet.</Empty>;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm">
-          Deck status <StatusPill set="deckStatus" value={deck.status} />
-          <span className="text-muted-foreground">Live sections update from the project; AI drafts stay labelled until edited.</span>
+    <div className="flex flex-col gap-8">
+      <DeckDecks hub={hub} projectId={projectId} />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold">What goes into the decks</h2>
+            {deck.deckId && (
+              <div className="flex items-center gap-2 text-sm">
+                Status <StatusPill set="deckStatus" value={deck.status} />
+                <span className="text-muted-foreground">Edit a section here and the decks pick it up. Live sections update from the project; AI drafts stay labelled until edited.</span>
+              </div>
+            )}
+          </div>
+          {deck.deckId && <ActionButton action={draftDeck.bind(null, projectId)} label="Redraft AI sections" ai />}
         </div>
-        <ActionButton action={draftDeck.bind(null, projectId)} label="Redraft AI sections" ai />
+        {deck.deckId ? <DeckView sections={deck.sections} projectId={projectId} mode="staff" /> : <Empty>This project has no deck sections yet.</Empty>}
       </div>
-      <DeckView sections={deck.sections} projectId={projectId} mode="staff" />
     </div>
   );
 }
