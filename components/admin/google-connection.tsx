@@ -28,7 +28,7 @@ export function GoogleConnection({ summary, notice }: { summary: Summary; notice
     ["Read your inbox and calendar on Home", true],
     ["Add and change meetings on Calendar", summary.calendarEdit],
     ["Save approved emails as Gmail drafts", summary.drafts],
-    ["Turn call sheet templates into PDFs", summary.pdfs],
+    ["Make decks in Google Slides and call sheet PDFs (Drive)", summary.pdfs],
   ] as const;
   return (
     <div className="flex flex-col gap-3 rounded-md border p-3 text-sm" data-testid="google-connection">
