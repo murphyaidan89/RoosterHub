@@ -107,7 +107,7 @@ export function ApprovalCard({ approval, compact = false }: { approval: Approval
 
       {pendingDecision && approval.canDecide && (approval.gmail === "connect" || approval.gmail === "reconnect") && (
         <p className="text-xs text-muted-foreground">
-          {approval.gmail === "connect" ? "To save drafts in Gmail, connect Google on Home first." : "To save drafts in Gmail, Disconnect and Connect Google again on Home, and tick every box Google shows."}
+          {approval.gmail === "connect" ? "To save drafts in Gmail, connect Google first: Settings → Integrations → Connect Google." : "To save drafts in Gmail, go to Settings → Integrations → Reconnect Google, and tick every box Google shows."}
         </p>
       )}
       {pendingDecision && approval.canDecide ? (
@@ -124,9 +124,9 @@ export function ApprovalCard({ approval, compact = false }: { approval: Approval
               data-testid="approve-gmail-draft"
               title={
                 approval.gmail === "connect"
-                  ? "Connect Google on Home first"
+                  ? "Connect Google in Settings → Integrations first"
                   : approval.gmail === "reconnect"
-                    ? "On Home, Disconnect and Connect Google again to allow drafts"
+                    ? "Reconnect Google in Settings → Integrations to allow drafts"
                     : "Approve, and save the email in your Gmail drafts to check and send from Gmail"
               }
             >

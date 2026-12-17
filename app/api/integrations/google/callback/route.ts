@@ -23,8 +23,9 @@ import {
 /** Google sends the person back here after they approve (or cancel) access. */
 export async function GET(request: NextRequest) {
   const origin = publicOrigin(request);
+  let returnTo: "home" | "integrations" = "integrations";
   const done = (result: string) => {
-    const url = new URL("/home", origin);
+    const url = new URL(returnTo === "home" ? "/home" : "/admin?tab=integrations", origin);
     url.searchParams.set("google", result);
     const response = NextResponse.redirect(url);
     response.cookies.delete({ name: GOOGLE_OAUTH_COOKIE, path: "/api/integrations/google" });
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
   if (params.get("error")) return done("cancelled");
 
   const roundTrip = await openOAuth(request.cookies.get(GOOGLE_OAUTH_COOKIE)?.value, material);
+  if (roundTrip?.returnTo) returnTo = roundTrip.returnTo;
   const code = params.get("code");
   if (!roundTrip || !code || roundTrip.state !== params.get("state") || roundTrip.userId !== user.id) {
     return done("error");

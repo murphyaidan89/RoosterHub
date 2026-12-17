@@ -100,9 +100,9 @@ export async function makeCallSheetPdf(opts: {
         : google.status === "sample"
           ? "Google isn't set up in this hub yet"
           : google.status === "connect"
-            ? "Google isn't connected in this browser (Home → Connect Google)"
+            ? "Google isn't connected in this browser (Settings → Integrations → Connect Google)"
             : !google.canConvert
-              ? "Google needs connecting again to make PDFs from your template (Home → Disconnect → Connect)"
+              ? "Google needs connecting again to make PDFs from your template (Settings → Integrations → Reconnect Google)"
               : "Google couldn't convert it just now";
       return { file, message: `Your template was filled and saved as a Word file. ${why}, so the PDF uses the hub's own layout for now.` };
     }
