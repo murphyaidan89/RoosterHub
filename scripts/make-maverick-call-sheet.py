@@ -76,9 +76,9 @@ def write(cell, text, bold=False, size=None, color=None, align=None, new=False, 
     return p
 
 
-def label(cell, text, new=False):
+def label(cell, text, new=False, space=2):
     p = write(cell, text.upper(), bold=True, size=6.5, color=STONE, new=new)
-    if new: p.paragraph_format.space_before = Pt(2)
+    if new: p.paragraph_format.space_before = Pt(space)
     return p
 
 
@@ -119,32 +119,31 @@ c1, c2, c3, c4 = top.rows[0].cells
 shade(c1, CREAM_HEX)
 label(c1, "Crew call")
 write(c1, "{{Call time}}", bold=True, size=20, new=True)
-label(c1, "First shot", new=True); write(c1, "{{First shot}}", bold=True, new=True)
-label(c1, "Lunch", new=True); write(c1, "{{Lunch}}", bold=True, new=True)
-label(c1, "Est. wrap", new=True); write(c1, "{{Wrap}}", bold=True, new=True)
+label(c1, "First shot", new=True, space=6); write(c1, "{{First shot}}", bold=True, new=True)
+label(c1, "Lunch", new=True, space=6); write(c1, "{{Lunch}}", bold=True, new=True)
+label(c1, "Est. wrap", new=True, space=6); write(c1, "{{Wrap}}", bold=True, new=True)
 
 label(c2, "Producer on the day")
 write(c2, "{{Producer}}", bold=True, new=True); write(c2, "{{Producer phone}}", new=True)
-label(c2, "Talent and contributors", new=True); write(c2, "{{Talent}}", new=True)
-label(c2, "Client contacts on the day", new=True); write(c2, "{{Client contacts on the day}}", new=True)
-label(c2, "Nearest A&E", new=True); write(c2, "{{Nearest A&E}}", bold=True, new=True)
+label(c2, "Talent and contributors", new=True, space=6); write(c2, "{{Talent}}", new=True)
+label(c2, "Client contacts on the day", new=True, space=6); write(c2, "{{Client contacts on the day}}", new=True)
+label(c2, "Nearest A&E", new=True, space=6); write(c2, "{{Nearest A&E}}", bold=True, new=True)
 
 label(c3, "Location")
 write(c3, "{{Location}}", bold=True, new=True); write(c3, "{{Address}}", new=True)
 write(c3, "{{what3words}}", size=7, color=STONE, new=True)
-label(c3, "Parking", new=True); write(c3, "{{Parking}}", new=True)
-label(c3, "Report to", new=True); write(c3, "{{Report to}}", bold=True, new=True)
-label(c3, "Site contact", new=True); write(c3, "{{Site contact}}", new=True)
+label(c3, "Parking", new=True, space=6); write(c3, "{{Parking}}", new=True)
+label(c3, "Site contact", new=True, space=6); write(c3, "{{Site contact}}", new=True)
 
 label(c4, "Weather")
 write(c4, "{{Weather}}", bold=True, new=True)
-label(c4, "Sunrise / sunset", new=True); write(c4, "{{Sunrise}}  /  {{Sunset}}", bold=True, new=True)
-label(c4, "Golden hour", new=True); write(c4, "{{Golden hour}}", bold=True, new=True)
+label(c4, "Sunrise / sunset", new=True, space=6); write(c4, "{{Sunrise}}  /  {{Sunset}}", bold=True, new=True)
+label(c4, "Golden hour", new=True, space=6); write(c4, "{{Golden hour}}", bold=True, new=True)
 gap(2)
 
 # Crew ------------------------------------------------------------------------
 bar("Crew")
-crew = doc.add_table(rows=2, cols=5); borders(crew); widths(crew, [3.6, 3.9, 3.6, 5.9, 1.8])
+crew = doc.add_table(rows=2, cols=5); no_borders(crew); widths(crew, [3.6, 3.9, 3.6, 5.9, 1.8])
 header_row(crew, ["Role", "Name", "Phone", "Email", "Call"])
 row = crew.rows[1].cells
 write(row[0], "{{#Crew table}}{{Role}}", bold=True)
@@ -154,7 +153,7 @@ gap(2)
 
 # Shot schedule with props ----------------------------------------------------
 bar("Shot schedule")
-sched = doc.add_table(rows=2, cols=3); borders(sched); widths(sched, [1.6, 10.6, 6.6])
+sched = doc.add_table(rows=2, cols=3); no_borders(sched); widths(sched, [1.6, 10.6, 6.6])
 header_row(sched, ["Time", "Shot / what happens", "Props needed"])
 write(sched.rows[1].cells[0], "{{#Schedule}}{{Time}}", bold=True)
 write(sched.rows[1].cells[1], "{{Item}}")
@@ -163,7 +162,7 @@ gap(2)
 
 # Kit, then wardrobe ----------------------------------------------------------
 bar("Kit")
-kit = doc.add_table(rows=2, cols=3); borders(kit); widths(kit, [8.8, 3.6, 6.4])
+kit = doc.add_table(rows=2, cols=3); no_borders(kit); widths(kit, [8.8, 3.6, 6.4])
 header_row(kit, ["Kit", "Type", "Brought by"])
 write(kit.rows[1].cells[0], "{{#Kit table}}{{Kit}}", bold=True)
 write(kit.rows[1].cells[1], "{{Type}}")
@@ -171,14 +170,14 @@ write(kit.rows[1].cells[2], "{{Brought by}}{{/Kit table}}")
 gap(2)
 
 bar("Wardrobe")
-ward = doc.add_table(rows=2, cols=2); borders(ward); widths(ward, [5.0, 13.8])
+ward = doc.add_table(rows=2, cols=2); no_borders(ward); widths(ward, [5.0, 13.8])
 header_row(ward, ["Who", "Wardrobe"])
 write(ward.rows[1].cells[0], "{{#Wardrobe table}}{{Who}}", bold=True)
 write(ward.rows[1].cells[1], "{{Wardrobe}}{{/Wardrobe table}}")
 gap(2)
 
 # Safety and map, side by side ------------------------------------------------
-last = doc.add_table(rows=2, cols=2); borders(last); widths(last, [9.4, 9.4])
+last = doc.add_table(rows=2, cols=2); no_borders(last); widths(last, [9.4, 9.4])
 for c, t in zip(last.rows[0].cells, ["Notes and safety", "Location map"]):
     shade(c, INK_HEX); write(c, t.upper(), bold=True, size=8, color=CREAM)
 n, m = last.rows[1].cells
