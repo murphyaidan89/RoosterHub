@@ -6,6 +6,7 @@ import { AlertTriangle, CloudRain, Sun, Wind } from "lucide-react";
 
 import { checkWeather, draftCallSheet, remakeCallSheetPdf } from "@/app/actions/agents";
 import { FileLinks } from "@/components/production/file-links";
+import { ReleaseDownloads } from "@/components/production/release-downloads";
 import { AiLabel } from "@/components/ai/ai-label";
 import { Empty, List, ListRow, Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
@@ -197,6 +198,9 @@ export default async function ShootDayPage({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="mt-6 flex flex-col gap-6">
+        <Panel title="Release forms" description="Talent and location releases with this shoot's project, client, date and location filled in. Get them signed on the day.">
+          <ReleaseDownloads shootDayId={id} />
+        </Panel>
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">Crew on the day</h2>
           <TableBlock

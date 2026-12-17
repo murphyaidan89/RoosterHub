@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 
 import { TableBlock } from "@/components/data/table-block";
+import { Panel } from "@/components/dashboard/parts";
 import { PageBody, PageHeader } from "@/components/page/page-header";
+import { ReleaseDownloads } from "@/components/production/release-downloads";
 import { f, inForm } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
 
@@ -14,6 +16,9 @@ export default async function KnowledgePage() {
   return (
     <PageBody wide>
       <PageHeader title="Knowledge & templates" description="SOPs, templates, retros and specs. Agents read these to write the way we do; anything marked for crew also shows in the crew portal." />
+      <Panel title="Release forms" description="Blank talent and location releases in Maverick's branding. From a project's Shoot days tab or a shoot day they come filled in." className="mb-6" testId="knowledge-releases">
+        <ReleaseDownloads />
+      </Panel>
       <TableBlock
         hub={hub}
         table="knowledgeDocs"
