@@ -37,6 +37,7 @@
     "pdf-lib": "^1.17.1",
     "pizzip": "^3.3.0",
     "pngjs": "^7.0.0",
+    "pptxgenjs": "^4.0.1",
     "radix-ui": "^1.8.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/data/pill";
 import { RecordFields } from "@/components/data/record-fields";
 import { TableBlock } from "@/components/data/table-block";
 import { DeckView } from "@/components/deck/deck-view";
+import { SlidesTab } from "@/components/slides/slides-tab";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { loadSearches } from "@/lib/crew/searches";
@@ -71,6 +72,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     { id: "overview", label: "Overview" },
     { id: "tasks", label: "Tasks", count: openTasks.length },
     { id: "deck", label: "Deck" },
+    { id: "slides", label: "Slides" },
     { id: "shoots", label: "Shoot days", count: days.length },
     { id: "crew", label: "Crew" },
     { id: "deliverables", label: "Deliverables", count: dels.length },
@@ -286,11 +288,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           canCreate
           createLabel="New task"
           createDefaults={{ projectId: id, status: "todo", priority: "normal", phase: "pre_production" }}
-          presets={[{ name: "By phase", config: { groupBy: "phase" } }, { name: "Timeline", config: { view: "gantt" } }]}
+          ganttSubField="assigneeId"
+          presets={[{ name: "By phase", config: { groupBy: "phase" } }, { name: "Timeline by phase", config: { view: "gantt", groupBy: "phase" } }]}
         />
       )}
 
       {tab === "deck" && <DeckTab hub={hub} projectId={id} />}
+
+      {tab === "slides" && <SlidesTab hub={hub} projectId={id} />}
 
       {tab === "files" && (
         <div className="flex flex-col gap-3">
@@ -328,7 +333,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           rows={plain(days)}
           fields={shootDayFields(names, false)}
           titleField="location"
-          views={["grid", "calendar", "form"]}
+          views={["grid", "calendar", "gantt", "form"]}
           dateField="date"
           href="/production/{id}"
           canCreate
@@ -370,8 +375,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           rows={plain(dels)}
           fields={deliverableFields(names, false)}
           titleField="title"
-          views={["grid", "kanban", "gallery", "form"]}
+          views={["grid", "kanban", "gantt", "gallery", "form"]}
           kanbanField="editStage"
+          dateField="due"
+          ganttMilestones
+          ganttSubField="platform"
           galleryFields={["platform", "aspect", "status", "due"]}
           canCreate
           createLabel="Add deliverable"
