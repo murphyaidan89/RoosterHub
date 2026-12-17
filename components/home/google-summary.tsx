@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CalendarDays, ExternalLink, Mail, Video } from "lucide-react";
 
 import { disconnectGoogle, setGoogleView } from "@/app/(hub)/home/google-actions";
@@ -21,7 +22,7 @@ const NOTICES: Record<string, string> = {
  * signed-in person's own Google account when they've connected it, otherwise
  * sample data. Read-only: nothing is stored or sent.
  */
-export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string }) {
+export function GoogleSummary({ day, notice, manageInSettings = false }: { day: GoogleDay; notice?: string; manageInSettings?: boolean }) {
   const { connection, events, messages, unread, failed, live } = day;
   const now = new Date();
   const todayKey = dayLabel(now, now);
@@ -44,7 +45,7 @@ export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string
             </Badge>
           )}
         </div>
-        <GoogleControls connection={connection} />
+        <GoogleControls connection={connection} manageInSettings={manageInSettings} />
       </div>
 
       {message && (
@@ -66,7 +67,7 @@ export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string
       {connection.problem === "reconnect" && (
         <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="status">
           Google has asked you to sign in again (it does this every 7 days while the Google app is in testing). Press
-          Reconnect Google.
+          {manageInSettings ? " Reconnect in Settings." : " Reconnect Google."}
         </p>
       )}
       {(failed || connection.problem === "unavailable") && (
@@ -124,13 +125,26 @@ export function GoogleSummary({ day, notice }: { day: GoogleDay; notice?: string
   );
 }
 
-export function GoogleControls({ connection }: { connection: GoogleConnection }) {
+/**
+ * Leadership connects Google on Settings → Integrations; Home and Calendar
+ * only link there. Others can't open Settings, so they connect from here.
+ */
+export function GoogleControls({ connection, manageInSettings = false }: { connection: GoogleConnection; manageInSettings?: boolean }) {
   if (!connection.configured) return null;
+  if (manageInSettings && (!connection.connected || connection.problem === "reconnect")) {
+    return (
+      <Button asChild size="sm" variant="outline">
+        <Link href="/admin?tab=integrations" data-testid="google-settings">
+          {connection.problem === "reconnect" ? "Reconnect in Settings" : "Connect in Settings"}
+        </Link>
+      </Button>
+    );
+  }
   if (!connection.connected || connection.problem === "reconnect") {
     return (
       <Button asChild size="sm" variant="outline">
         {/* A plain link: the route redirects to Google's consent screen. */}
-        <a href="/api/integrations/google/connect" data-testid="google-connect">
+        <a href="/api/integrations/google/connect?return=home" data-testid="google-connect">
           {connection.problem === "reconnect" ? "Reconnect Google" : "Connect Google"}
         </a>
       </Button>
@@ -144,11 +158,19 @@ export function GoogleControls({ connection }: { connection: GoogleConnection })
           {other === "sample" ? "Show sample data" : "Show my Google"}
         </Button>
       </form>
-      <form action={disconnectGoogle}>
-        <Button size="sm" variant="ghost" type="submit">
-          Disconnect
+      {manageInSettings ? (
+        <Button asChild size="sm" variant="ghost">
+          <Link href="/admin?tab=integrations" data-testid="google-settings">
+            Google settings
+          </Link>
         </Button>
-      </form>
+      ) : (
+        <form action={disconnectGoogle}>
+          <Button size="sm" variant="ghost" type="submit">
+            Disconnect
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

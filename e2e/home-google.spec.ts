@@ -20,4 +20,13 @@ test.describe("Home: meetings and inbox summary", () => {
     await page.goto("/api/integrations/google/connect");
     await expect(page).toHaveURL(/\/portal\/client$/);
   });
+
+  test("Leadership connects Google from Settings → Integrations, which says what isn't set up", async ({ page }) => {
+    await signInAs(page, "leadership");
+    await page.goto("/admin?tab=integrations");
+    await expect(page.getByTestId("google-connection")).toContainText("Add GOOGLE_CLIENT_ID");
+    await page.goto("/api/integrations/google/connect");
+    await expect(page).toHaveURL(/\/admin\?tab=integrations&google=not-configured$/);
+    await expect(page.getByTestId("google-connection")).toContainText("Google keys aren't set up");
+  });
 });

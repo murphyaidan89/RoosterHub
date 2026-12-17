@@ -32,8 +32,8 @@ export function CallSheetTemplates({ templates, googlePdf, tableReady }: { templ
             {googlePdf === "sample"
               ? "Google isn't set up in this hub, so the PDF uses the hub's layout and your filled template is saved as a Word file alongside it."
               : googlePdf === "connect"
-                ? "To turn your template into a PDF, connect Google on Home (the hub uses Google Drive to convert it). Until then the filled Word file is saved alongside the hub's PDF."
-                : "To turn your template into a PDF, on Home press Disconnect and then Connect Google again, ticking every box. Until then the filled Word file is saved alongside the hub's PDF."}
+                ? "To turn your template into a PDF, connect Google in Settings → Integrations (the hub uses Google Drive to convert it). Until then the filled Word file is saved alongside the hub's PDF."
+                : "To turn your template into a PDF, go to Settings → Integrations and press Reconnect Google, ticking every box. Until then the filled Word file is saved alongside the hub's PDF."}
           </p>
         )}
 
@@ -72,8 +72,8 @@ export function CallSheetTemplates({ templates, googlePdf, tableReady }: { templ
             <ol className="list-decimal space-y-1 pl-5">
               <li>
                 Start from your own call sheet in Word or Google Docs, or{" "}
-                <a href="/templates/rooster-call-sheet-template.docx" className="underline">
-                  download the starter template
+                <a href="/templates/maverick-call-sheet-template.docx" className="underline">
+                  download the Maverick call sheet template
                 </a>
                 .
               </li>
