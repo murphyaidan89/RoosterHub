@@ -394,7 +394,8 @@ export type Location = Audit & {
 
 export type WeatherRisk = "clear" | "watch" | "poor";
 
-export type RunningOrderItem = { time: string; item: string };
+/** One line of the day; props are what that shot needs (shown on the call sheet). */
+export type RunningOrderItem = { time: string; item: string; props?: string };
 
 export type ShootDay = Audit & {
   projectId: string;
