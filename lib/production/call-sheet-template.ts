@@ -60,7 +60,7 @@ export const FIELD_GUIDE: { tag: string; fills: string }[] = [
 
 /** Table rows that repeat: {{#Crew table}}{{Role}} {{Name}} {{Phone}}{{/Crew table}}. */
 export const LOOP_GUIDE = [
-  { loop: "Crew table", fields: ["Role", "Name", "Phone"] },
+  { loop: "Crew table", fields: ["Role", "Name", "Phone", "Email", "Call"] },
   { loop: "Schedule", fields: ["Time", "Item"] },
 ];
 
@@ -110,7 +110,7 @@ export function templateData(input: CallSheetInput): TemplateData {
   data.calltimes = data.calltime;
   return {
     ...data,
-    crewtable: input.crew.map(({ booking, member }) => ({ role: booking.role, name: member?.name ?? "TBC", phone: member?.phone ?? "" })),
+    crewtable: input.crew.map(({ booking, member }) => ({ role: booking.role, name: member?.name ?? "TBC", phone: member?.phone ?? "", email: member?.email ?? "", call: shoot.callTime })),
     schedule: shoot.runningOrder.map((item) => ({ time: item.time, item: item.item })),
   };
 }

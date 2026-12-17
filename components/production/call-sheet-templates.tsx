@@ -72,8 +72,8 @@ export function CallSheetTemplates({ templates, googlePdf, tableReady }: { templ
             <ol className="list-decimal space-y-1 pl-5">
               <li>
                 Start from your own call sheet in Word or Google Docs, or{" "}
-                <a href="/templates/rooster-call-sheet-template.docx" className="underline">
-                  download the starter template
+                <a href="/templates/maverick-call-sheet-template.docx" className="underline">
+                  download the Maverick call sheet template
                 </a>
                 .
               </li>
