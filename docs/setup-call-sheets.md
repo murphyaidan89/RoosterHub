@@ -33,7 +33,7 @@ Google's wording for the drafts permission mentions sending because that's how G
 ## Part 3: upload your template
 
 1. In the hub go to **Production** → **Call sheets** tab. The **Call sheet template** box is at the top.
-2. Click **How to make a template** to see every placeholder. There's a **starter template** link there if you'd rather start from ours.
+2. Click **How to make a template** to see every placeholder. There's a **Maverick call sheet template** link there, built from your existing call sheet: upload it as it is, or change it first.
 3. Open your own call sheet in Word or Google Docs. Wherever a detail should go, type its placeholder, for example:
    - `{{Project}}`, `{{Date}}`, `{{Call time}}`, `{{Location}}`, `{{Parking}}`, `{{Nearest A&E}}`, `{{Weather}}`, `{{Sunset}}`, `{{Crew}}`, `{{Running order}}`, `{{Notes}}`
    - Capitals and spaces don't matter: `{{call time}}` works too.

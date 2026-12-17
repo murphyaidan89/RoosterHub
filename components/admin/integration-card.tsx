@@ -14,7 +14,7 @@ const STATE = {
 } as const;
 
 /** One outside service on Settings → Integrations: status, connect button and setup steps. */
-export function IntegrationCard({ entry }: { entry: IntegrationEntry }) {
+export function IntegrationCard({ entry, children }: { entry: IntegrationEntry; children?: React.ReactNode }) {
   const state = STATE[entry.state];
   return (
     <Card className="flex flex-col gap-3 p-5" data-testid={`integration-${entry.key}`}>
@@ -25,10 +25,11 @@ export function IntegrationCard({ entry }: { entry: IntegrationEntry }) {
       <p className="text-sm text-muted-foreground">{entry.purpose}</p>
       <p className="text-sm">{entry.detail}</p>
       <p className="text-xs text-muted-foreground">{entry.cost}</p>
+      {children}
       <div className="flex flex-wrap items-center gap-2">
         {entry.connectHref && (
           <Button asChild size="sm" variant={entry.state === "live" ? "outline" : "default"}>
-            <a href={entry.connectHref}>{entry.state === "live" ? "Reconnect" : entry.key === "google" ? "Open Home to connect" : "Connect"}</a>
+            <a href={entry.connectHref}>{entry.state === "live" ? "Reconnect" : "Connect"}</a>
           </Button>
         )}
         {entry.canDisconnect && (

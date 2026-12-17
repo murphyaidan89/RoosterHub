@@ -65,7 +65,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </div>
           ) : null}
         </div>
-        <GoogleSummary day={googleDay} notice={typeof notice === "string" ? notice : undefined} />
+        <GoogleSummary day={googleDay} notice={typeof notice === "string" ? notice : undefined} manageInSettings={hub.isLeadership} />
         {checkIn && waiting.length > 0 && (
           <div className="flex flex-col gap-3" data-testid="waiting-on-me">
             <div className="flex items-center justify-between">

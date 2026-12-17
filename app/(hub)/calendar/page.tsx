@@ -80,7 +80,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           )
         }
       />
-      <CalendarBanner connection={connection} live={live} />
+      <CalendarBanner connection={connection} live={live} manageInSettings={hub.isLeadership} />
       {params.saved && (
         <p className="mb-4 rounded-md border bg-secondary/40 px-3 py-2 text-sm" role="status">
           Meeting saved.

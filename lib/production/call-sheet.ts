@@ -14,7 +14,7 @@ export type CallSheetInput = {
   clientName: string | null;
   shoot: Pick<ShootDay, "date" | "location" | "callTime" | "firstShot" | "lunch" | "wrapTime" | "outdoor" | "runningOrder" | "dayNumber">;
   location: Pick<Location, "name" | "address" | "lat" | "lng" | "parking" | "reportTo" | "rules" | "what3words" | "nearestAe" | "contactName" | "contactPhone"> | null;
-  crew: { booking: Pick<CrewBooking, "role">; member: Pick<Crew, "name" | "phone"> | null }[];
+  crew: { booking: Pick<CrewBooking, "role">; member: (Pick<Crew, "name" | "phone"> & { email?: string | null }) | null }[];
   producer: Pick<Profile, "fullName" | "phone"> | null;
   forecast: DayForecast | null;
   /** Safety and on-the-day notes (AI-drafted when live; labelled). */
