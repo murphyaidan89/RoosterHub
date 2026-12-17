@@ -33,7 +33,7 @@ export default async function ResourcePlannerPage({ searchParams }: { searchPara
   ]);
   const staff = profiles.filter((row) => (row.role === "leadership" || row.role === "employee") && row.active);
   const dayOf = new Map(shootDays.map((row) => [row.id, row]));
-  const short = (projectId: string) => names.projects[projectId]?.split(" · ")[0] ?? "";
+  const short = (projectId: string) => names.projectNames[projectId]?.split(" · ")[0] ?? "";
 
   const staffRows = staff.map((person) => {
     const cells = days.map((date) => {

@@ -6,6 +6,7 @@ import { PortalPage } from "@/components/portal/portal-page";
 import { formatDate, isoInDays } from "@/lib/dates";
 import { anyHub } from "@/lib/hub";
 import { formatMoney } from "@/lib/money";
+import { projectTitle } from "@/lib/projects/code";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -35,7 +36,7 @@ export default async function Page() {
                 return (
                   <tr key={row.id} className="border-b last:border-0">
                     <td className="py-2.5 font-medium">{row.number}</td>
-                    <td className="py-2.5">{projects.find((p) => p.id === row.projectId)?.name}</td>
+                    <td className="py-2.5">{(() => { const p = projects.find((candidate) => candidate.id === row.projectId); return p ? projectTitle(p) : ""; })()}</td>
                     <td className="py-2.5">{formatDate(row.issued)}</td>
                     <td className="py-2.5">{formatDate(row.due)}</td>
                     <td className="py-2.5 text-right tabular-nums">{formatMoney(row.amount.amountCents, row.amount.currency)}</td>

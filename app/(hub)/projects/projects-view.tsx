@@ -29,6 +29,7 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
   const active = projects.filter((row) => row.stage !== "wrapped");
 
   const projectFields = [
+    f.text("code", "Code", { width: "6.5rem", editable: false }),
     f.text("name", "Project", { width: "20rem" }),
     f.ref("clientId", "Client", names.clients),
     f.sel("stage", "Stage", "projectStage"),

@@ -72,7 +72,7 @@ export async function makeCallSheetPdf(opts: {
   aiNotes: boolean;
 }): Promise<PdfOutcome> {
   const { actor, sheet, input, plainSheet } = opts;
-  const baseName = safeFileName(`Call sheet v${sheet.version} ${input.project?.name ?? input.shoot.location} ${input.shoot.date}`).replace(/\.+$/, "");
+  const baseName = safeFileName(`${input.project?.code ? `${input.project.code} ` : ""}Call sheet v${sheet.version} ${input.project?.name ?? input.shoot.location} ${input.shoot.date}`).replace(/\.+$/, "");
   const label = `Call sheet v${sheet.version}: ${input.shoot.location}, ${input.shoot.date.split("-").reverse().join("/")}`;
   const template = await defaultTemplate();
 

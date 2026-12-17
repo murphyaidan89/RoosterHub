@@ -4,6 +4,7 @@ import { REGISTRY, TABLE_NAMES, type Row, type TableName } from "./registry";
 import { buildSeed, type SeedData } from "./seed";
 import { NotFoundError, PermissionError, type Actor, type HubStore, type NewRow, type Patch } from "./store";
 import type { ActivityEntry } from "./types";
+import { newProjectCode } from "@/lib/projects/code";
 
 /**
  * The hub's data held in server memory, used when no Supabase project is
@@ -148,7 +149,10 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
     async reset(actor) {
       if (actor.viewer.role !== "leadership") throw new PermissionError();
       const s = state(now);
+      // Settings (e.g. the Drive folder template) are kept, like people.
+      const kept = s.data.workspaceSettings;
       s.data = buildSeed(now());
+      s.data.workspaceSettings = kept;
       log(actor, {
         recordTable: "profiles",
         recordId: actor.viewer.id,
@@ -171,6 +175,7 @@ export function createMemoryStore(now: () => Date = () => new Date()): HubStore 
       const at = now().toISOString();
       const row = {
         ...(values as NewRow<typeof table>),
+        ...(table === "projects" && !(values as { code?: string | null }).code ? { code: newProjectCode(db().projects.map((p) => p.code)) } : {}),
         id: values.id ?? newId(table),
         createdAt: at,
         updatedAt: at,

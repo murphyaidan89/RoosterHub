@@ -9,6 +9,8 @@ import { IntegrationCard } from "@/components/admin/integration-card";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { Empty, List, ListRow, Meter, Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
+import { DriveTemplateEditor } from "@/components/admin/drive-template-editor";
+import { loadDriveTemplate } from "@/lib/drive/project-files";
 import { StatusPill, TonePill } from "@/components/data/pill";
 import { TableBlock } from "@/components/data/table-block";
 import { guardSection } from "@/components/page/no-access";
@@ -240,6 +242,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {tab === "workspace" && (
         <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="Project folders in Google Drive" className="lg:col-span-2" testId="drive-template-panel">
+            <DriveTemplateEditor initial={await loadDriveTemplate()} canEdit={hub.isLeadership} />
+          </Panel>
           <Panel title="Data">
             <div className="flex flex-col gap-3 text-sm">
               <p>

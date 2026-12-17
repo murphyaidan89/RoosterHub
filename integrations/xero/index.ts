@@ -14,6 +14,8 @@ export type XeroInvoiceInput = {
   number: string;
   contactName: string;
   description: string;
+  /** The project code (M-4821), shown as the invoice reference in Xero. */
+  reference?: string | null;
   amountCents: number;
   currency: string;
   issued: string;
@@ -63,7 +65,7 @@ function liveXero(connectedAt: string): XeroAdapter {
             Status: "DRAFT",
             Contact: { Name: invoice.contactName },
             InvoiceNumber: invoice.number,
-            Reference: invoice.description.slice(0, 255),
+            Reference: (invoice.reference || invoice.description).slice(0, 255),
             Date: invoice.issued,
             DueDate: invoice.due,
             CurrencyCode: invoice.currency,

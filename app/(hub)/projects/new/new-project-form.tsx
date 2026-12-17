@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, X } from "lucide-react";
+import { FolderOpen, Loader2, Paperclip, Plus, X } from "lucide-react";
 
 import { quickCreate } from "@/app/actions/options";
 import { createProject } from "@/app/actions/projects";
+import { createProjectDriveFolder, uploadProjectFile } from "@/app/actions/project-files";
 import { PlaceSearch, type Place } from "@/components/places/place-search";
 import { WeatherPreview } from "@/components/places/weather-preview";
 import { Combobox } from "@/components/ui/combobox";
@@ -22,6 +23,27 @@ type PackItem = { title: string; platform: string; aspect: string; durationSec: 
 type Pack = { template: string; tier: string; name: string; positioning: string; shootDays: number; deliverables: number; items: PackItem[]; price: string | null };
 type DeliverableChoice = { key: string; title: string; platform: string; aspect: string; durationSec: number; on: boolean };
 type LinkRow = { label: string; url: string; kind: string };
+type FileRow = { key: string; file: File; kind: AttachKind; label: string };
+type AttachKind = "brief" | "reference" | "doc" | "contract";
+type DriveInfo = { status: "ready" | "sample" | "connect" | "reconnect"; hint: string | null; rootName: string; example: string; folders: string[] };
+
+const FILE_KINDS: [AttachKind, string][] = [
+  ["brief", "Brief"],
+  ["reference", "Reference"],
+  ["doc", "Document"],
+  ["contract", "Contract"],
+];
+/** Files go through the hub to Drive; Vercel caps a request at 4.5 MB. */
+const MAX_UPLOAD = 4 * 1024 * 1024;
+
+/** A sensible starting type from the file name: "brief" in the name is the brief, pictures and videos are references. */
+function guessKind(file: File): AttachKind {
+  const name = file.name.toLowerCase();
+  if (name.includes("brief")) return "brief";
+  if (/contract|agreement|release|sow\b/.test(name)) return "contract";
+  if (/^(image|video)\//.test(file.type) || /moodboard|reference|ref\b/.test(name)) return "reference";
+  return "doc";
+}
 
 /** One tickable row per deliverable in the package ("Reel 1", "Reel 2"…). */
 function choicesFor(pack: Pack | undefined): DeliverableChoice[] {
@@ -54,6 +76,7 @@ export function NewProjectForm({
   me,
   canAddClient,
   isLeadership,
+  drive,
 }: {
   clients: Option[];
   people: Option[];
@@ -62,6 +85,7 @@ export function NewProjectForm({
   me: string;
   canAddClient: boolean;
   isLeadership: boolean;
+  drive: DriveInfo;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -79,6 +103,21 @@ export function NewProjectForm({
   const [budget, setBudget] = useState("");
   const [contact, setContact] = useState({ name: "", email: "", phone: "" });
   const [links, setLinks] = useState<LinkRow[]>([{ label: "", url: "", kind: "doc" }]);
+  const [files, setFiles] = useState<FileRow[]>([]);
+  const canMakeFolder = drive.status === "ready" || drive.status === "sample";
+  const [makeFolder, setMakeFolder] = useState(canMakeFolder);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const picked = Array.from(list);
+    const tooBig = picked.filter((file) => file.size > MAX_UPLOAD);
+    setError(tooBig.length ? `${tooBig.map((file) => file.name).join(", ")} ${tooBig.length === 1 ? "is" : "are"} over 4 MB. Add ${tooBig.length === 1 ? "it" : "them"} to the Drive folder once the project is made, or paste a link.` : null);
+    setFiles((prev) => [
+      ...prev,
+      ...picked.filter((file) => file.size <= MAX_UPLOAD).map((file) => ({ key: `${file.name}-${file.size}-${Math.random().toString(36).slice(2, 7)}`, file, kind: guessKind(file), label: "" })),
+    ]);
+  };
   const [newDeliverable, setNewDeliverable] = useState({ title: "", platform: "Instagram", aspect: "9:16" });
 
   const packFor = (t: string, r: string) => packages.find((row) => row.template === t && row.tier === r);
@@ -120,7 +159,34 @@ export function NewProjectForm({
         deliverables: ticked.map(({ title, platform, aspect, durationSec }) => ({ title, platform, aspect, durationSec })),
         links: links.filter((link) => link.url.trim()).map((link) => ({ label: link.label.trim(), url: link.url.trim(), kind: link.kind })),
       });
-      if (!result.ok) setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setCreatedId(result.id);
+      const problems: string[] = [];
+      // The Drive folder first, so attached files land in it.
+      if (makeFolder && canMakeFolder) {
+        setProgress("Making the Google Drive folder…");
+        const folder = await createProjectDriveFolder(result.id);
+        if (!folder.ok) problems.push(`Drive folder: ${folder.error}`);
+      }
+      // One file per request keeps each under the 4.5 MB upload limit.
+      for (const [index, row] of files.entries()) {
+        setProgress(`Attaching ${index + 1} of ${files.length}: ${row.file.name}…`);
+        const form = new FormData();
+        form.set("projectId", result.id);
+        form.set("kind", row.kind);
+        form.set("label", row.label);
+        form.set("file", row.file);
+        form.set("drive", makeFolder && canMakeFolder ? "1" : "0");
+        const uploaded = await uploadProjectFile(form).catch((caught: unknown) => ({ ok: false as const, error: caught instanceof Error ? caught.message : "Upload failed." }));
+        if (!uploaded.ok) problems.push(`${row.file.name}: ${uploaded.error}`);
+        else if (makeFolder && canMakeFolder && uploaded.message.includes("Not copied to Drive")) problems.push(uploaded.message);
+      }
+      setProgress(null);
+      if (problems.length) setError(`Project created, with ${problems.length === 1 ? "one thing" : "some things"} to check: ${problems.join(" ")}`);
       else router.push(`/projects/${result.id}`);
     });
 
@@ -295,7 +361,43 @@ export function NewProjectForm({
 
         <Card className="flex flex-col gap-3 p-5" data-testid="project-links">
           <h2 className="text-sm font-semibold">5. Attachments and links</h2>
-          <p className="text-xs text-muted-foreground">Paste links to the brief, references, decks and assets (Google Drive, Dropbox, Frame.io, Docs, websites). Files stay where they are; the hub keeps the link.</p>
+          <p className="text-xs text-muted-foreground">
+            Attach the brief, references and docs (up to 4 MB each), or paste links to anything bigger or already online (Google Drive, Dropbox, Frame.io, websites).
+            {canMakeFolder ? " Attached files are renamed with the project code and saved in the project's Drive folder." : ""}
+          </p>
+          <div className="flex flex-col gap-2" data-testid="project-attachments">
+            {files.map((row) => (
+              <div key={row.key} className="grid gap-2 sm:grid-cols-[1.4fr_1fr_8rem_auto] sm:items-end">
+                <p className="flex min-w-0 items-center gap-2 truncate text-sm sm:pb-2">
+                  <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="truncate" title={row.file.name}>{row.file.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{row.file.size >= 1024 * 1024 ? `${(row.file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(row.file.size / 1024))} KB`}</span>
+                </p>
+                <Field label="Name (optional)">
+                  <Input value={row.label} onChange={(e) => setFiles((prev) => prev.map((f) => (f.key === row.key ? { ...f, label: e.target.value } : f)))} placeholder="e.g. Client brief" />
+                </Field>
+                <Field label="Type">
+                  <Select aria-label={`Type of ${row.file.name}`} value={row.kind} onChange={(e) => setFiles((prev) => prev.map((f) => (f.key === row.key ? { ...f, kind: e.target.value as AttachKind } : f)))}>
+                    {FILE_KINDS.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${row.file.name}`} onClick={() => setFiles((prev) => prev.filter((f) => f.key !== row.key))}>
+                  <X className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+              <Paperclip className="size-4" /> Attach files
+              <input type="file" multiple className="sr-only" data-testid="attach-files" onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = "";
+              }} />
+            </label>
+          </div>
           {links.map((link, index) => (
             <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_8rem_auto] sm:items-end">
               <Field label={index === 0 ? "Name" : `Name ${index + 1}`}>
@@ -333,11 +435,32 @@ export function NewProjectForm({
             <li>{ticked.length ? `${ticked.length} deliverable${ticked.length === 1 ? "" : "s"}` : "No deliverables yet (add them on the project)"}</li>
             <li>The deck, with AI-drafted sections for the team to edit</li>
             <li>Budget and billing schedule (Leadership & Ops)</li>
+            <li>A unique project code (M- and four digits) for invoices, reviews, footage, folders and files</li>
+            {files.length > 0 && <li>{files.length} attached file{files.length === 1 ? "" : "s"}, named with the code</li>}
           </ul>
+          <div className="flex flex-col gap-1.5 rounded-md border p-3" data-testid="drive-folder-option">
+            <label className="flex items-start gap-2">
+              <Checkbox checked={makeFolder && canMakeFolder} disabled={!canMakeFolder} onChange={(e) => setMakeFolder(e.target.checked)} />
+              <span>
+                <span className="flex items-center gap-1.5 font-medium"><FolderOpen className="size-4" /> Make the Google Drive folder</span>
+                <span className="block text-xs text-muted-foreground">
+                  “{drive.example}” in “{drive.rootName}”, with {drive.folders.length} folders inside.
+                </span>
+              </span>
+            </label>
+            {drive.hint && <p className="text-xs text-muted-foreground">{drive.hint}</p>}
+          </div>
           {error && <p className="text-destructive" role="alert">{error}</p>}
-          <Button onClick={submit} disabled={pending} data-testid="create-project">
-            {pending && <Loader2 className="size-4 animate-spin" />} {pending ? "Setting up the project…" : "Create project"}
-          </Button>
+          {progress && <p className="text-muted-foreground" aria-live="polite">{progress}</p>}
+          {createdId && error ? (
+            <Button onClick={() => router.push(`/projects/${createdId}`)} data-testid="open-created-project">
+              Open the project
+            </Button>
+          ) : (
+            <Button onClick={submit} disabled={pending} data-testid="create-project">
+              {pending && <Loader2 className="size-4 animate-spin" />} {pending ? (progress ?? "Setting up the project…") : "Create project"}
+            </Button>
+          )}
         </Card>
       </aside>
     </div>

@@ -152,6 +152,8 @@ export const REGISTRY = {
   }),
   projects: def("Project", "name", {
     name: "text",
+    /** M-1234: unique, given when the project is made (DB trigger / memory store), never changed. */
+    code: "text?",
     clientId: "ref:clients",
     template: "text",
     tier: "text?",
@@ -610,6 +612,8 @@ export const REGISTRY = {
     sizeBytes: "int",
     kind: "text",
     callSheetId: "ref:callSheets?",
+    /** The copy in the project's Google Drive folder, when one was made. */
+    driveUrl: "text?",
   }),
   /** Word templates the team uploads for call sheets; the AI fills one per shoot day. */
   callSheetTemplates: def("Call sheet template", "name", {
@@ -766,6 +770,11 @@ export const REGISTRY = {
     verified: "bool",
     note: "text?",
   }),
+  /** Workspace-wide settings Leadership edits in Settings (e.g. the Drive folder template). */
+  workspaceSettings: def("Workspace setting", "key", {
+    key: "text",
+    value: "json",
+  }),
   integrations: def("Integration", "name", {
     key: "text",
     name: "text",
@@ -856,6 +865,7 @@ export type Rows = {
   savedViews: T.SavedView;
   customOptions: T.CustomOptionRow;
   backups: T.Backup;
+  workspaceSettings: T.WorkspaceSetting;
   integrations: T.Integration;
   restoreTests: T.RestoreTest;
 };
@@ -863,6 +873,19 @@ export type Rows = {
 export type Row<N extends TableName> = Rows[N];
 
 export const TABLE_NAMES = Object.keys(REGISTRY) as TableName[];
+
+/** Tables "Restore starting records" replaces: everything but people and workspace settings. */
+export const RESEEDED = (table: TableName) => table !== "profiles" && table !== "workspaceSettings";
+
+/**
+ * Columns added by a patch after the live database was set up. Until the patch
+ * has run they don't exist, so the Supabase store leaves them out when empty
+ * and drops them (and tries again) if Postgres says the column is missing.
+ */
+export const LATE_COLUMNS: Partial<Record<TableName, string[]>> = {
+  projects: ["code"],
+  projectFiles: ["driveUrl"],
+};
 
 export function snake(name: string): string {
   return name.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);

@@ -235,6 +235,7 @@ create table public."projects" (
   updated_by uuid,
   actor_type public.actor_type not null default 'person',
   "name" text not null,
+  "code" text,
   "client_id" text not null,
   "template" text not null,
   "tier" text,
@@ -1034,7 +1035,8 @@ create table public."project_files" (
   "content_type" text not null,
   "size_bytes" integer not null,
   "kind" text not null,
-  "call_sheet_id" text
+  "call_sheet_id" text,
+  "drive_url" text
 );
 comment on table public."project_files" is 'Project file';
 
@@ -1305,6 +1307,18 @@ create table public."backups" (
   "note" text
 );
 comment on table public."backups" is 'Backup';
+
+create table public."workspace_settings" (
+  id text primary key default gen_random_uuid()::text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  updated_by uuid,
+  actor_type public.actor_type not null default 'person',
+  "key" text not null,
+  "value" jsonb not null
+);
+comment on table public."workspace_settings" is 'Workspace setting';
 
 create table public."integrations" (
   id text primary key default gen_random_uuid()::text,
@@ -1753,7 +1767,7 @@ create trigger pitches_audit before insert or update on public."pitches" for eac
 create trigger pitches_guard before update on public."pitches" for each row execute function public.guard_columns('', '');
 create trigger pitches_activity after insert or update or delete on public."pitches" for each row execute function public.log_activity('pitches', 'Pitch', 'prospect');
 create trigger projects_audit before insert or update on public."projects" for each row execute function public.set_audit_columns();
-create trigger projects_guard before update on public."projects" for each row execute function public.guard_columns('', '');
+create trigger projects_guard before update on public."projects" for each row execute function public.guard_columns('', 'code');
 create trigger projects_activity after insert or update or delete on public."projects" for each row execute function public.log_activity('projects', 'Project', 'name');
 create trigger project_financials_audit before insert or update on public."project_financials" for each row execute function public.set_audit_columns();
 create trigger project_financials_guard before update on public."project_financials" for each row execute function public.guard_columns('', '');
@@ -1919,6 +1933,9 @@ create trigger custom_options_activity after insert or update or delete on publi
 create trigger backups_audit before insert or update on public."backups" for each row execute function public.set_audit_columns();
 create trigger backups_guard before update on public."backups" for each row execute function public.guard_columns('', '');
 create trigger backups_activity after insert or update or delete on public."backups" for each row execute function public.log_activity('backups', 'Backup', 'run_at');
+create trigger workspace_settings_audit before insert or update on public."workspace_settings" for each row execute function public.set_audit_columns();
+create trigger workspace_settings_guard before update on public."workspace_settings" for each row execute function public.guard_columns('', '');
+create trigger workspace_settings_activity after insert or update or delete on public."workspace_settings" for each row execute function public.log_activity('workspaceSettings', 'Workspace setting', 'key');
 create trigger integrations_audit before insert or update on public."integrations" for each row execute function public.set_audit_columns();
 create trigger integrations_guard before update on public."integrations" for each row execute function public.guard_columns('', '');
 create trigger integrations_activity after insert or update or delete on public."integrations" for each row execute function public.log_activity('integrations', 'Integration', 'name');
@@ -2528,6 +2545,15 @@ revoke all on public."backups" from anon;
 grant select, insert, update, delete on public."backups" to authenticated;
 grant all on public."backups" to service_role;
 
+alter table public."workspace_settings" enable row level security;
+create policy "workspace_settings: read" on public."workspace_settings" for select to authenticated using (public.is_staff());
+create policy "workspace_settings: add" on public."workspace_settings" for insert to authenticated with check (public.is_leadership());
+create policy "workspace_settings: change" on public."workspace_settings" for update to authenticated using (public.is_leadership()) with check (public.is_leadership());
+create policy "workspace_settings: remove" on public."workspace_settings" for delete to authenticated using (public.is_leadership());
+revoke all on public."workspace_settings" from anon;
+grant select, insert, update, delete on public."workspace_settings" to authenticated;
+grant all on public."workspace_settings" to service_role;
+
 alter table public."integrations" enable row level security;
 create policy "integrations: read" on public."integrations" for select to authenticated using (public.is_leadership());
 create policy "integrations: add" on public."integrations" for insert to authenticated with check (public.is_leadership());
@@ -2596,3 +2622,51 @@ begin
   end if;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Project codes: M- and four random digits, unique, given when a project is
+-- made (lib/projects/code.ts does the same for the in-memory store).
+-- ---------------------------------------------------------------------------
+create or replace function public.new_project_code()
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  candidate text;
+begin
+  -- 9,000 possible codes: try random ones until a free one turns up.
+  for attempt in 1..200 loop
+    candidate := 'M-' || (1000 + floor(random() * 9000))::int::text;
+    if not exists (select 1 from public.projects where code = candidate) then
+      return candidate;
+    end if;
+  end loop;
+  raise exception 'No free project code found. Ask for codes to be made longer.';
+end;
+$$;
+
+-- A project gets its code when it's made and keeps it: a code someone tries to
+-- clear is put back. Leadership can still correct one (guard_columns).
+create or replace function public.set_project_code()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.code is null then
+    new.code := old.code;
+  end if;
+  if new.code is null or btrim(new.code) = '' then
+    new.code := public.new_project_code();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists projects_code on public."projects";
+create trigger projects_code before insert or update on public."projects" for each row execute function public.set_project_code();
+create unique index if not exists projects_code_key on public."projects" ("code");
+
+-- One row per setting key.
+create unique index if not exists workspace_settings_key_idx on public."workspace_settings" ("key");

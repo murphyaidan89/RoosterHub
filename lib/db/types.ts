@@ -235,6 +235,8 @@ export type ProjectHealth = "on_track" | "at_risk" | "off_track";
 
 export type Project = Audit & {
   name: string;
+  /** Unique project code, M- and four digits (e.g. M-4821). Null only until the database patch has run. */
+  code: string | null;
   clientId: string;
   template: ProjectTemplate;
   tier: Tier | null;
@@ -797,8 +799,11 @@ export type ProjectFile = Audit & {
   filePath: string;
   contentType: string;
   sizeBytes: number;
-  kind: "call_sheet_pdf" | "call_sheet_docx" | "file";
+  /** Call sheet files the hub made, or what someone attached (brief, reference, doc, contract, other). */
+  kind: "call_sheet_pdf" | "call_sheet_docx" | "file" | "brief" | "reference" | "doc" | "contract" | "deck" | "other";
   callSheetId: string | null;
+  /** The copy in the project's Google Drive folder, when one was made. */
+  driveUrl: string | null;
 };
 
 export type CallSheetTemplate = Audit & {
@@ -982,6 +987,11 @@ export type SavedView = Audit & {
 };
 
 /** An option the team added to a dropdown (lib/labels EXTENDABLE_SETS). */
+export type WorkspaceSetting = Audit & {
+  key: string;
+  value: unknown;
+};
+
 export type CustomOptionRow = Audit & {
   optionSet: string;
   value: string;

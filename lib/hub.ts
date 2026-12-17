@@ -9,6 +9,7 @@ import type { Viewer } from "@/lib/db/policies";
 import type { Row, TableName } from "@/lib/db/registry";
 import { setCustomOptions } from "@/lib/labels";
 import { sortProjects, sortTasks } from "@/lib/order";
+import { projectTitle } from "@/lib/projects/code";
 
 /**
  * What a server page needs: who's asking, the store, and cached reads as that
@@ -66,15 +67,19 @@ export async function lookups(hub: Hub) {
     hub.load("shootDays"),
     hub.load("deliverables"),
   ]);
-  const projectNames = Object.fromEntries(projects.map((row) => [row.id, row.name]));
+  // Project lists, pickers and grids everywhere (reviews, footage, invoices…) show the code first.
+  const projectNames = Object.fromEntries(projects.map((row) => [row.id, projectTitle(row)]));
+  const plainNames = Object.fromEntries(projects.map((row) => [row.id, row.name]));
   return {
     projects: projectNames,
+    /** Names without the code, for short labels ("Kilbrannagh · day 2"). */
+    projectNames: plainNames,
     clients: Object.fromEntries(clients.map((row) => [row.id, row.name])),
     people: Object.fromEntries(profiles.filter((row) => row.role === "leadership" || row.role === "employee").map((row) => [row.id, row.fullName])),
     allPeople: Object.fromEntries(profiles.map((row) => [row.id, row.fullName])),
     crew: Object.fromEntries(crew.map((row) => [row.id, row.name])),
     shootDays: Object.fromEntries(
-      shootDays.map((row) => [row.id, `${projectNames[row.projectId]?.split(" · ")[0] ?? ""} · day ${row.dayNumber} · ${row.date.split("-").reverse().join("/")}`]),
+      shootDays.map((row) => [row.id, `${plainNames[row.projectId]?.split(" · ")[0] ?? ""} · day ${row.dayNumber} · ${row.date.split("-").reverse().join("/")}`]),
     ),
     deliverables: Object.fromEntries(deliverables.map((row) => [row.id, row.title])),
   };

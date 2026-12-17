@@ -199,6 +199,8 @@ const READ: Partial<Record<TableName, Rule>> = {
   savedViews: (row, ctx) => mine(ctx, row.userId) || (isStaff(ctx) && row.shared),
   // Dropdown labels only: everyone signed in needs them to show a status.
   customOptions: () => true,
+  // Settings such as the Drive folder template: the team uses them, Leadership changes them.
+  workspaceSettings: (_row, ctx) => isStaff(ctx),
 };
 
 function clientOfVisibleProject(clientId: string, ctx: PolicyContext & { projectClients?: Set<string> }) {
@@ -266,6 +268,7 @@ const WRITE: Partial<Record<TableName, (op: Op, row: AnyRow, ctx: PolicyContext)
     (isClient(ctx) && op === "insert" && row.audience === "client" && ctx.projectIds.has(row.projectId)),
   savedViews: (_op, row, ctx) => mine(ctx, row.userId),
   customOptions: (_op, _row, ctx) => isStaff(ctx),
+  workspaceSettings: (_op, _row, ctx) => isLeadership(ctx),
 };
 
 export function canWrite<N extends TableName>(table: N, op: Op, row: Row<N>, ctx: PolicyContext): boolean {
@@ -298,6 +301,8 @@ export const PORTAL_UPDATABLE: Partial<Record<TableName, string[]>> = {
 };
 export const LEADERSHIP_ONLY_FIELDS: Partial<Record<TableName, string[]>> = {
   profiles: ["role", "active", "accessExpiresAt", "clientId", "email", "twoFactor"],
+  // The project code goes on invoices, folders and files, so only Leadership can correct it.
+  projects: ["code"],
 };
 
 export function canChangeFields(table: TableName, fields: string[], ctx: PolicyContext): boolean {

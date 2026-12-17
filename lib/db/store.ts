@@ -10,9 +10,13 @@ export type Actor = {
 };
 
 /** Values for a new row: the store fills id and the audit columns. */
-export type NewRow<N extends TableName> = Omit<Row<N>, "id" | "createdAt" | "updatedAt" | "createdBy" | "updatedBy" | "actorType"> & {
-  id?: string;
-};
+/** Fields that may be left out of a new row: the project code is given by the database. */
+type OptionalOnInsert = "code" | "driveUrl";
+
+export type NewRow<N extends TableName> = Omit<Row<N>, "id" | "createdAt" | "updatedAt" | "createdBy" | "updatedBy" | "actorType" | OptionalOnInsert> &
+  Partial<Pick<Row<N>, OptionalOnInsert & keyof Row<N>>> & {
+    id?: string;
+  };
 
 export type Patch<N extends TableName> = Partial<Omit<Row<N>, "id" | "createdAt" | "createdBy">>;
 

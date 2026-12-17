@@ -7,6 +7,7 @@ import { PortalPage } from "@/components/portal/portal-page";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
 import { anyHub } from "@/lib/hub";
+import { projectTitle } from "@/lib/projects/code";
 
 export const metadata: Metadata = { title: "Deliverables" };
 
@@ -17,7 +18,7 @@ export default async function Page() {
   return (
     <PortalPage title="Deliverables" description="Every final file for every platform. Downloads appear once a cut is approved.">
       {withDeliverables.map((project) => (
-        <Panel key={project.id} title={project.name}>
+        <Panel key={project.id} title={projectTitle(project)}>
           <ul className="flex flex-col divide-y">
             {deliverables
               .filter((row) => row.projectId === project.id)

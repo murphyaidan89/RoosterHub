@@ -19,6 +19,7 @@ import type { Actor } from "@/lib/db/store";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { tierName } from "@/lib/labels";
+import { projectTitle } from "@/lib/projects/code";
 
 /**
  * Buttons that ask an agent to do something. Each one gathers what the agent
@@ -216,7 +217,7 @@ Reply with JSON only: {"nearestAe": "${location?.nearestAe ? "leave null" : "nam
           kind: "call_sheet",
           title: `Send call sheet v${version}: ${shoot.location}, ${dmy(shoot.date)}`,
           summary: `Call ${shoot.callTime}, ${shoot.runningOrder.length} items in the running order, ${bookings.length} confirmed crew. Approving emails it (with the PDF) to the crew, or saves it in your Gmail drafts, and starts tracking confirmations.`,
-          payload: { callSheetId: sheetId, subject: `Call sheet v${version}: ${project?.name ?? shoot.location}, ${dmy(shoot.date)}` },
+          payload: { callSheetId: sheetId, subject: `Call sheet v${version}: ${project ? projectTitle(project) : shoot.location}, ${dmy(shoot.date)}` },
           recordTable: "callSheets",
           recordId: sheetId,
           projectId: shoot.projectId,

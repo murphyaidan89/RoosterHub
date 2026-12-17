@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getXeroAdapter } from "@/integrations/xero";
 import { currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
+import { projectTitle } from "@/lib/projects/code";
 
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -30,7 +31,8 @@ export async function raiseMilestoneInvoice(milestoneId: string): Promise<Result
     const { accountingId } = await xero.raiseInvoice({
       number,
       contactName: client?.name ?? project.name,
-      description: `${project.name}: ${milestone.label}`,
+      description: `${projectTitle(project)}: ${milestone.label}`,
+      reference: project.code,
       amountCents: milestone.amount.amountCents,
       currency: milestone.amount.currency,
       issued,

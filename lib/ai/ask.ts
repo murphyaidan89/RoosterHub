@@ -33,7 +33,7 @@ export async function answerQuestion(actor: Actor, question: string): Promise<{ 
   const q = question.toLowerCase();
   const terms = words(question).filter((word) => !STOP.has(word));
   const projectName = (id: string) => projects.find((row) => row.id === id)?.name ?? "a project";
-  const matchesProject = projects.filter((project) => terms.some((term) => project.name.toLowerCase().includes(term) || clients.find((c) => c.id === project.clientId)?.name.toLowerCase().includes(term)));
+  const matchesProject = projects.filter((project) => terms.some((term) => project.name.toLowerCase().includes(term) || (project.code?.toLowerCase() ?? "") === term || clients.find((c) => c.id === project.clientId)?.name.toLowerCase().includes(term)));
   const scope = (projectId: string) => !matchesProject.length || matchesProject.some((project) => project.id === projectId);
   const lines: string[] = [];
   const sources: Source[] = [];

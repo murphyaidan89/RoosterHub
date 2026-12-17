@@ -12,7 +12,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { LEADERSHIP_TABLES, PORTAL_UPDATABLE, LEADERSHIP_ONLY_FIELDS, STAFF_TABLES } from "../lib/db/policies";
-import { REGISTRY, TABLE_NAMES, snake, type TableName } from "../lib/db/registry";
+import { RESEEDED, REGISTRY, TABLE_NAMES, snake, type TableName } from "../lib/db/registry";
+import { PROJECT_CODE_SQL } from "../lib/projects/code-sql";
 
 const ROOT = join(__dirname, "..");
 const MIGRATIONS = join(ROOT, "db/supabase/migrations");
@@ -336,6 +337,7 @@ const READ: Partial<Record<TableName, string>> = {
   comments: `public.is_leadership() or (public.is_staff() and record_table not in (${LEADERSHIP_NAMES}, 'invoices')) or (public.is_client() and audience = 'client' and project_id is not null and public.can_see_project(project_id))`,
   savedViews: "user_id = auth.uid() or (public.is_staff() and shared)",
   customOptions: "auth.uid() is not null",
+  workspaceSettings: "public.is_staff()",
 };
 
 type Ops = { insert?: string; update?: string; delete?: string };
@@ -400,6 +402,7 @@ const WRITE: Partial<Record<TableName, Ops>> = {
   },
   savedViews: all("user_id = auth.uid()"),
   customOptions: all("public.is_staff()"),
+  workspaceSettings: all("public.is_leadership()"),
   activityLog: {},
 };
 
@@ -453,7 +456,7 @@ out(
 /* Restoring the starting records                                      */
 /* ------------------------------------------------------------------ */
 
-const order = tables.map((table) => `'${snake(table)}'`).join(", ");
+const order = tables.filter(RESEEDED).map((table) => `'${snake(table)}'`).join(", ");
 out(
   "-- ---------------------------------------------------------------------------",
   "-- Restore the starting records in one transaction (Admin → Workspace).",
@@ -498,6 +501,18 @@ begin
   end if;
 end;
 $$;`,
+  "",
+);
+
+out(
+  "-- ---------------------------------------------------------------------------",
+  "-- Project codes: M- and four random digits, unique, given when a project is",
+  "-- made (lib/projects/code.ts does the same for the in-memory store).",
+  "-- ---------------------------------------------------------------------------",
+  PROJECT_CODE_SQL,
+  "",
+  "-- One row per setting key.",
+  `create unique index if not exists workspace_settings_key_idx on public."workspace_settings" ("key");`,
   "",
 );
 

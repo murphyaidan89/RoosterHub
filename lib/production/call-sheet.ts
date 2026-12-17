@@ -1,6 +1,7 @@
 import type { DayForecast } from "@/integrations/weather";
 import { formatDate } from "@/lib/dates";
 import type { Crew, CrewBooking, Location, Profile, Project, ShootDay } from "@/lib/db/types";
+import { projectTitle } from "@/lib/projects/code";
 
 /**
  * The call sheet itself, built from the shoot day's records. Plain text, so
@@ -10,7 +11,7 @@ import type { Crew, CrewBooking, Location, Profile, Project, ShootDay } from "@/
  */
 export type CallSheetInput = {
   version: number;
-  project: Pick<Project, "name"> | null;
+  project: (Pick<Project, "name"> & Partial<Pick<Project, "code">>) | null;
   clientName: string | null;
   shoot: Pick<ShootDay, "date" | "location" | "callTime" | "firstShot" | "lunch" | "wrapTime" | "outdoor" | "runningOrder" | "dayNumber">;
   location: Pick<Location, "name" | "address" | "lat" | "lng" | "parking" | "reportTo" | "rules" | "what3words" | "nearestAe" | "contactName" | "contactPhone"> | null;
@@ -28,7 +29,7 @@ export function buildCallSheet(input: CallSheetInput): string {
   const { shoot, location } = input;
   const mapLink = location ? `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}` : null;
   const sections: (string | null)[] = [
-    `CALL SHEET v${input.version}: ${input.project?.name ?? "Shoot"}${input.clientName ? ` for ${input.clientName}` : ""}`,
+    `CALL SHEET v${input.version}: ${input.project ? projectTitle(input.project) : "Shoot"}${input.clientName ? ` for ${input.clientName}` : ""}`,
     `Day ${shoot.dayNumber}, ${formatDate(shoot.date)}`,
     "",
     "TIMES",

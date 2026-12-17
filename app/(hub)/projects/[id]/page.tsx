@@ -3,7 +3,12 @@ import Link from "next/link";
 import { MapPreview } from "@/components/places/map-preview";
 import { FileLinks } from "@/components/production/file-links";
 import { notFound } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, FolderOpen } from "lucide-react";
+
+import { createProjectDriveFolder } from "@/app/actions/project-files";
+import { AttachFiles } from "@/components/projects/attach-files";
+import { ProjectCode } from "@/components/projects/project-code";
+import { driveStatus, driveStatusHint } from "@/integrations/google/drive";
 
 import { draftDeck } from "@/app/actions/agents";
 import { CrewSearch } from "@/components/crew/crew-search";
@@ -35,6 +40,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const project = projects.find((row) => row.id === id);
   if (!project) notFound();
   const names = await lookups(hub);
+  const drive = tab === "files" || !project.driveUrl ? await driveStatus(hub.user) : null;
+  const canMakeFolder = drive === "ready" || drive === "sample";
   const [tasks, shootDays, deliverables, bookings, financials, budgetLines, locations, activity, briefs, reviewRounds] = await Promise.all([
     hub.load("tasks"),
     hub.load("shootDays"),
@@ -51,6 +58,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const links = (await hub.load("projectLinks").catch(() => [])).filter((row) => row.projectId === id);
   // Call sheet PDFs the hub made; empty until the call sheet patch has run.
   const files = (await hub.load("projectFiles").catch(() => [])).filter((row) => row.projectId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const callSheetFiles = files.filter((row) => row.kind === "call_sheet_pdf" || row.kind === "call_sheet_docx");
+  const attached = files.filter((row) => !callSheetFiles.includes(row));
   const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === id);
   const projectTasks = mine(tasks);
   const days = mine(shootDays).sort((a, b) => a.date.localeCompare(b.date));
@@ -87,6 +96,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         title={project.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
+            {project.code && <ProjectCode code={project.code} />}
             <StatusPill set="projectStage" value={project.stage} />
             {project.health && <StatusPill set="health" value={project.health} />}
             <span>
@@ -96,12 +106,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         }
         actions={
           <>
-            {project.driveUrl && (
+            {project.driveUrl ? (
               <Button asChild size="sm" variant="outline">
-                <a href={project.driveUrl} target="_blank" rel="noreferrer">
+                <a href={project.driveUrl} target="_blank" rel="noreferrer" data-testid="drive-folder-link">
                   Drive <ExternalLink className="size-3" />
                 </a>
               </Button>
+            ) : (
+              canMakeFolder && <ActionButton action={createProjectDriveFolder.bind(null, project.id)} label="Make Drive folder" />
             )}
             {monday?.item?.url && (
               <Button asChild size="sm" variant="outline">
@@ -295,12 +307,38 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {tab === "files" && (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Briefs, references, decks and assets for this project. Paste a link to Drive, Dropbox, Frame.io or any web page; the files stay where they are.
-            {project.driveUrl || project.frameioUrl ? " The project folder links are on the Overview." : ""}
+            Briefs, references, decks and assets for this project. Attach files up to 4 MB, or paste a link to Drive, Dropbox, Frame.io or any web page.
           </p>
-          {files.length > 0 && (
+          <Panel
+            title="Attached files"
+            description={
+              project.driveUrl
+                ? "Briefs, references, docs and contracts. Each one is renamed with the project code and saved in its folder in the project's Drive folder too."
+                : "Briefs, references, docs and contracts, renamed with the project code."
+            }
+            testId="attached-files"
+          >
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-start gap-2">
+                {project.driveUrl && (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={project.driveUrl} target="_blank" rel="noreferrer">
+                      <FolderOpen className="size-3.5" /> Open Drive folder
+                    </a>
+                  </Button>
+                )}
+                {canMakeFolder || project.driveUrl ? (
+                  <ActionButton action={createProjectDriveFolder.bind(null, project.id)} label={project.driveUrl ? "Update Drive folder" : "Make Drive folder"} />
+                ) : null}
+              </div>
+              {!project.driveUrl && drive && driveStatusHint(drive) && <p className="text-xs text-muted-foreground">{driveStatusHint(drive)}</p>}
+              {attached.length > 0 ? <FileLinks files={attached} showKind /> : <Empty>No files attached yet.</Empty>}
+              <AttachFiles projectId={project.id} toDrive={Boolean(project.driveUrl) || canMakeFolder} />
+            </div>
+          </Panel>
+          {callSheetFiles.length > 0 && (
             <Panel title="Call sheets" description="PDFs the hub made from each shoot day's call sheet. They go out with the crew email or Gmail draft.">
-              <FileLinks files={files} />
+              <FileLinks files={callSheetFiles} />
             </Panel>
           )}
           <TableBlock

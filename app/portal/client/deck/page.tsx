@@ -6,6 +6,7 @@ import { PortalPage } from "@/components/portal/portal-page";
 import { loadDeck } from "@/lib/deck/load";
 import { anyHub } from "@/lib/hub";
 import { cn } from "@/lib/utils";
+import { projectTitle } from "@/lib/projects/code";
 
 export const metadata: Metadata = { title: "Project deck" };
 
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <div className="flex flex-wrap gap-2">
           {withDecks.map((row) => (
             <Link key={row.id} href={`/portal/client/deck?project=${row.id}`} className={cn("rounded-full border px-3 py-1 text-sm", row.id === project?.id && "border-highlight bg-highlight-soft")}>
-              {row.name}
+              {projectTitle(row)}
             </Link>
           ))}
         </div>

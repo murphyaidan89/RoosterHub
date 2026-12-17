@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildPolicyContext } from "./context";
-import { fromDb, toDb } from "./mapping";
+import { fromDb, isMissingColumn, toDb, withoutLateColumns } from "./mapping";
 import { redact, type Viewer } from "./policies";
 import { sqlTableName, type Row, type TableName } from "./registry";
 import { seedPayload } from "./seed-payload";
@@ -60,7 +60,9 @@ export function createSupabaseStore(): HubStore {
     async insert(actor, table, values) {
       const supabase = await client();
       const payload = toDb(table, { ...(values as object), actorType: actor.type });
-      const { data, error } = await supabase.from(sqlTableName(table)).insert(payload).select("*").single();
+      const write = (body: Record<string, unknown>) => supabase.from(sqlTableName(table)).insert(body).select("*").single();
+      let { data, error } = await write(payload);
+      if (isMissingColumn(error)) ({ data, error } = await write(withoutLateColumns(table, payload)));
       if (error) throw error.code === "42501" ? new PermissionError() : new Error(error.message);
       return fromDb(table, data);
     },
@@ -69,7 +71,9 @@ export function createSupabaseStore(): HubStore {
       if (!values.length) return [];
       const supabase = await client();
       const payload = values.map((row) => toDb(table, { ...(row as object), actorType: actor.type }));
-      const { data, error } = await supabase.from(sqlTableName(table)).insert(payload).select("*");
+      const write = (body: Record<string, unknown>[]) => supabase.from(sqlTableName(table)).insert(body).select("*");
+      let { data, error } = await write(payload);
+      if (isMissingColumn(error)) ({ data, error } = await write(payload.map((row) => withoutLateColumns(table, row))));
       if (error) throw error.code === "42501" ? new PermissionError() : new Error(error.message);
       return (data ?? []).map((row) => fromDb(table, row));
     },
@@ -77,7 +81,9 @@ export function createSupabaseStore(): HubStore {
     async update(actor, table, id, patch) {
       const supabase = await client();
       const payload = toDb(table, { ...(patch as object), actorType: actor.type });
-      const { data, error } = await supabase.from(sqlTableName(table)).update(payload).eq("id", id).select("*").maybeSingle();
+      const write = (body: Record<string, unknown>) => supabase.from(sqlTableName(table)).update(body).eq("id", id).select("*").maybeSingle();
+      let { data, error } = await write(payload);
+      if (isMissingColumn(error)) ({ data, error } = await write(withoutLateColumns(table, payload)));
       if (error) throw error.code === "42501" ? new PermissionError() : new Error(error.message);
       if (!data) throw new NotFoundError();
       return fromDb(table, data);
@@ -97,14 +103,18 @@ export function createSupabaseStore(): HubStore {
 
     async systemInsert(actor, table, values) {
       const payload = toDb(table, { ...(values as object), actorType: actor.type, createdBy: actor.viewer.id, updatedBy: actor.viewer.id });
-      const { data, error } = await serviceClient().from(sqlTableName(table)).insert(payload).select("*").single();
+      const write = (body: Record<string, unknown>) => serviceClient().from(sqlTableName(table)).insert(body).select("*").single();
+      let { data, error } = await write(payload);
+      if (isMissingColumn(error)) ({ data, error } = await write(withoutLateColumns(table, payload)));
       if (error) throw new Error(error.message);
       return fromDb(table, data);
     },
 
     async systemUpdate(actor, table, id, patch) {
       const payload = toDb(table, { ...(patch as object), actorType: actor.type, updatedBy: actor.viewer.id });
-      const { data, error } = await serviceClient().from(sqlTableName(table)).update(payload).eq("id", id).select("*").maybeSingle();
+      const write = (body: Record<string, unknown>) => serviceClient().from(sqlTableName(table)).update(body).eq("id", id).select("*").maybeSingle();
+      let { data, error } = await write(payload);
+      if (isMissingColumn(error)) ({ data, error } = await write(withoutLateColumns(table, payload)));
       if (error) throw new Error(error.message);
       if (!data) throw new NotFoundError();
       return fromDb(table, data);
