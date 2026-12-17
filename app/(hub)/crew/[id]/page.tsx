@@ -5,6 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { Empty, List, ListRow, Panel, StatRow, StatTile } from "@/components/dashboard/parts";
 import { StatusPill } from "@/components/data/pill";
 import { TableBlock } from "@/components/data/table-block";
+import { EditableTitle } from "@/components/page/editable-title";
 import { PageBody, PageHeader } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
@@ -38,7 +39,7 @@ export default async function CrewMemberPage({ params }: { params: Promise<{ id:
     <PageBody>
       <PageHeader
         crumbs={[{ label: "Crew & talent", href: "/crew" }]}
-        title={member.name}
+        title={<EditableTitle table="crew" id={member.id} field="name" value={member.name} canEdit={hub.isStaff} />}
         description={`${member.role} · based in ${member.baseTown} · travels up to ${member.travelRadiusMiles} miles`}
         actions={
           member.showreelUrl && (

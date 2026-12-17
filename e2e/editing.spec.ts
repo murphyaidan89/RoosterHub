@@ -77,4 +77,24 @@ test.describe("editing like a PM tool", () => {
     await box.press("Enter");
     await expect(details.getByText("Edited from the e2e test")).toBeVisible();
   });
+
+  test("a project name in the list opens the project; it's renamed on the project page", async ({ page }) => {
+    await signInAs(page, "employee");
+    await page.goto("/projects");
+    const link = page.getByTestId("open-row-link").first();
+    const name = (await link.textContent())!.trim();
+    await link.click();
+    await expect(page).toHaveURL(/\/projects\/(?!new)[^/?]+$/);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+
+    await page.getByTestId("title-edit").click();
+    const box = page.getByTestId("title-input");
+    await box.fill(`${name} renamed`);
+    await box.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: `${name} renamed` })).toBeVisible();
+    await page.getByTestId("title-edit").click();
+    await page.getByTestId("title-input").fill(name);
+    await page.getByTestId("title-input").press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  });
 });

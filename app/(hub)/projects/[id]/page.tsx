@@ -20,6 +20,7 @@ import { RecordFields } from "@/components/data/record-fields";
 import { TableBlock } from "@/components/data/table-block";
 import { DeckView } from "@/components/deck/deck-view";
 import { SlidesTab } from "@/components/slides/slides-tab";
+import { EditableTitle } from "@/components/page/editable-title";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { loadSearches } from "@/lib/crew/searches";
@@ -100,7 +101,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <PageHeader
         crumbs={[{ label: "Projects", href: "/projects" }]}
         eyebrow={`${names.clients[project.clientId] ?? ""} · ${optionLabel("template", project.template)}${project.tier ? ` · ${tierName(project.template, project.tier)}` : ""}`}
-        title={project.name}
+        title={<EditableTitle table="projects" id={project.id} field="name" value={project.name} canEdit={hub.isStaff} label="project name" />}
         description={
           <span className="flex flex-wrap items-center gap-2">
             {project.code && <ProjectCode code={project.code} />}

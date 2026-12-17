@@ -8,6 +8,7 @@ import { ActionButton } from "@/components/data/action-button";
 import { StatusPill, TonePill } from "@/components/data/pill";
 import { TableBlock } from "@/components/data/table-block";
 import { guardSection } from "@/components/page/no-access";
+import { EditableTitle } from "@/components/page/editable-title";
 import { PageBody, PageHeader } from "@/components/page/page-header";
 import { formatDate } from "@/lib/dates";
 import { f, inForm } from "@/lib/fields";
@@ -53,7 +54,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
       <PageHeader
         crumbs={[{ label: "Clients & sales", href: "/sales?tab=estimates" }]}
         eyebrow={`${estimate.number} · v${estimate.version} · ${names.clients[estimate.clientId]}`}
-        title={estimate.title}
+        title={<EditableTitle table="estimates" id={estimate.id} field="title" value={estimate.title} canEdit={hub.isStaff} label="estimate title" />}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusPill set="estimateStatus" value={estimate.status} />

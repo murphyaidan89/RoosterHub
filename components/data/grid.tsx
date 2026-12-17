@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Circle, CircleCheck, CornerDownRight, PanelRightOpen, Plus, Trash2 } from "lucide-react";
 
 import { Combobox } from "@/components/ui/combobox";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { optionsFor, optionTone, type Tone } from "@/lib/labels";
 import { fieldOptions, useCreateFor } from "./field-input";
 import { TONE_BAR, TONE_GROUP } from "./pill";
+import { Cell } from "./format";
 import { InlineCell } from "./inline-cell";
 import type { FieldDef } from "./types";
 import { groupRows } from "./views";
@@ -37,6 +39,7 @@ export function GridView({
   sort,
   onSort,
   onOpen,
+  titleHref,
   compact,
   canEdit,
   canDelete,
@@ -58,6 +61,11 @@ export function GridView({
   sort: { key: string; dir: "asc" | "desc" } | null;
   onSort: (key: string) => void;
   onOpen: (row: Row) => void;
+  /**
+   * Records with their own page (projects, crew, shoot days, estimates): the
+   * title is a link to that page, not a click-to-edit cell. Rename it there.
+   */
+  titleHref?: string;
   compact?: boolean;
   canEdit: boolean;
   canDelete: boolean;
@@ -232,15 +240,26 @@ export function GridView({
                       {done ? <CircleCheck className="size-4" /> : <Circle className="size-4" />}
                     </button>
                   )}
-                  <InlineCell
-                    field={field}
-                    value={row[field.key]}
-                    canEdit={canEdit}
-                    onSave={(value, also) => onPatch(row, field.key, value, also)}
-                    onError={onError}
-                    emphasis
-                    className={cn("flex-1", done && "text-muted-foreground line-through")}
-                  />
+                  {titleHref ? (
+                    <Link
+                      href={titleHref.replace("{id}", encodeURIComponent(id))}
+                      onClick={(event) => event.stopPropagation()}
+                      data-testid="open-row-link"
+                      className={cn("block min-w-0 flex-1 truncate rounded-md px-1.5 -mx-1.5 py-0.5 font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", done && "text-muted-foreground line-through")}
+                    >
+                      <Cell field={{ ...field, refHref: undefined }} value={row[field.key]} />
+                    </Link>
+                  ) : (
+                    <InlineCell
+                      field={field}
+                      value={row[field.key]}
+                      canEdit={canEdit}
+                      onSave={(value, also) => onPatch(row, field.key, value, also)}
+                      onError={onError}
+                      emphasis
+                      className={cn("flex-1", done && "text-muted-foreground line-through")}
+                    />
+                  )}
                   {kids.length > 0 && (
                     <span className="shrink-0 rounded bg-secondary px-1.5 text-[10px] tabular-nums text-muted-foreground" title="Subtasks done">
                       {kidsDone}/{kids.length}
@@ -265,7 +284,7 @@ export function GridView({
                       <CornerDownRight className="size-3.5" />
                     </button>
                   )}
-                  {canEdit && (
+                  {canEdit && !titleHref && (
                     <button
                       type="button"
                       className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus:opacity-100 group-hover/row:opacity-100"

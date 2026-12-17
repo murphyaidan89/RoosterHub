@@ -492,6 +492,7 @@ export function DataView(props: DataViewProps) {
           sort={sort ?? null}
           onSort={(key: string) => setSort((current) => (current?.key === key ? (current.dir === "asc" ? { key, dir: "desc" as const } : null) : { key, dir: "asc" as const }))}
           onOpen={onOpen}
+          titleHref={href}
           compact={props.compact}
           canEdit={canEdit}
           canDelete={canDelete}
