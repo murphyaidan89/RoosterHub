@@ -35,8 +35,8 @@ export async function decideApproval(input: z.input<typeof decisionSchema>): Pro
     let mailer: ReturnType<typeof gmailDraftEmail> | undefined;
     if (parsed.decision === "approve" && parsed.delivery === "gmail_draft") {
       const google = await getGoogleOutbox(user);
-      if (google.status === "connect") return { ok: false, error: "Connect Google on Home first (Home → Connect Google), then try again." };
-      if (google.status === "reconnect") return { ok: false, error: "Google needs connecting again to allow drafts: on Home press Disconnect, then Connect, and tick every box Google shows." };
+      if (google.status === "connect") return { ok: false, error: "Connect Google first (Settings → Integrations → Connect Google), then try again." };
+      if (google.status === "reconnect") return { ok: false, error: "Google needs connecting again to allow drafts: Settings → Integrations → Reconnect Google, and tick every box Google shows." };
       mailer = gmailDraftEmail((email) => google.outbox.createDraft(email), google.outbox.source === "mock");
     }
 

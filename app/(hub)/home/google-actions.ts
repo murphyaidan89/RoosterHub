@@ -46,4 +46,5 @@ export async function disconnectGoogle() {
   cookieStore.delete(GOOGLE_VIEW_COOKIE);
   revalidatePath("/home");
   revalidatePath("/calendar");
+  revalidatePath("/admin");
 }

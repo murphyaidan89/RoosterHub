@@ -33,7 +33,14 @@ const storedSchema = z.object({
 });
 export type StoredGoogleToken = z.infer<typeof storedSchema>;
 
-const oauthSchema = z.object({ v: z.literal(1), userId: z.string(), state: z.string(), verifier: z.string() });
+const oauthSchema = z.object({
+  v: z.literal(1),
+  userId: z.string(),
+  state: z.string(),
+  verifier: z.string(),
+  /** Where to land afterwards: Settings → Integrations (default) or Home. */
+  returnTo: z.enum(["integrations", "home"]).optional(),
+});
 export type OAuthRoundTrip = z.infer<typeof oauthSchema>;
 
 export function defaultKeyMaterial(): string | null {
