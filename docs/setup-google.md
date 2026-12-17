@@ -11,7 +11,7 @@ It takes about 15 minutes, once. You need: your Google account, and access to th
 3. Turn on the two Google services the hub reads:
    1. In the search bar at the top, type `Gmail API`, open it and click **Enable**.
    2. Search `Google Calendar API`, open it and click **Enable**.
-   3. Search `Google Drive API`, open it and click **Enable** (used only to turn your call sheet template into a PDF).
+   3. Search `Google Drive API`, open it and click **Enable** (used to turn your call sheet template into a PDF and to make project decks into Google Slides; the Google Slides API is not needed).
 4. Set up the sign-in screen:
    1. Search `Google Auth Platform` (or `OAuth consent screen`) and open it. Click **Get started**.
    2. **App name:** `Rooster Hub`. **User support email:** your address. Click **Next**.

@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/data/pill";
 import { RecordFields } from "@/components/data/record-fields";
 import { TableBlock } from "@/components/data/table-block";
 import { DeckView } from "@/components/deck/deck-view";
+import { SlidesTab } from "@/components/slides/slides-tab";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { Button } from "@/components/ui/button";
 import { loadSearches } from "@/lib/crew/searches";
@@ -75,6 +76,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     { id: "overview", label: "Overview" },
     { id: "tasks", label: "Tasks", count: openTasks.length },
     { id: "deck", label: "Deck" },
+    { id: "slides", label: "Slides" },
     { id: "shoots", label: "Shoot days", count: days.length },
     { id: "crew", label: "Crew" },
     { id: "deliverables", label: "Deliverables", count: dels.length },
@@ -295,6 +297,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "deck" && <DeckTab hub={hub} projectId={id} />}
+
+      {tab === "slides" && <SlidesTab hub={hub} projectId={id} />}
 
       {tab === "files" && (
         <div className="flex flex-col gap-3">
