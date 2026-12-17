@@ -20,6 +20,8 @@ export interface GoogleOutbox {
   createDraft(email: DraftEmail): Promise<{ id: string; url: string }>;
   /** Word (.docx) → PDF using Google's converter. Throws when it isn't available. */
   docxToPdf(docx: Uint8Array, name: string): Promise<Uint8Array>;
+  /** PowerPoint (.pptx) → a new, editable Google Slides file in the person's Drive (drive.file). */
+  uploadAsSlides(pptx: Uint8Array, name: string, folderId?: string | null): Promise<{ id: string; url: string }>;
 }
 
 export class OutboxUnavailable extends Error {
@@ -37,10 +39,23 @@ export const mockOutbox: GoogleOutbox = {
   async docxToPdf() {
     throw new OutboxUnavailable("Connect Google to turn a Word template into a PDF.");
   },
+  async uploadAsSlides() {
+    throw new OutboxUnavailable("Connect Google to make Google Slides.");
+  },
 };
 
 const GMAIL_UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me/drafts?uploadType=media";
 const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
+const DRIVE_UPLOAD_LINK = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true";
+const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/** One multipart/related body: JSON metadata, then the file. */
+function multipart(metadata: object, contentType: string, bytes: Uint8Array): { body: Uint8Array<ArrayBuffer>; type: string } {
+  const boundary = `rooster-${crypto.randomUUID()}`;
+  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${contentType}\r\n\r\n`);
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return { body: new Uint8Array(Buffer.concat([head, Buffer.from(bytes), tail])), type: `multipart/related; boundary=${boundary}` };
+}
 const DRIVE_FILES = "https://www.googleapis.com/drive/v3/files";
 
 async function ok(response: Response, what: string): Promise<Response> {
@@ -95,6 +110,17 @@ export function createLiveOutbox(accessToken: string, fetchImpl: typeof fetch = 
         // The copy in Drive was only needed for the conversion.
         await fetchImpl(`${DRIVE_FILES}/${encodeURIComponent(id)}`, { method: "DELETE", headers: auth }).catch(() => undefined);
       }
+    },
+    async uploadAsSlides(pptx, name, folderId) {
+      // Asking for the Google Slides type makes Drive convert the PowerPoint on upload.
+      const metadata = { name, mimeType: "application/vnd.google-apps.presentation", ...(folderId ? { parents: [folderId] } : {}) };
+      const { body, type } = multipart(metadata, PPTX_TYPE, pptx);
+      const uploaded = await ok(
+        await fetchImpl(DRIVE_UPLOAD_LINK, { method: "POST", headers: { ...auth, "Content-Type": type }, body, cache: "no-store" }),
+        "make the Google Slides file",
+      );
+      const { id, webViewLink } = z.object({ id: z.string(), webViewLink: z.string().optional() }).parse(await uploaded.json());
+      return { id, url: webViewLink ?? `https://docs.google.com/presentation/d/${encodeURIComponent(id)}/edit` };
     },
   };
 }
