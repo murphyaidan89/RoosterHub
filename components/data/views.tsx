@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, addMonths, endOfMonth, format, startOfMonth, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { Cell, displayText } from "./format";
 import { FieldInput } from "./field-input";
 import { TONE_BAR, TonePill } from "./pill";
+import { Gantt, type GanttItem } from "./gantt";
+import { spanOf, type Span } from "@/lib/gantt";
 import type { FieldDef } from "./types";
 
 type Row = Record<string, unknown>;
@@ -265,7 +267,12 @@ export function GanttView({
   titleField,
   titleOf,
   toneField,
+  groupField,
+  subField,
+  milestones = false,
+  canEdit = false,
   onOpen,
+  onDates,
 }: {
   rows: Row[];
   startField: FieldDef;
@@ -274,63 +281,72 @@ export function GanttView({
   /** Display text for a card or bar title (labels for options and links, DD/MM/YYYY for dates). */
   titleOf?: (row: Row) => string;
   toneField?: FieldDef;
+  /** Group the bars under this field (phase, project, person…). */
+  groupField?: FieldDef | null;
+  /** Shown under each title in the left column. */
+  subField?: FieldDef;
+  /** Single dates are deadlines: show them as diamonds. */
+  milestones?: boolean;
+  canEdit?: boolean;
   onOpen: (row: Row) => void;
+  /** Save new dates after a drag: only the fields given. */
+  onDates?: (row: Row, patch: Record<string, string>) => void;
 }) {
-  const dated = rows.filter((row) => row[startField.key] || row[endField.key]);
-  const today = new Date();
-  const starts = dated.map((row) => parseISO(String(row[startField.key] ?? row[endField.key])));
-  const ends = dated.map((row) => parseISO(String(row[endField.key] ?? row[startField.key])));
-  const min = startOfWeek(starts.length ? new Date(Math.min(...starts.map(Number), Number(today))) : today, { weekStartsOn: 1 });
-  const max = ends.length ? new Date(Math.max(...ends.map(Number), Number(addDays(today, 14)))) : addDays(today, 28);
-  const totalDays = Math.max(14, differenceInCalendarDays(max, min) + 7);
-  const dayWidth = totalDays > 120 ? 6 : totalDays > 60 ? 12 : 24;
-  const weeks = Array.from({ length: Math.ceil(totalDays / 7) }, (_, i) => addDays(min, i * 7));
-  const todayOffset = differenceInCalendarDays(today, min);
+  const byId = new Map(rows.map((row) => [String(row.id), row]));
+  const single = startField.key === endField.key;
+  const editable = Boolean(canEdit && onDates && startField.editable !== false && endField.editable !== false);
+  const grouped = groupField ? groupRows(rows, groupField) : null;
+  const groupOf = new Map<string, string>();
+  for (const group of grouped ?? []) for (const row of group.rows) if (!groupOf.has(String(row.id))) groupOf.set(String(row.id), group.key);
 
-  if (!dated.length) return <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nothing has dates yet.</p>;
+  const items: GanttItem[] = [];
+  let undated = 0;
+  for (const row of rows) {
+    const span = spanOf(row[startField.key], row[endField.key]);
+    if (!span) {
+      undated++;
+      continue;
+    }
+    items.push({
+      ...span,
+      id: String(row.id),
+      label: titleOf ? titleOf(row) : String(row[titleField] ?? ""),
+      sub: subField ? displayText(subField, row[subField.key]) || undefined : undefined,
+      tone: toneField?.options ? optionTone(toneField.options, String(row[toneField.key] ?? "")) : "neutral",
+      group: groupOf.get(String(row.id)),
+      milestone: milestones && (single || !row[startField.key]),
+      movable: editable,
+      resizable: editable && !single,
+      detail: toneField ? displayText(toneField, row[toneField.key]) : undefined,
+    });
+  }
+  items.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+
+  const change = (id: string, span: Span) => {
+    const row = byId.get(id);
+    if (!row || !onDates) return;
+    if (single) return onDates(row, { [startField.key]: span.start });
+    const hadStart = Boolean(row[startField.key]);
+    const hadEnd = Boolean(row[endField.key]);
+    const ranged = span.start !== span.end;
+    const patch: Record<string, string> = {};
+    if (hadStart || ranged) patch[startField.key] = span.start;
+    if (hadEnd || ranged) patch[endField.key] = span.end;
+    onDates(row, patch);
+  };
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card" data-testid="gantt-view">
-      <div className="relative" style={{ width: `calc(16rem + ${totalDays * dayWidth}px)` }}>
-        <div className="sticky top-0 flex border-b bg-muted/40 text-[11px] text-muted-foreground">
-          <div className="sticky left-0 z-10 w-64 shrink-0 border-r bg-muted px-3 py-2 font-medium">{startField.label} → {endField.label}</div>
-          {weeks.map((week) => (
-            <div key={week.toISOString()} className="shrink-0 border-r px-1.5 py-2" style={{ width: 7 * dayWidth }}>
-              {format(week, "dd/MM")}
-            </div>
-          ))}
-        </div>
-        {dated
-          .slice()
-          .sort((a, b) => String(a[startField.key] ?? a[endField.key]).localeCompare(String(b[startField.key] ?? b[endField.key])))
-          .map((row) => {
-            const s = parseISO(String(row[startField.key] ?? row[endField.key]));
-            const e = parseISO(String(row[endField.key] ?? row[startField.key]));
-            const left = differenceInCalendarDays(s, min) * dayWidth;
-            const width = Math.max(dayWidth, (differenceInCalendarDays(e, s) + 1) * dayWidth);
-            const tone = toneField?.options ? optionTone(toneField.options, String(row[toneField.key] ?? "")) : "accent";
-            return (
-              <div key={String(row.id)} className="flex border-b last:border-b-0 hover:bg-accent/40">
-                <button type="button" onClick={() => onOpen(row)} className="sticky left-0 z-10 w-64 shrink-0 truncate border-r bg-card px-3 py-2 text-left text-sm font-medium hover:underline">
-                  {(titleOf ? titleOf(row) : String(row[titleField] ?? ""))}
-                </button>
-                <div className="relative flex-1 py-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(row)}
-                    title={`${displayText(startField, row[startField.key])} – ${displayText(endField, row[endField.key])}`}
-                    className={cn("absolute top-1/2 h-5 -translate-y-1/2 rounded-md opacity-85 hover:opacity-100", TONE_BAR[tone])}
-                    style={{ left, width }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        {todayOffset >= 0 && todayOffset <= totalDays && (
-          <div className="pointer-events-none absolute bottom-0 top-0 w-px bg-highlight" style={{ left: `calc(16rem + ${todayOffset * dayWidth + dayWidth / 2}px)` }} aria-hidden />
-        )}
-      </div>
-    </div>
+    <Gantt
+      items={items}
+      groups={grouped?.map((group) => ({ key: group.key, label: group.label }))}
+      heading={single ? startField.label : `${startField.label} → ${endField.label}`}
+      undated={undated}
+      onOpen={(id) => {
+        const row = byId.get(id);
+        if (row) onOpen(row);
+      }}
+      onChange={editable ? change : undefined}
+    />
   );
 }
 

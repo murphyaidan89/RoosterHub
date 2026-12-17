@@ -12,6 +12,8 @@ import { PROJECT_TEMPLATES, TIERS } from "@/lib/db/types";
 import { DECK_SECTIONS } from "@/lib/deck/sections";
 import { tierName } from "@/lib/labels";
 import { addDays, tasksForTemplate } from "@/lib/projects/template";
+import { budgetSheetReady } from "@/lib/budget/ready";
+import { startBudgetSheet } from "@/lib/budget/sync";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date");
 
@@ -292,15 +294,33 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
       const price = pack ? (await store.list(actor.viewer, "packagePrices")).find((row) => row.packageId === pack.id)?.price : undefined;
       const budget =
         data.budget != null ? { amountCents: Math.round(data.budget * 100), currency: client.currency } : (price ?? { amountCents: 0, currency: client.currency });
+      const ready = await budgetSheetReady();
       await store.insert(actor, "projectFinancials", {
         projectId: project.id,
         budget,
         actualCost: { amountCents: 0, currency: budget.currency },
+        // A placeholder until the budget sheet below replaces it with the lines' costs.
         forecastCost: {
           amountCents: Math.round(budget.amountCents * 0.62),
           currency: budget.currency,
         },
-      });
+        ...(ready ? { feePct: null, insurancePct: null } : {}),
+      } as never);
+      // The Budget tab's line-item sheet, from the package and rate card. Its costs
+      // become the forecast; the fee is set so the total matches the agreed budget.
+      if (ready) {
+        try {
+          await startBudgetSheet(store, actor, {
+            projectId: project.id,
+            pack,
+            shootDays: dates.length,
+            deliverables: deliverableRows.length,
+            agreed: budget.amountCents > 0 ? budget : null,
+          });
+        } catch (error) {
+          console.error("Starting the budget sheet failed", error);
+        }
+      }
       if (budget.amountCents > 0) {
         const half = Math.round(budget.amountCents / 2);
         await store.insert(actor, "billingMilestones", {

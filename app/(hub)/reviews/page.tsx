@@ -83,7 +83,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
       )}
 
       {tab === "all" && (
-        <TableBlock hub={hub} table="reviewRounds" tableKey="reviewRounds" rows={plain(rounds)} fields={reviewRoundFields(names)} titleField="round" views={["grid", "kanban"]} kanbanField="status" presets={[{ name: "By project", config: { groupBy: "projectId" } }]} />
+        <TableBlock hub={hub} table="reviewRounds" tableKey="reviewRounds" rows={plain(rounds)} fields={reviewRoundFields(names)} titleField="round" views={["grid", "kanban", "gantt"]} kanbanField="status" startField="sentOn" endField="decidedOn" ganttSubField="projectId" presets={[{ name: "By project", config: { groupBy: "projectId" } }, { name: "Timeline by project", config: { view: "gantt", groupBy: "projectId" } }]} />
       )}
 
       {tab === "comments" && (

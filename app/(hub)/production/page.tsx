@@ -88,11 +88,13 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           rows={plain(shootDays)}
           fields={shootDayFields(names)}
           titleField="location"
-          views={["calendar", "grid", "kanban"]}
+          views={["calendar", "grid", "kanban", "gantt"]}
           kanbanField="callSheet"
           dateField="date"
+          ganttSubField="projectId"
           href="/production/{id}"
           presets={[
+            { name: "Timeline by project", config: { view: "gantt", groupBy: "projectId" } },
             { name: "Upcoming", config: { view: "grid", sort: { key: "date", dir: "asc" } } },
             { name: "Weather to watch", config: { view: "grid", filters: { weatherRisk: "poor" } } },
             { name: "Call sheets not sent", config: { view: "grid", filters: { callSheet: "draft" } } },
