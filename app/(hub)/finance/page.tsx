@@ -5,6 +5,7 @@ import { markInvoicePaid, raiseMilestoneInvoice } from "@/app/actions/finance";
 import { BarList, Empty, Panel, StatRow, StatTile } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
 import { TableBlock } from "@/components/data/table-block";
+import { BudgetDownloads } from "@/components/budget/budget-sheet";
 import { guardSection } from "@/components/page/no-access";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { getXeroAdapter } from "@/integrations/xero";
@@ -255,6 +256,30 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           views={["grid"]}
           presets={[{ name: "Most over budget", config: { sort: { key: "variancePct", dir: "desc" } } }]}
         />
+        {(() => {
+          const withLines = financials.filter((row) => budgetLines.some((line) => line.projectId === row.projectId));
+          return (
+            <Panel title="Download a budget" description="The line-by-line budget as a PDF in the Maverick call sheet style, or as a spreadsheet (CSV).">
+              {withLines.length ? (
+                <ul className="flex flex-col divide-y" data-testid="budget-download-list">
+                  {withLines.map((row) => (
+                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                      <a href={`/projects/${row.projectId}?tab=budget`} className="font-medium hover:underline">
+                        {names.projects[row.projectId] ?? "Project"}
+                      </a>
+                      <span className="flex items-center gap-3">
+                        <span className="tabular-nums text-muted-foreground">{formatMoneyWhole(row.budget.amountCents, row.budget.currency)}</span>
+                        <BudgetDownloads projectId={row.projectId} size="xs" />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>No project has budget lines yet. Start one from a project&apos;s Budget tab.</Empty>
+              )}
+            </Panel>
+          );
+        })()}
         </div>
       )}
 

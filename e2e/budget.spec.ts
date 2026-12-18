@@ -43,3 +43,33 @@ test.describe("project budget sheet", () => {
     await expect(page.getByTestId("budget-empty")).toHaveCount(0);
   });
 });
+
+/** Fetches from inside the page, so the signed-in cookie goes with it. */
+async function fetchIn(page: import("@playwright/test").Page, url: string) {
+  return page.evaluate(async (href) => {
+    const response = await fetch(href, { redirect: "manual" });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return { status: response.status, type: response.headers.get("content-type") ?? "", head: String.fromCharCode(...bytes.slice(0, 4)), text: new TextDecoder().decode(bytes) };
+  }, url);
+}
+
+test("Leadership downloads a budget as PDF and CSV", async ({ page, request }) => {
+  await signInAs(page, "leadership");
+  await page.goto("/finance?tab=budgets");
+  await expect(page.getByTestId("budget-download-list")).toContainText("Rathcoole");
+  const pdf = await fetchIn(page, "/api/projects/pr-rathcoole/budget/pdf");
+  expect(pdf.status).toBe(200);
+  expect(pdf.type).toBe("application/pdf");
+  expect(pdf.head).toBe("%PDF");
+  const csv = await fetchIn(page, "/api/projects/pr-rathcoole/budget/csv");
+  expect(csv.text).toContain("Production crew total");
+  // Signed out: sent to sign in, never a file.
+  const outsider = await request.get("/api/projects/pr-rathcoole/budget/pdf", { maxRedirects: 0 });
+  expect(outsider.status()).toBe(307);
+});
+
+test("the team can't download budgets", async ({ page }) => {
+  await signInAs(page, "employee");
+  const response = await fetchIn(page, "/api/projects/pr-rathcoole/budget/csv");
+  expect(response.status).toBe(403);
+});

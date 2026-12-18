@@ -48,7 +48,6 @@ function order(a: SheetLineRow, b: SheetLineRow) {
 
 export function BudgetSheet({
   projectId,
-  projectName,
   lines: initial,
   feePct: initialFee,
   insurancePct: initialInsurance,
@@ -56,7 +55,8 @@ export function BudgetSheet({
   agreed,
 }: {
   projectId: string;
-  projectName: string;
+  /** Kept for callers; downloads are named on the server. */
+  projectName?: string;
   lines: SheetLineRow[];
   feePct: number | null;
   insurancePct: number | null;
@@ -196,45 +196,6 @@ export function BudgetSheet({
     void run(() => setBudgetMarkups(projectId, patch));
   }
 
-  function download() {
-    const rows: (string | number)[][] = [[projectName], [], ["Section", "Line", "Units", "", "Time", "", "Rate", "Estimate", "Actual", "Difference", "Notes"]];
-    const amount = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
-    for (const section of sections) {
-      const mine = lines.filter((line) => sectionOf(line.category) === section);
-      for (const line of mine) {
-        rows.push([
-          SECTION_LABEL[section],
-          line.description,
-          plainNumber(line.units),
-          line.unitLabel ?? "",
-          plainNumber(line.time),
-          line.timeLabel ?? "",
-          amount(line.rate?.amountCents ?? null),
-          amount(line.estimate.amountCents),
-          amount(line.actual.amountCents),
-          line.actual.amountCents ? amount(line.actual.amountCents - line.estimate.amountCents) : "",
-          line.notes ?? "",
-        ]);
-      }
-      const sub = totals.bySection.find((row) => row.section === section)!;
-      rows.push(["", `${SECTION_LABEL[section]} total`, "", "", "", "", "", amount(sub.estimate), amount(sub.actual), "", ""]);
-    }
-    rows.push([]);
-    rows.push(["", "Subtotal", "", "", "", "", "", amount(totals.subtotal), amount(totals.actualLines)]);
-    rows.push(["", `Production fee (${Math.round((feePct ?? 0) * 100) / 100}%)`, "", "", "", "", "", amount(totals.fee)]);
-    rows.push(["", `Insurance (${insurancePct ?? 0}%)`, "", "", "", "", "", amount(totals.insurance), amount(totals.actualCost - totals.actualLines)]);
-    rows.push(["", "Total", "", "", "", "", "", amount(totals.total), amount(totals.actualCost)]);
-    rows.push(["", "Forecast cost at wrap", "", "", "", "", "", "", amount(totals.forecastCost)]);
-    rows.push(["", "Margin at forecast", "", "", "", "", "", amount(totals.margin)]);
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${projectName.replace(/[^\w\- ]+/g, "").trim() || "budget"} budget.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   if (!lines.length) {
     return (
       <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-6" data-testid="budget-empty">
@@ -279,9 +240,7 @@ export function BudgetSheet({
           ) : (
             <span className="text-xs">All changes saved</span>
           )}
-          <Button size="sm" variant="outline" onClick={download}>
-            <Download className="size-3.5" /> Download (.csv)
-          </Button>
+          <BudgetDownloads projectId={projectId} />
         </span>
       </div>
       {error && (
@@ -390,6 +349,25 @@ export function BudgetSheet({
         </div>
       )}
     </div>
+  );
+}
+
+/** CSV and Maverick-styled PDF of the saved sheet (app/api/projects/[id]/budget/[format]). */
+export function BudgetDownloads({ projectId, size = "sm" }: { projectId: string; size?: "sm" | "xs" }) {
+  const cls = size === "xs" ? "h-7 px-2 text-xs" : undefined;
+  return (
+    <span className="inline-flex items-center gap-1.5" data-testid="budget-downloads">
+      <Button asChild size="sm" variant="outline" className={cls}>
+        <a href={`/api/projects/${projectId}/budget/pdf`} download>
+          <Download className="size-3.5" /> PDF
+        </a>
+      </Button>
+      <Button asChild size="sm" variant="outline" className={cls}>
+        <a href={`/api/projects/${projectId}/budget/csv`} download>
+          <Download className="size-3.5" /> CSV
+        </a>
+      </Button>
+    </span>
   );
 }
 
