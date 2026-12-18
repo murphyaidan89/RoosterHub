@@ -258,6 +258,7 @@ export type Project = Audit & {
   /** Max rain chance (%) and wind (mph) before a shoot should move. */
   rainLimitPct: number;
   windLimitMph: number;
+  archivedAt?: IsoDateTime | null;
 };
 
 /** Leadership & Ops only. */
@@ -304,6 +305,7 @@ export type BudgetLine = Audit & {
   /** Cost per unit per time. Null means the estimate is a lump sum. */
   rate: Money | null;
   notes: string | null;
+  final?: boolean | null;
 };
 
 export const PHASES = ["pre_production", "production", "post", "delivery"] as const;
@@ -811,6 +813,32 @@ export type Leave = Audit & {
 
 /** Resource planner: who (staff, crew or kit) is on which project, when. */
 /** A link on a project: brief docs, references, decks, assets, folders. Links only, no files (rule 3). */
+export type SignatureKind = "estimate" | "sow" | "freelancer_agreement" | "talent_release" | "location_release" | "other";
+export type SignatureStatus = "draft" | "sent" | "viewed" | "signed" | "declined" | "cancelled";
+
+export type SignatureRequest = Audit & {
+  projectId: string | null;
+  clientId: string | null;
+  crewId: string | null;
+  kind: SignatureKind;
+  title: string;
+  signerName: string;
+  signerEmail: string;
+  documentUrl: string | null;
+  status: SignatureStatus;
+  /** Secret in the signing link; only the signer has it. */
+  token: string;
+  /** "hub" signs on the hub's own page; a named service when one is connected. */
+  provider: string;
+  externalId: string | null;
+  sentAt: IsoDateTime | null;
+  viewedAt: IsoDateTime | null;
+  signedAt: IsoDateTime | null;
+  signedName: string | null;
+  signerIp: string | null;
+  note: string | null;
+};
+
 export type ProjectLink = Audit & {
   projectId: string;
   label: string;
@@ -948,7 +976,8 @@ export type ApprovalKind =
   | "deck"
   | "review_tasks"
   | "purchase"
-  | "rights";
+  | "rights"
+  | "signature";
 
 export type Approval = Audit & {
   agent: string | null;

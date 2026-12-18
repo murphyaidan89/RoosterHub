@@ -178,6 +178,15 @@ async function apply(approval: Approval, actor: Actor): Promise<string> {
       const sent = await softSend(approval, []);
       return `Estimate sent to the client. They can approve it in their portal. ${sentLine(sent, "")}`.trim();
     }
+    case "signature": {
+      const request = (await store.systemList("signatureRequests")).find((row) => row.id === String(p.signatureRequestId));
+      if (!request) throw new Error("That signature request no longer exists.");
+      if (request.status === "cancelled") throw new Error("That signature request was cancelled, so nothing was sent.");
+      if (request.status === "signed") return "It's already signed. Nothing was sent.";
+      await store.update(actor, "signatureRequests", request.id, { status: request.status === "draft" ? "sent" : request.status, sentAt: new Date().toISOString() });
+      const sent = await softSend(approval, [request.signerEmail]);
+      return `Signing link is live for ${request.signerName}. ${sentLine(sent, "Email isn't set up yet, so copy the signing link from the project's Files & links tab and send it yourself.")}`.trim();
+    }
     case "status_change": {
       if (p.leaveId) {
         await store.update(actor, "leave", String(p.leaveId), { status: "approved", approverId: actor.viewer.id });
@@ -201,6 +210,9 @@ async function apply(approval: Approval, actor: Actor): Promise<string> {
 /** When a person turns a draft down: nothing is sent or changed. */
 export async function rejectApproval(approval: Approval, actor: Actor): Promise<void> {
   const store = getStore();
+  if (approval.kind === "signature" && approval.recordId) {
+    await store.update(actor, "signatureRequests", approval.recordId, { status: "cancelled" }).catch(() => undefined);
+  }
   if (approval.kind === "status_change" && (approval.payload as { leaveId?: string }).leaveId) {
     await store.update(actor, "leave", String((approval.payload as { leaveId: string }).leaveId), { status: "declined", approverId: actor.viewer.id });
   }

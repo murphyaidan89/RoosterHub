@@ -7,6 +7,8 @@ import { findAgent } from "@/lib/ai/agents";
 import { currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
 import { runBackup } from "@/lib/jobs/backup";
+import type { TableName } from "@/lib/db/registry";
+import { TITLE_CASE_FIELDS, toTitleCase } from "@/lib/text/title-case";
 
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -86,6 +88,41 @@ export async function restoreStartingRecords(): Promise<Result> {
     await getStore().reset(actor);
     revalidatePath("/", "layout");
     return { ok: true, message: "Starting records restored." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/**
+ * Puts the names, projects and tasks already in the hub into title case
+ * (new ones are cased as they're saved). Leadership only. Each change is
+ * logged, so it shows in the record's history.
+ */
+export async function tidyNamesToTitleCase(): Promise<Result> {
+  try {
+    const { actor } = await leader();
+    const store = getStore();
+    let changed = 0;
+    let skipped = 0;
+    for (const [table, fields] of Object.entries(TITLE_CASE_FIELDS)) {
+      const rows = (await store.list(actor.viewer, table as TableName)) as unknown as Record<string, unknown>[];
+      for (const row of rows) {
+        const patch: Record<string, string> = {};
+        for (const field of fields ?? []) {
+          const value = row[field];
+          if (typeof value === "string" && toTitleCase(value) !== value) patch[field] = toTitleCase(value);
+        }
+        if (!Object.keys(patch).length) continue;
+        try {
+          await store.update(actor, table as TableName, String(row.id), patch as never);
+          changed++;
+        } catch {
+          skipped++;
+        }
+      }
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, message: changed ? `Put ${changed} name${changed === 1 ? "" : "s"} into title case.${skipped ? ` ${skipped} couldn't be changed.` : ""}` : "Everything is already in title case." };
   } catch (error) {
     return fail(error);
   }

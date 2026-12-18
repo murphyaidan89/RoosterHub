@@ -6,14 +6,15 @@ import { LATE_COLUMNS, REGISTRY, snake, type TableName } from "./registry";
  */
 const AUDIT = { id: "id", createdAt: "created_at", updatedAt: "updated_at", createdBy: "created_by", updatedBy: "updated_by", actorType: "actor_type" };
 
-export function toDb(table: TableName, row: Record<string, unknown>): Record<string, unknown> {
+export function toDb(table: TableName, row: Record<string, unknown>, mode: "insert" | "update" = "insert"): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [field, column] of Object.entries(AUDIT)) if (field in row) out[column] = row[field];
   for (const [field, type] of Object.entries(REGISTRY[table].columns)) {
     if (!(field in row)) continue;
     const value = row[field];
-    // Not sent when empty, so writes work before the patch adding the column has run.
-    if ((value === null || value === undefined) && LATE_COLUMNS[table]?.includes(field)) continue;
+    // Not sent when empty on a new row, so writes work before the patch adding the column
+    // has run. An update that clears it (restoring an archived project) still sends the null.
+    if ((value === undefined || (value === null && mode === "insert")) && LATE_COLUMNS[table]?.includes(field)) continue;
     if (type.startsWith("money")) {
       const money = value as { amountCents: number; currency: string } | null;
       out[`${snake(field)}_cents`] = money?.amountCents ?? null;

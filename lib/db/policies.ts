@@ -84,6 +84,7 @@ export const STAFF_TABLES = new Set<TableName>([
   "projectLinks",
   "projectFiles",
   "callSheetTemplates",
+  "signatureRequests",
 ]);
 
 /** Tables written only by the system (the store itself), never directly. */

@@ -39,7 +39,7 @@ export type IconName =
   | "package"
   | "checkSquare";
 
-export type NavGroup = "Personal" | "Projects" | "Business" | "Admin";
+export type NavGroup = "Personal" | "Work" | "Library" | "Business" | "Admin";
 
 export type Section = {
   id: string;
@@ -52,6 +52,10 @@ export type Section = {
   /** One line for the page header. */
   summary: string;
   roles: Role[];
+  /** Left out of the sidebar (still in ⌘K); its page sits under another item. */
+  inNav?: boolean;
+  /** Other routes that light up this item in the sidebar. */
+  alsoActive?: string[];
 };
 
 const STAFF: Role[] = ["leadership", "employee"];
@@ -101,7 +105,7 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     id: "my-projects",
-    title: "My Projects",
+    title: "My work",
     href: "/my-projects",
     icon: "folderUser",
     group: "Personal",
@@ -110,13 +114,13 @@ export const SECTIONS: readonly Section[] = [
     roles: STAFF,
   },
   {
-    id: "resource-planner",
-    title: "Resource planner",
-    href: "/resource-planner",
-    icon: "calendarRange",
+    id: "me",
+    title: "My time & leave",
+    href: "/me",
+    icon: "calendarCheck",
     group: "Personal",
-    module: "05b-resource-planner",
-    summary: "Who's on what this week across staff, regular freelancers and kit.",
+    module: "12-people-hr",
+    summary: "Your own leave, timesheets and expense claims.",
     roles: STAFF,
   },
   {
@@ -124,7 +128,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Projects",
     href: "/projects",
     icon: "folderKanban",
-    group: "Projects",
+    group: "Work",
     module: "05-projects",
     summary: "Every project from template to wrap: tasks, phases, the live deck and crew search.",
     roles: STAFF,
@@ -134,39 +138,41 @@ export const SECTIONS: readonly Section[] = [
     title: "Production",
     href: "/production",
     icon: "clapperboard",
-    group: "Projects",
+    group: "Work",
     module: "06-production",
     summary: "Briefs, shot lists, shoot days, weather, backup dates and call sheets.",
     roles: STAFF,
   },
   {
     id: "post",
-    title: "Post & deliverables",
+    title: "Post & reviews",
     href: "/post",
     icon: "film",
-    group: "Projects",
+    group: "Work",
     module: "07-post-deliverables",
     summary: "The edit board, internal review gate and deliverables matrix.",
     roles: STAFF,
+    alsoActive: ["/reviews"],
   },
   {
     id: "reviews",
     title: "Reviews",
     href: "/reviews",
     icon: "messageSquare",
-    group: "Projects",
+    group: "Work",
     module: "08-reviews",
     summary: "Client review rounds in Frame.io, with comments turned into editor tasks.",
     roles: STAFF,
+    inNav: false,
   },
   {
-    id: "footage",
-    title: "Footage library",
-    href: "/footage",
-    icon: "library",
-    group: "Projects",
-    module: "07b-footage-library",
-    summary: "Search past footage across every project, with usage rights on every clip.",
+    id: "resource-planner",
+    title: "Resource planner",
+    href: "/resource-planner",
+    icon: "calendarRange",
+    group: "Work",
+    module: "05b-resource-planner",
+    summary: "Who's on what this week across staff, regular freelancers and kit.",
     roles: STAFF,
   },
   {
@@ -174,9 +180,29 @@ export const SECTIONS: readonly Section[] = [
     title: "Crew & talent",
     href: "/crew",
     icon: "users",
-    group: "Projects",
+    group: "Library",
     module: "09-crew-talent",
     summary: "The freelance crew database, availability and holds, and crew search by location.",
+    roles: STAFF,
+  },
+  {
+    id: "footage",
+    title: "Footage library",
+    href: "/footage",
+    icon: "library",
+    group: "Library",
+    module: "07b-footage-library",
+    summary: "Search past footage across every project, with usage rights on every clip.",
+    roles: STAFF,
+  },
+  {
+    id: "knowledge",
+    title: "Knowledge & templates",
+    href: "/knowledge",
+    icon: "bookOpen",
+    group: "Library",
+    module: "13-knowledge-templates",
+    summary: "SOPs, templates and the knowledge base agents use to write in Rooster's style.",
     roles: STAFF,
   },
   {
@@ -220,16 +246,6 @@ export const SECTIONS: readonly Section[] = [
     roles: LEADERSHIP_ONLY,
   },
   {
-    id: "knowledge",
-    title: "Knowledge & templates",
-    href: "/knowledge",
-    icon: "bookOpen",
-    group: "Admin",
-    module: "13-knowledge-templates",
-    summary: "SOPs, templates and the knowledge base agents use to write in Rooster's style.",
-    roles: STAFF,
-  },
-  {
     id: "admin",
     title: "Settings",
     href: "/admin",
@@ -241,7 +257,7 @@ export const SECTIONS: readonly Section[] = [
   },
 ];
 
-export const NAV_GROUPS: readonly NavGroup[] = ["Personal", "Projects", "Business", "Admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["Personal", "Work", "Library", "Business", "Admin"];
 
 export function sectionById(id: string): Section {
   const section = SECTIONS.find((candidate) => candidate.id === id);
@@ -251,6 +267,11 @@ export function sectionById(id: string): Section {
 
 export function sectionsForRole(role: Role): Section[] {
   return SECTIONS.filter((section) => section.roles.includes(role));
+}
+
+/** The sections a role sees in the sidebar (some pages sit under another item). */
+export function navSectionsForRole(role: Role): Section[] {
+  return sectionsForRole(role).filter((section) => section.inNav !== false);
 }
 
 export function canSeeSection(role: Role, id: string): boolean {

@@ -28,7 +28,7 @@ test.describe("Location search, maps and weather", () => {
 
     await page.getByTestId("create-project").click();
     await expect(page).toHaveURL(/\/projects\/(?!new)[^/]+$/, { timeout: 20_000 });
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Autumn open day");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Autumn Open Day");
     await expect(page.getByTestId("map-preview").first()).toBeVisible();
   });
 

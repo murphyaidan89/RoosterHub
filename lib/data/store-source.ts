@@ -16,7 +16,8 @@ export function createStoreSource(store: HubStore, now: () => Date = () => new D
   return {
     today: () => format(inDublin(now()), "yyyy-MM-dd"),
     clients: (viewer) => store.list(viewer, "clients"),
-    projects: async (viewer) => sortProjects(await store.list(viewer, "projects")),
+    // Archived projects stay out of dashboards and portals.
+    projects: async (viewer) => sortProjects((await store.list(viewer, "projects")).filter((row) => !row.archivedAt)),
     projectFinancials: (viewer) => store.list(viewer, "projectFinancials"),
     tasks: async (viewer) => sortTasks(await store.list(viewer, "tasks")),
     shootDays: (viewer) => store.list(viewer, "shootDays"),

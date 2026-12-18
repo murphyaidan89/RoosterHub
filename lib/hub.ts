@@ -35,7 +35,15 @@ function build(user: SessionUser): Hub {
     isStaff: user.role === "leadership" || user.role === "employee",
     actor: actorFor(user),
     load: <N extends TableName>(table: N) => {
-      if (!cacheMap.has(table)) cacheMap.set(table, store.list(viewer, table).then((rows) => inHubOrder(table, rows)));
+      if (!cacheMap.has(table))
+        cacheMap.set(
+          table,
+          store.list(viewer, table).then((rows) => {
+            // Clients and freelancers never see archived projects; the team finds them under Projects → Archived.
+            const shown = table === "projects" && (user.role === "client" || user.role === "freelance") ? rows.filter((row) => !(row as Row<"projects">).archivedAt) : rows;
+            return inHubOrder(table, shown);
+          }),
+        );
       return cacheMap.get(table) as Promise<Row<N>[]>;
     },
   };

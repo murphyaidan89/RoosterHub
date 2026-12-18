@@ -14,7 +14,7 @@ import type { Currency } from "@/lib/money";
  *   estimate, plus insurance. Margin = total − forecast.
  */
 
-export type SheetLine = Pick<BudgetLine, "category" | "estimate" | "actual" | "units" | "time" | "rate">;
+export type SheetLine = Pick<BudgetLine, "category" | "estimate" | "actual" | "units" | "time" | "rate"> & { final?: boolean | null };
 
 export type SheetTotals = {
   currency: Currency;
@@ -45,9 +45,14 @@ export function lineEstimateCents(units: number | null, time: number | null, rat
   return Math.round((units ?? 1) * (time ?? 1) * rateCents);
 }
 
-/** What the line is expected to cost by wrap. */
-export function lineForecastCents(line: Pick<SheetLine, "estimate" | "actual">): number {
-  return line.actual.amountCents > 0 ? line.actual.amountCents : line.estimate.amountCents;
+/**
+ * What the line is expected to cost by wrap. Spend logged so far only counts
+ * once it passes the estimate, until the line is marked final (all its costs
+ * are in): then the actual is the forecast, under or over.
+ */
+export function lineForecastCents(line: Pick<SheetLine, "estimate" | "actual" | "final">): number {
+  if (line.final) return line.actual.amountCents;
+  return Math.max(line.actual.amountCents, line.estimate.amountCents);
 }
 
 const pctOf = (cents: number, pct: number | null | undefined) => Math.round((cents * (pct ?? 0)) / 100);

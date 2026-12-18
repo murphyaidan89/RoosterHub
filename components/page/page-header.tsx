@@ -52,7 +52,7 @@ export function PageBody({ children, className, wide }: { children: React.ReactN
 }
 
 /** Link tabs driven by ?tab= so each tab has its own address. */
-export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string; count?: number }[]; active: string; base: string }) {
+export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string; count?: number; href?: string }[]; active: string; base: string }) {
   return (
     <nav className="-mb-px flex gap-1 overflow-x-auto border-b" aria-label="Sections">
       {tabs.map((tab) => {
@@ -60,7 +60,7 @@ export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string
         return (
           <Link
             key={tab.id}
-            href={`${base}${base.includes("?") ? "&" : "?"}tab=${tab.id}`}
+            href={tab.href ?? `${base}${base.includes("?") ? "&" : "?"}tab=${tab.id}`}
             aria-current={selected ? "page" : undefined}
             scroll={false}
             className={cn(

@@ -4,7 +4,7 @@ import type { Actor, HubStore } from "@/lib/db";
 import type { Money, Package } from "@/lib/db/types";
 import type { Currency } from "@/lib/money";
 import { budgetSheetReady, SHEET_FINANCIAL_FIELDS, SHEET_LINE_FIELDS, withoutFields } from "./ready";
-import { DEFAULT_FEE_PCT, DEFAULT_INSURANCE_PCT, feeToMatch, financialsFromSheet, pricedStarterLines, sheetTotals, starterLines } from "./sheet";
+import { DEFAULT_FEE_PCT, DEFAULT_INSURANCE_PCT, feeToMatch, financialsFromSheet, pricedStarterLines, sectionOf, sheetTotals, starterLines } from "./sheet";
 
 /** The currency a project's budget is kept in: its financials', else its client's. */
 export async function projectCurrency(store: HubStore, actor: Actor, projectId: string): Promise<Currency> {
@@ -106,6 +106,52 @@ export async function settleLegacyBudgetSheets(store: HubStore, actor: Actor): P
     await store.update(actor, "projectFinancials", fin.id, { feePct, insurancePct: 0 });
     await syncProjectFinancials(store, actor, fin.projectId);
   }
+  // The forecast rule changed on 18/12/2026 (part-spent lines count at their estimate):
+  // bring every sheet's figures up to date once.
+  for (const projectId of new Set(lines.map((line) => line.projectId))) await syncProjectFinancials(store, actor, projectId);
   legacySettled = true;
   return pending.length;
+}
+
+/**
+ * Replaces a project's budget lines with the lines of the estimate the client
+ * approved (cost price × quantity), then sets the fee so the total matches
+ * the agreed price. Used when a lead is won.
+ */
+export async function budgetFromEstimate(
+  store: HubStore,
+  actor: Actor,
+  projectId: string,
+  lines: { category: string; description: string; quantity: number; unit: string; unitCost: Money }[],
+  agreed: Money | null,
+): Promise<number> {
+  if (!lines.length || !(await budgetSheetReady())) return 0;
+  const existing = (await store.list(actor.viewer, "budgetLines")).filter((row) => row.projectId === projectId);
+  for (const row of existing) await store.remove(actor, "budgetLines", row.id);
+  const currency = agreed?.currency ?? lines[0].unitCost.currency;
+  await store.insertMany(
+    actor,
+    "budgetLines",
+    lines.map((line, index) => ({
+      projectId,
+      category: sectionOf(line.category),
+      description: line.description,
+      units: line.quantity,
+      unitLabel: line.unit,
+      time: 1,
+      timeLabel: null,
+      rate: line.unitCost,
+      estimate: { amountCents: Math.round(line.unitCost.amountCents * line.quantity), currency },
+      actual: { amountCents: 0, currency },
+      sortOrder: (index + 1) * 10,
+      notes: "From the approved estimate",
+      final: null,
+    })) as never,
+  );
+  const subtotal = lines.reduce((sum, line) => sum + Math.round(line.unitCost.amountCents * line.quantity), 0);
+  const feePct = feeToMatch(subtotal, DEFAULT_INSURANCE_PCT, agreed?.amountCents ?? 0) ?? DEFAULT_FEE_PCT;
+  const fin = (await store.list(actor.viewer, "projectFinancials")).find((row) => row.projectId === projectId);
+  if (fin) await store.update(actor, "projectFinancials", fin.id, { feePct, insurancePct: DEFAULT_INSURANCE_PCT });
+  await syncProjectFinancials(store, actor, projectId);
+  return lines.length;
 }

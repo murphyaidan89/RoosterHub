@@ -1,6 +1,7 @@
 "use server";
 
 import { projectDisplayName } from "@/lib/projects/name";
+import { teamSummary } from "@/lib/projects/wrap";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
@@ -394,7 +395,28 @@ export async function createProject(input: NewProjectInput): Promise<{ ok: true;
 }
 
 /**
- * Deletes a project and everything that hangs off it (tasks, shoot days,
+ * Archives a project: it leaves the project lists, dashboards and the client
+ * and crew portals, and everything on it is kept. Leadership & Ops only.
+ */
+export async function archiveProject(id: string, archive = true): Promise<{ ok: true; message: string; id?: string } | { ok: false; error: string }> {
+  try {
+    const { user, actor } = await currentActor();
+    if (user.role !== "leadership") throw new PermissionError("Only Leadership & Ops can archive projects.");
+    const projectId = z.string().min(1).parse(id);
+    const store = getStore();
+    const project = await store.get(actor.viewer, "projects", projectId);
+    if (!project) return { ok: false, error: "That project doesn't exist." };
+    const updated = await store.update(actor, "projects", projectId, { archivedAt: archive ? new Date().toISOString() : null });
+    if (archive && !updated.archivedAt) return { ok: false, error: "Archiving needs the 18/12/2026 Supabase update run first (supabase-patch-archive-forecasts-esign.sql)." };
+    revalidatePath("/", "layout");
+    return { ok: true, message: archive ? `Archived ${project.name}. Find it under Projects → Archived.` : `${project.name} is back in the project lists.` };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Couldn't change the project." };
+  }
+}
+
+/**
+ * Deletes an archived project for good (tasks, shoot days,
  * bookings, deliverables, budget, links). Leadership & Ops only, and the
  * database checks that too. Files already copied to Google Drive stay there.
  */
@@ -406,10 +428,66 @@ export async function deleteProject(id: string): Promise<{ ok: true; message: st
     const store = getStore();
     const project = await store.get(actor.viewer, "projects", projectId);
     if (!project) return { ok: false, error: "That project has already gone." };
+    if (!project.archivedAt) return { ok: false, error: "Archive the project first; only archived projects can be deleted." };
     await store.remove(actor, "projects", projectId);
     revalidatePath("/", "layout");
     return { ok: true, message: `Deleted ${project.name}.` };
   } catch (error) {
     return { ok: false, error: error instanceof PermissionError ? error.message : error instanceof Error ? error.message : "Couldn't delete the project." };
+  }
+}
+
+/**
+ * Files the project's wrap report in Knowledge & templates as a retro (no
+ * money in it: the whole team reads Knowledge). Filing again updates it.
+ */
+export async function fileWrapReport(projectId: string, clientName: string): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  try {
+    const { user, actor } = await currentActor();
+    if (user.role !== "leadership" && user.role !== "employee") throw new PermissionError("Only the team can file wrap reports.");
+    const store = getStore();
+    const project = await store.get(actor.viewer, "projects", z.string().min(1).parse(projectId));
+    if (!project) throw new Error("Project not found.");
+    const [days, dels, rounds, incidents, docs] = await Promise.all([
+      store.list(actor.viewer, "shootDays"),
+      store.list(actor.viewer, "deliverables"),
+      store.list(actor.viewer, "reviewRounds"),
+      store.list(actor.viewer, "incidents"),
+      store.list(actor.viewer, "knowledgeDocs"),
+    ]);
+    const mineDays = days.filter((row) => row.projectId === project.id);
+    const dayIds = new Set(mineDays.map((row) => row.id));
+    const mineDels = dels.filter((row) => row.projectId === project.id);
+    const body = teamSummary({
+      projectName: project.name,
+      code: project.code ?? null,
+      client: z.string().max(200).parse(clientName),
+      start: project.startDate,
+      end: project.endDate,
+      shootDays: mineDays.length,
+      shootDaysMoved: mineDays.filter((row) => row.status === "moved").length,
+      incidents: incidents.filter((row) => dayIds.has(row.shootDayId)).length,
+      deliverables: mineDels.length,
+      delivered: mineDels.filter((row) => row.status === "delivered").length,
+      reviewRoundsUsed: Math.max(0, ...rounds.filter((row) => row.projectId === project.id).map((row) => row.round)),
+      reviewRoundsIncluded: project.reviewRounds,
+      hours: null,
+      hoursByPerson: [],
+      feedback: [],
+      lessons: "",
+    });
+    const title = `Wrap report · ${project.code ? `${project.code} · ` : ""}${project.name}`;
+    const existing = docs.find((doc) => doc.kind === "retro" && doc.title === title);
+    if (existing) {
+      // Keep anything the team wrote under "What we'd keep and change".
+      const kept = existing.body.split("## What we'd keep and change")[1]?.trim();
+      await store.update(actor, "knowledgeDocs", existing.id, { body: kept ? body.replace("Not written yet.", kept) : body });
+    } else {
+      await store.insert(actor, "knowledgeDocs", { title, kind: "retro", body, tags: ["wrap report", project.code ?? project.name], crewVisible: false, ownerId: user.id });
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, message: existing ? "Wrap report updated in Knowledge & templates." : "Filed in Knowledge & templates. Add what you'd keep and change there." };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Couldn't file the wrap report." };
   }
 }

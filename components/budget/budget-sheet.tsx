@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
  */
 export type SheetLineRow = Pick<
   BudgetLine,
-  "id" | "category" | "description" | "estimate" | "actual" | "sortOrder" | "units" | "unitLabel" | "time" | "timeLabel" | "rate" | "notes" | "createdAt"
+  "id" | "category" | "description" | "estimate" | "actual" | "sortOrder" | "units" | "unitLabel" | "time" | "timeLabel" | "rate" | "notes" | "createdAt" | "final"
 >;
 
 const SECTION_LABEL = Object.fromEntries(OPTIONS.budgetSection.map((o) => [o.value, o.label])) as Record<BudgetSection, string>;
@@ -125,6 +125,7 @@ export function BudgetSheet({
         if (patch.unitLabel !== undefined) next.unitLabel = patch.unitLabel;
         if (patch.timeLabel !== undefined) next.timeLabel = patch.timeLabel;
         if (patch.notes !== undefined) next.notes = patch.notes;
+        if (patch.final !== undefined) next.final = patch.final;
         if (patch.actual !== undefined) next.actual = m(patch.actual);
         if (patch.units !== undefined) next.units = patch.units;
         if (patch.time !== undefined) next.time = patch.time;
@@ -302,6 +303,7 @@ export function BudgetSheet({
               <th className="w-28 px-2 py-2 text-right font-medium">Rate</th>
               <th className="w-32 px-2 py-2 text-right font-medium">Estimate</th>
               <th className="w-32 px-2 py-2 text-right font-medium">Actual</th>
+              <th className="w-14 px-1 py-2 text-center font-medium" title="Tick when every cost for the line is in. Until then the forecast counts the estimate, or the actual once it's higher.">Final</th>
               <th className="w-28 px-2 py-2 text-right font-medium">Difference</th>
               <th className="w-44 px-2 py-2 font-medium">Notes</th>
               <th className="w-28 px-2 py-2" aria-label="Section and remove" />
@@ -313,12 +315,12 @@ export function BudgetSheet({
             return (
               <tbody key={section} data-testid="budget-section">
                 <tr className="border-b bg-secondary/60">
-                  <th colSpan={11} className="px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-[0.08em]">
+                  <th colSpan={12} className="px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-[0.08em]">
                     {SECTION_LABEL[section]}
                   </th>
                 </tr>
                 {mine.map((line) => (
-                  <LineRow key={line.id} line={line} currency={currency} onCommit={commit} onMove={(category) => change(line, { category })} onRemove={() => remove(line)} />
+                  <LineRow key={line.id} line={line} currency={currency} onCommit={commit} onMove={(category) => change(line, { category })} onFinal={(final) => change(line, { final })} onRemove={() => remove(line)} />
                 ))}
                 <tr className="border-b">
                   <td className="px-2 py-1">
@@ -331,6 +333,7 @@ export function BudgetSheet({
                   </td>
                   <td className="px-2 py-1 text-right font-semibold tabular-nums">{money(sub.estimate, currency)}</td>
                   <td className="px-2 py-1 text-right font-semibold tabular-nums">{money(sub.actual, currency)}</td>
+                  <td />
                   <td className="px-2 py-1 text-right tabular-nums">
                     <Difference estimate={mine.reduce((sum, line) => sum + (line.actual.amountCents ? line.estimate.amountCents : 0), 0)} actual={sub.actual} currency={currency} />
                   </td>
@@ -348,14 +351,14 @@ export function BudgetSheet({
                 {money(totals.subtotal, currency)}
               </td>
               <td className="px-2 py-2 text-right font-semibold tabular-nums">{money(totals.actualLines, currency)}</td>
-              <td colSpan={3} />
+              <td colSpan={4} />
             </tr>
             <tr>
               <td colSpan={6} className="px-3 py-1.5 text-right">
                 <PctInput label="Production fee" value={feePct} onCommit={(value) => markups({ feePct: value })} />
               </td>
               <td className="px-2 py-1.5 text-right tabular-nums">{money(totals.fee, currency)}</td>
-              <td colSpan={4} />
+              <td colSpan={5} />
             </tr>
             <tr>
               <td colSpan={6} className="px-3 py-1.5 text-right">
@@ -363,7 +366,7 @@ export function BudgetSheet({
               </td>
               <td className="px-2 py-1.5 text-right tabular-nums">{money(totals.insurance, currency)}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{money(totals.actualCost - totals.actualLines, currency)}</td>
-              <td colSpan={3} />
+              <td colSpan={4} />
             </tr>
             <tr className="border-t bg-muted/30">
               <td colSpan={6} className="px-3 py-2 text-right font-semibold">
@@ -371,8 +374,8 @@ export function BudgetSheet({
               </td>
               <td className="px-2 py-2 text-right text-base font-semibold tabular-nums">{money(totals.total, currency)}</td>
               <td className="px-2 py-2 text-right text-base font-semibold tabular-nums">{money(totals.actualCost, currency)}</td>
-              <td colSpan={3} className="px-2 py-2 text-xs text-muted-foreground">
-                Forecast cost at wrap {money(totals.forecastCost, currency)} (actuals where entered, estimates for the rest)
+              <td colSpan={4} className="px-2 py-2 text-xs text-muted-foreground" data-testid="budget-forecast">
+                Forecast cost at wrap {money(totals.forecastCost, currency)} (each line at its estimate, or its actual once that&apos;s higher or the line is ticked Final)
               </td>
             </tr>
           </tfoot>
@@ -410,12 +413,14 @@ function LineRow({
   currency,
   onCommit,
   onMove,
+  onFinal,
   onRemove,
 }: {
   line: SheetLineRow;
   currency: Currency;
   onCommit: (line: SheetLineRow, column: Column, text: string) => void;
   onMove: (section: BudgetSection) => void;
+  onFinal: (final: boolean) => void;
   onRemove: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -440,6 +445,9 @@ function LineRow({
         })}
       </td>
       <td className="px-1 py-0.5">{cell("actual", line.actual.amountCents ? centsToInput(line.actual.amountCents) : "", line.actual.amountCents ? money(line.actual.amountCents, currency) : "", { align: "right", placeholder: "—" })}</td>
+      <td className="px-1 py-0.5 text-center">
+        <input type="checkbox" aria-label={`${line.description}: all costs in`} className="size-4 accent-current" checked={Boolean(line.final)} onChange={(event) => onFinal(event.target.checked)} />
+      </td>
       <td className="px-2 py-0.5 text-right tabular-nums">
         <Difference estimate={line.estimate.amountCents} actual={line.actual.amountCents} currency={currency} />
       </td>

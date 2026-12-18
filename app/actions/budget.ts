@@ -36,6 +36,8 @@ const linePatch = z
     estimate: cents,
     actual: cents,
     notes: z.string().trim().max(2000).nullable(),
+    /** Every cost for the line is in: the forecast uses the actual from here on. */
+    final: z.boolean().nullable(),
   })
   .partial()
   .strict();
@@ -74,6 +76,7 @@ export async function saveBudgetLine(id: string, input: BudgetLinePatch): Promis
     if (patch.unitLabel !== undefined) next.unitLabel = patch.unitLabel;
     if (patch.timeLabel !== undefined) next.timeLabel = patch.timeLabel;
     if (patch.notes !== undefined) next.notes = patch.notes || null;
+    if (patch.final !== undefined) next.final = patch.final;
     if (patch.actual !== undefined) next.actual = money(patch.actual);
     if (patch.units !== undefined) next.units = patch.units;
     if (patch.time !== undefined) next.time = patch.time;
@@ -86,7 +89,7 @@ export async function saveBudgetLine(id: string, input: BudgetLinePatch): Promis
       if (rate) next.estimate = money(lineEstimateCents(next.units !== undefined ? next.units : line.units, next.time !== undefined ? next.time : line.time, rate.amountCents));
     }
     await store.update(actor, "budgetLines", line.id, next);
-    if (next.estimate || next.actual) await syncProjectFinancials(store, actor, line.projectId);
+    if (next.estimate || next.actual || next.final !== undefined) await syncProjectFinancials(store, actor, line.projectId);
     return { ok: true, message: done(line.projectId, "Saved.") };
   } catch (error) {
     return fail(error);

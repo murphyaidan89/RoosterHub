@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { NAV_GROUPS, sectionsForRole, type NavGroup } from "@/lib/nav/sections";
+import { NAV_GROUPS, navSectionsForRole, type NavGroup } from "@/lib/nav/sections";
 import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { ICONS } from "./icons";
@@ -11,7 +11,8 @@ import { ICONS } from "./icons";
 /** A quiet colour per nav group: a dot by the heading and the active icon. */
 const GROUP_TONE: Record<NavGroup, { dot: string; icon: string }> = {
   Personal: { dot: "bg-highlight", icon: "text-highlight group-hover:text-highlight" },
-  Projects: { dot: "bg-success", icon: "text-success group-hover:text-success" },
+  Work: { dot: "bg-success", icon: "text-success group-hover:text-success" },
+  Library: { dot: "bg-muted-foreground", icon: "text-foreground group-hover:text-foreground" },
   Business: { dot: "bg-info", icon: "text-info group-hover:text-info" },
   Admin: { dot: "bg-agent", icon: "text-agent group-hover:text-agent" },
 };
@@ -22,7 +23,7 @@ function isActive(pathname: string, href: string) {
 
 export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const sections = sectionsForRole(role);
+  const sections = navSectionsForRole(role);
 
   return (
     <nav aria-label="Main" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4">
@@ -37,7 +38,7 @@ export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () =
             </div>
             {items.map((section) => {
               const Icon = ICONS[section.icon];
-              const active = isActive(pathname, section.href);
+              const active = [section.href, ...(section.alsoActive ?? [])].some((href) => isActive(pathname, href));
               return (
                 <Link
                   key={section.id}

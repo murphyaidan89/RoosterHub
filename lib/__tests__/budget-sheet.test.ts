@@ -20,10 +20,13 @@ describe("budget sheet maths", () => {
     expect(lineEstimateCents(1, 200, 42)).toBe(8400);
   });
 
-  it("forecasts each line at its actual once there is one", () => {
+  it("forecasts each line at its estimate until spend passes it or the line is final", () => {
     expect(lineForecastCents(line("post", 1000, 0))).toBe(100000);
     expect(lineForecastCents(line("post", 1000, 1300))).toBe(130000);
-    expect(lineForecastCents(line("post", 1000, 700))).toBe(70000);
+    // Part-spent: still expect the whole estimate.
+    expect(lineForecastCents(line("post", 1000, 700))).toBe(100000);
+    // All costs in: the actual, even under the estimate.
+    expect(lineForecastCents({ ...line("post", 1000, 700), final: true })).toBe(70000);
   });
 
   it("adds fee and insurance to the subtotal for the client total, and insurance to costs", () => {
@@ -33,7 +36,7 @@ describe("budget sheet maths", () => {
     expect(totals.insurance).toBe(32000);
     expect(totals.total).toBe(1872000);
     expect(totals.actualCost).toBe(Math.round(720000 * 1.02));
-    expect(totals.forecastCost).toBe(Math.round((600000 + 500000 + 120000) * 1.02));
+    expect(totals.forecastCost).toBe(Math.round((1000000 + 500000 + 120000) * 1.02));
     expect(totals.margin).toBe(totals.total - totals.forecastCost);
     // Older "crew" lines count as Production crew.
     expect(totals.bySection.find((row) => row.section === "production")).toMatchObject({ estimate: 1100000, lines: 2 });

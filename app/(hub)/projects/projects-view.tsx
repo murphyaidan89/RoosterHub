@@ -22,8 +22,11 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
     ...assignments.filter((row) => row.personId === me).map((row) => row.projectId),
     ...allTasks.filter((row) => row.assigneeId === me).map((row) => row.projectId),
   ]);
-  const projects = scope === "mine" ? allProjects.filter((row) => mineIds.has(row.id)) : allProjects;
-  const tasks = scope === "mine" ? allTasks.filter((row) => mineIds.has(row.projectId)) : allTasks;
+  const archived = allProjects.filter((row) => row.archivedAt);
+  const live = allProjects.filter((row) => !row.archivedAt);
+  const projects = scope === "mine" ? live.filter((row) => mineIds.has(row.id)) : live;
+  const archivedIds = new Set(archived.map((row) => row.id));
+  const tasks = (scope === "mine" ? allTasks.filter((row) => mineIds.has(row.projectId)) : allTasks).filter((row) => !archivedIds.has(row.projectId));
   const base = scope === "mine" ? "/my-projects" : "/projects";
   const locationNames = Object.fromEntries(locations.map((row) => [row.id, row.name]));
   const active = projects.filter((row) => row.stage !== "wrapped");
@@ -48,10 +51,10 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
   return (
     <PageBody wide>
       <PageHeader
-        title={scope === "mine" ? "My Projects" : "Projects"}
+        title={scope === "mine" ? "My work" : "Projects"}
         description={
           scope === "mine"
-            ? "Projects you produce, are booked on in the resource planner, or have a task on."
+            ? "Your tasks, and the projects you produce, are booked on in the resource planner, or have a task on."
             : "Every project from template to wrap. Open one for its tasks, timeline, deck, shoot days, crew and deliverables."
         }
         actions={
@@ -65,11 +68,13 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
         <Tabs
           base={base}
           active={tab}
-          tabs={[
-            { id: "projects", label: scope === "mine" ? "My projects" : "Projects", count: active.length },
-            { id: "tasks", label: scope === "mine" ? "Tasks on my projects" : "All tasks", count: tasks.filter((row) => row.status !== "done").length },
-            { id: "mine", label: "My tasks", count: tasks.filter((row) => row.assigneeId === hub.user.id && row.status !== "done").length },
-          ]}
+          tabs={(() => {
+            const projectsTab = { id: "projects", label: scope === "mine" ? "My projects" : "Projects", count: active.length };
+            const tasksTab = { id: "tasks", label: scope === "mine" ? "Tasks on my projects" : "All tasks", count: tasks.filter((row) => row.status !== "done").length };
+            const mineTab = { id: "mine", label: "My tasks", count: tasks.filter((row) => row.assigneeId === hub.user.id && row.status !== "done").length };
+            const archivedTab = { id: "archived", label: "Archived", count: archived.length };
+            return scope === "mine" ? [mineTab, projectsTab, tasksTab] : [projectsTab, tasksTab, mineTab, archivedTab];
+          })()}
         />
       </PageHeader>
       {tab === "projects" && (
@@ -93,6 +98,18 @@ export async function ProjectsView({ scope, tab = "projects" }: { scope: Project
             { name: "Timeline", config: { view: "gantt" } },
             { name: "Timeline by client", config: { view: "gantt", groupBy: "clientId" } },
           ]}
+        />
+      )}
+      {tab === "archived" && scope !== "mine" && (
+        <TableBlock
+          hub={hub}
+          table="projects"
+          tableKey="projects:archived"
+          rows={plain(archived)}
+          fields={projectFields.map((field) => ({ ...field, editable: false }))}
+          titleField="name"
+          views={["grid"]}
+          href="/projects/{id}"
         />
       )}
       {(tab === "tasks" || tab === "mine") && (

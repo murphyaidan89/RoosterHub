@@ -171,6 +171,8 @@ export const REGISTRY = {
     reviewRounds: "int",
     rainLimitPct: "int",
     windLimitMph: "int",
+    /** Set when Leadership archives the project: out of lists and portals, kept for history. */
+    archivedAt: "timestamptz?",
   }),
   projectFinancials: def("Project financials", "projectId", {
     projectId: "ref:projects",
@@ -193,6 +195,8 @@ export const REGISTRY = {
     timeLabel: "text?",
     rate: "money?",
     notes: "text?",
+    /** Every cost for this line is in: the forecast uses the actual from here on. */
+    final: "bool?",
   }),
   tasks: def("Task", "title", {
     title: "text",
@@ -624,6 +628,27 @@ export const REGISTRY = {
     /** The copy in the project's Google Drive folder, when one was made. */
     driveUrl: "text?",
   }),
+  /** Documents sent for e-signature: estimates, statements of work, freelancer agreements, releases. */
+  signatureRequests: def("Signature request", "title", {
+    projectId: "ref:projects?",
+    clientId: "ref:clients?",
+    crewId: "ref:crew?",
+    kind: "text",
+    title: "text",
+    signerName: "text",
+    signerEmail: "text",
+    documentUrl: "text?",
+    status: "text",
+    token: "text",
+    provider: "text",
+    externalId: "text?",
+    sentAt: "timestamptz?",
+    viewedAt: "timestamptz?",
+    signedAt: "timestamptz?",
+    signedName: "text?",
+    signerIp: "text?",
+    note: "text?",
+  }),
   /** Word templates the team uploads for call sheets; the AI fills one per shoot day. */
   callSheetTemplates: def("Call sheet template", "name", {
     name: "text",
@@ -860,6 +885,7 @@ export type Rows = {
   leave: T.Leave;
   projectLinks: T.ProjectLink;
   projectFiles: T.ProjectFile;
+  signatureRequests: T.SignatureRequest;
   callSheetTemplates: T.CallSheetTemplate;
   assignments: T.Assignment;
   knowledgeDocs: T.KnowledgeDoc;
@@ -892,8 +918,9 @@ export const RESEEDED = (table: TableName) => table !== "profiles" && table !== 
  * and drops them (and tries again) if Postgres says the column is missing.
  */
 export const LATE_COLUMNS: Partial<Record<TableName, string[]>> = {
-  projects: ["code"],
+  projects: ["code", "archivedAt"],
   projectFiles: ["driveUrl"],
+  budgetLines: ["final"],
 };
 
 export function snake(name: string): string {

@@ -148,6 +148,11 @@ reset role;
 
 select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000004');
 select pg_temp.assert((select count(*) from public.workspace_settings) = 0, 'client cannot see workspace settings');
+select pg_temp.assert((select count(*) from public.signature_requests) = 0, 'client cannot see signature requests or their signing links');
+reset role;
+
+select pg_temp.sign_in_as('00000000-0000-4000-8000-000000000003');
+select pg_temp.assert((select count(*) from public.signature_requests) = 0, 'freelancer cannot see signature requests');
 reset role;
 
 -- Signed out: nothing -----------------------------------------------------

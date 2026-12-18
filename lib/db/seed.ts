@@ -170,7 +170,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
   /* Projects                                                          */
   /* ---------------------------------------------------------------- */
   const projects = R<"projects">(
-    { summary: null, driveUrl: null, frameioUrl: null, mondayId: null, reviewRounds: 2, rainLimitPct: 60, windLimitMph: 20, locationId: null },
+    { summary: null, driveUrl: null, frameioUrl: null, mondayId: null, reviewRounds: 2, rainLimitPct: 60, windLimitMph: 20, locationId: null, archivedAt: null },
     [
       { id: "pr-kil-summer", code: "M26-4821", name: "Kilbrannagh · Summer membership film", clientId: "cl-kilbrannagh", template: "golf", tier: "eagle", producerId: CIAN, stage: "shoot_week", health: "at_risk", startDate: day(-24), endDate: day(21), nextMilestone: `Shoot day on ${dmy(2)}`, locationId: "lo-kilbrannagh", summary: "Season launch film and social series to drive summer memberships.", driveUrl: "https://drive.google.com/drive/folders/kil-summer", frameioUrl: "https://app.frame.io/projects/kil-summer", mondayId: "4412001" },
       { id: "pr-kil-clubhouse", code: "M26-3157", name: "Kilbrannagh · Clubhouse reopening reels", clientId: "cl-kilbrannagh", template: "golf", tier: "birdie", producerId: CIAN, stage: "post", health: "on_track", startDate: day(-40), endDate: day(6), nextMilestone: "Your feedback on cut 2", locationId: "lo-kilbrannagh", reviewRounds: 1, driveUrl: "https://drive.google.com/drive/folders/kil-clubhouse", frameioUrl: "https://app.frame.io/projects/kil-clubhouse" },
@@ -272,7 +272,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     },
   };
   const budgetLines = R<"budgetLines">(
-    { notes: null },
+    { notes: null, final: null },
     Object.entries(sheets).flatMap(([projectId, sheet], p) =>
       sheet.lines.map(([category, description, units, unitLabel, time, timeLabel, rate, estimate, actual, notes], i) => ({
         id: `bl-${p + 1}-${i + 1}`,
@@ -814,6 +814,14 @@ export function buildSeed(now: Date = new Date()): SeedData {
     { id: "lv-3", userId: CIAN, kind: "training", start: day(9), end: day(9), status: "approved", approverId: AIDAN, note: "Drone A2 CofC course" },
     { id: "lv-4", userId: ORLA, kind: "sick", start: day(-6), end: day(-5), status: "approved", approverId: RUAIRI },
   ]);
+  const signatureRequests = R<"signatureRequests">(
+    { crewId: null, documentUrl: null, provider: "hub", externalId: null, viewedAt: null, signedAt: null, signedName: null, signerIp: null, note: null, sentAt: null },
+    [
+      { id: "sr-1", projectId: "pr-kil-summer", clientId: "cl-kilbrannagh", kind: "sow", title: "Statement of work · Summer membership film", signerName: "Aoife Brennan", signerEmail: "aoife.brennan@kilbrannagh.example", status: "signed", token: "seed-signed-kilbrannagh-sow", sentAt: `${day(-26)}T10:00:00.000Z`, viewedAt: `${day(-26)}T11:12:00.000Z`, signedAt: `${day(-25)}T09:30:00.000Z`, signedName: "Aoife Brennan" },
+      { id: "sr-2", projectId: "pr-dunlewey", clientId: "cl-dunlewey", kind: "sow", title: "Statement of work · Winter golf breaks", signerName: "Club secretary", signerEmail: "secretary@dunleweybay.example", status: "sent", token: "seed-sent-dunlewey-sow", sentAt: `${day(-3)}T14:00:00.000Z` },
+    ],
+  );
+
   const projectLinks = R<"projectLinks">({ kind: "doc" }, [
     { id: "pl-1", projectId: "pr-kil-summer", label: "Membership brief from Aoife", url: "https://drive.google.com/drive/folders/kilbrannagh-summer-brief", kind: "doc" },
     { id: "pl-2", projectId: "pr-kil-summer", label: "Reference: links drone reel", url: "https://vimeo.com/channels/staffpicks", kind: "reference" },
@@ -1028,6 +1036,7 @@ export function buildSeed(now: Date = new Date()): SeedData {
     projectLinks,
     projectFiles: [],
     callSheetTemplates: [],
+    signatureRequests,
     knowledgeDocs: content.knowledgeDocs,
     emailThreads: content.emailThreads,
     agentRuns,

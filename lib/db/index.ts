@@ -1,5 +1,6 @@
 import "server-only";
 
+import { withTitleCase } from "./title-case-store";
 import { isSupabaseConfigured } from "@/lib/env";
 import { withMondayMirror } from "@/lib/monday/mirror";
 import { createMemoryStore } from "./memory-store";
@@ -17,7 +18,7 @@ let memory: HubStore | null = null;
  * connected (lib/monday/mirror.ts).
  */
 export function getStore(): HubStore {
-  if (isSupabaseConfigured()) return withMondayMirror(createSupabaseStore());
-  memory ??= withMondayMirror(createMemoryStore());
+  if (isSupabaseConfigured()) return withMondayMirror(withTitleCase(createSupabaseStore()));
+  memory ??= withMondayMirror(withTitleCase(createMemoryStore()));
   return memory;
 }

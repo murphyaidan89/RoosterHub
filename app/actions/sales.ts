@@ -5,6 +5,9 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/auth/actor";
 import { getStore, PermissionError } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
+import { budgetFromEstimate } from "@/lib/budget/sync";
+
+import { createProject } from "./projects";
 
 type Result = { ok: true; message: string; id?: string } | { ok: false; error: string };
 
@@ -86,6 +89,57 @@ export async function approveEstimate(estimateId: string): Promise<Result> {
     }
     revalidatePath("/", "layout");
     return { ok: true, message: "Approved. Thank you! We'll be in touch to lock in dates." };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." };
+  }
+}
+
+/**
+ * "Won" on a lead: makes the project from what the lead already holds (client,
+ * template and tier, brief, shoot dates and price from its estimate), puts the
+ * approved estimate's lines on the Budget tab, sets up the billing schedule
+ * (deposit and final), and marks the lead won. Raising the deposit invoice
+ * stays a person's step on Finance. Leadership only.
+ */
+export async function winLead(leadId: string): Promise<Result> {
+  try {
+    const { actor } = await leader();
+    const store = getStore();
+    const lead = await store.get(actor.viewer, "leads", leadId);
+    if (!lead) throw new Error("Lead not found.");
+    if (lead.projectId) return { ok: true, message: "This lead already has its project.", id: lead.projectId };
+    if (!lead.clientId) throw new Error("Choose the client on this lead first (add them under Clients if they're new).");
+    const estimates = (await store.list(actor.viewer, "estimates")).filter((row) => row.leadId === lead.id);
+    const estimate = estimates.find((row) => row.status === "approved") ?? estimates.sort((a, b) => b.version - a.version)[0];
+    const today = new Date().toISOString().slice(0, 10);
+    const later = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const dates = estimate?.shootDates?.filter((date) => date >= today).length ? estimate.shootDates.filter((date) => date >= today) : [lead.expectedStart && lead.expectedStart >= today ? lead.expectedStart : later(28)];
+    const price = estimate ? estimate.subtotal : lead.value;
+
+    const created = await createProject({
+      name: lead.name,
+      clientId: lead.clientId,
+      template: lead.template ?? "other",
+      tier: (lead.tier as "birdie" | "eagle" | "albatross" | null) ?? null,
+      producerId: lead.ownerId ?? null,
+      locationId: null,
+      newPlace: null,
+      shootDates: dates.slice(0, 10),
+      backupDate: null,
+      outdoor: true,
+      summary: lead.brief?.slice(0, 2000) ?? null,
+      budget: price.amountCents > 0 ? price.amountCents / 100 : null,
+    });
+    if (!created.ok) throw new Error(created.error);
+
+    if (estimate) {
+      const lines = (await store.list(actor.viewer, "estimateLines")).filter((row) => row.estimateId === estimate.id);
+      await budgetFromEstimate(store, actor, created.id, lines, price.amountCents > 0 ? price : null).catch((error) => console.error("Budget from estimate failed", error));
+      await store.update(actor, "estimates", estimate.id, { projectId: created.id });
+    }
+    await store.update(actor, "leads", lead.id, { stage: "won", probability: 100, projectId: created.id });
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Won. ${created.message}`, id: created.id };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." };
   }

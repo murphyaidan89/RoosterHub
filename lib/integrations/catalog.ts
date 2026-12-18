@@ -194,12 +194,12 @@ export async function integrationCatalog(): Promise<IntegrationEntry[]> {
     {
       key: "esign",
       name: "E-signature",
-      purpose: "Signing estimates, SOWs and crew agreements.",
-      cost: "Paid (Dropbox Sign)",
-      state: "planned",
-      detail: "Not built yet. Estimates are approved by clients in their portal for now.",
+      purpose: "Signing statements of work, estimates, freelancer agreements and releases.",
+      cost: "Free (built in)",
+      state: "live",
+      detail: "Built in: project → Files & links → Send for signature. The signing link goes out after approval; the signer types their name on the hub's signing page, and the hub records who, when and from where. A paid service (Dropbox Sign) can be added later if a client insists on one.",
       envKeys: [],
-      steps: ["Nothing to do yet."],
+      steps: ["Nothing to set up. Without email (Resend) set up, use “Copy signing link” on the project after approving."],
     },
   ];
 }

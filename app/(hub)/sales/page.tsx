@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 
 import { draftEstimate } from "@/app/actions/agents";
+import { winLead } from "@/app/actions/sales";
 import { Panel } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
 import { TableBlock } from "@/components/data/table-block";
 import { guardSection } from "@/components/page/no-access";
 import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { f, inForm } from "@/lib/fields";
+import { optionLabel } from "@/lib/labels";
 import { lookups, plain, staffHub } from "@/lib/hub";
 import { formatMoneyWhole } from "@/lib/money";
 
@@ -33,6 +35,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const weighted = open.reduce((sum, row) => sum + (row.value.currency === "EUR" ? row.value.amountCents * (row.probability / 100) : 0), 0);
   const needEstimate = open.filter((row) => (row.stage === "qualified" || row.stage === "brief_received") && !estimates.some((est) => est.leadId === row.id));
   const priceFor = new Map(prices.map((row) => [row.packageId, row.price]));
+  // Leads close to a yes (or marked won without a project yet): one press makes the project.
+  const readyToWin = leads.filter(
+    (row) => !row.projectId && row.stage !== "lost" && (row.stage === "won" || row.stage === "negotiating" || row.stage === "estimate_sent" || estimates.some((est) => est.leadId === row.id && est.status === "approved")),
+  );
 
   return (
     <PageBody wide>
@@ -55,6 +61,23 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
 
       {tab === "pipeline" && (
         <div className="flex flex-col gap-4">
+          {readyToWin.length > 0 && (
+            <Panel title="Ready to win" description="When the client says yes, press Won: it makes the project with the client, brief, shoot dates and price from the estimate, puts the estimate's lines on the Budget tab and sets up the deposit and final invoices to raise.">
+              <ul className="flex flex-col divide-y" data-testid="ready-to-win">
+                {readyToWin.map((lead) => {
+                  const approved = estimates.some((est) => est.leadId === lead.id && est.status === "approved");
+                  return (
+                    <li key={lead.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                      <span>
+                        <span className="font-medium">{lead.name}</span> <span className="text-muted-foreground">· {lead.company} · {lead.stage === "won" ? "marked won, no project yet" : approved ? "estimate approved" : optionLabel("leadStage", lead.stage)}</span>
+                      </span>
+                      <ActionButton action={winLead.bind(null, lead.id)} label={lead.stage === "won" ? "Make the project" : "Won: make the project"} variant="default" then="/projects/{id}" confirm={lead.stage === "won" ? undefined : `Mark ${lead.name} as won and make its project?`} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          )}
           {needEstimate.length > 0 && (
             <Panel title="Ready for an estimate" description="The estimate builder drafts one from the closest package and the rate card. You check the lines before anything is sent.">
               <ul className="flex flex-col divide-y">

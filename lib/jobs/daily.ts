@@ -1,5 +1,6 @@
 import "server-only";
 
+import { daysLeftLabel, rightsEndingSoon } from "@/lib/rights";
 import { getStore } from "@/lib/db";
 import type { Actor } from "@/lib/db/store";
 import { getWeatherAdapter } from "@/integrations/weather";
@@ -93,6 +94,21 @@ export async function runDaily(now = new Date()) {
   }
   for (const buyout of (await store.systemList("usageBuyouts")).filter((row) => row.status !== "expired" && row.status !== "renewed" && row.expires < today)) {
     await store.systemUpdate(actor, "usageBuyouts", buyout.id, { status: "expired" });
+  }
+
+  // 5b. Reminders 30 and 7 days before a licence or buyout ends: licences to the
+  // project's producer (or Leadership), buyouts to Leadership. Never to clients.
+  const leaders = (await store.systemList("profiles")).filter((row) => row.role === "leadership" && row.active);
+  const rightsDue = rightsEndingSoon({ licences: await store.systemList("licences"), buyouts: await store.systemList("usageBuyouts") }, today, 30).filter((item) => item.daysLeft === 30 || item.daysLeft === 7);
+  for (const item of rightsDue) {
+    const producer = item.projectId ? projects.find((row) => row.id === item.projectId)?.producerId : null;
+    const people = item.kind === "licence" && producer ? [producer] : leaders.map((row) => row.id);
+    for (const userId of people) {
+      const title = `${item.asset}: usage ${daysLeftLabel(item.daysLeft)}`;
+      if (notifications.some((row) => row.userId === userId && row.title === title)) continue;
+      await store.systemInsert(actor, "notifications", { userId, kind: "reminder", title, body: item.detail, href: item.href, readAt: null, aiGenerated: false });
+    }
+    log.push(`rights ${item.kind} ${item.id} ${item.daysLeft}d`);
   }
 
   // 6. Monday.com catch-up: anything a webhook missed. Only with a Monday token.

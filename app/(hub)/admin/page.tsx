@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { backupNow, logRestoreTest, restoreStartingRecords } from "@/app/actions/admin";
+import { backupNow, logRestoreTest, restoreStartingRecords, tidyNamesToTitleCase } from "@/app/actions/admin";
 import { enableMondayAutoSync, fillMondayWithDemo, syncFromMonday } from "@/app/actions/monday";
 import { AddAgentForm } from "@/components/admin/add-agent-form";
 import { AgentControls } from "@/components/admin/agent-controls";
@@ -259,6 +259,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </p>
               <p className="text-muted-foreground">Put every project, client, crew member and record back to the starting set. Use this before showing the hub to someone new.</p>
               <ActionButton action={restoreStartingRecords} label="Restore starting records" confirm="Put every record back to the starting set? Changes made since will be lost." />
+            </div>
+          </Panel>
+          <Panel title="Names in title case">
+            <div className="flex flex-col gap-3 text-sm">
+              <p>New names, projects, tasks and deliverables are saved in title case, e.g. &ldquo;Summer Membership Film&rdquo;. Codes and formats like M26-4821, 9:16 and Frame.io are left as they are.</p>
+              <p className="text-muted-foreground">Tidy the ones already in the hub the same way. Each change shows in the record&apos;s history.</p>
+              {hub.isLeadership && <ActionButton action={tidyNamesToTitleCase} label="Put existing names in title case" confirm="Change every name, project, task and deliverable already in the hub to title case?" />}
             </div>
           </Panel>
           <Panel title="AI use policy">

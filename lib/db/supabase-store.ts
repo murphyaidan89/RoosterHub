@@ -80,7 +80,7 @@ export function createSupabaseStore(): HubStore {
 
     async update(actor, table, id, patch) {
       const supabase = await client();
-      const payload = toDb(table, { ...(patch as object), actorType: actor.type });
+      const payload = toDb(table, { ...(patch as object), actorType: actor.type }, "update");
       const write = (body: Record<string, unknown>) => supabase.from(sqlTableName(table)).update(body).eq("id", id).select("*").maybeSingle();
       let { data, error } = await write(payload);
       if (isMissingColumn(error)) ({ data, error } = await write(withoutLateColumns(table, payload)));
@@ -111,7 +111,7 @@ export function createSupabaseStore(): HubStore {
     },
 
     async systemUpdate(actor, table, id, patch) {
-      const payload = toDb(table, { ...(patch as object), actorType: actor.type, updatedBy: actor.viewer.id });
+      const payload = toDb(table, { ...(patch as object), actorType: actor.type, updatedBy: actor.viewer.id }, "update");
       const write = (body: Record<string, unknown>) => serviceClient().from(sqlTableName(table)).update(body).eq("id", id).select("*").maybeSingle();
       let { data, error } = await write(payload);
       if (isMissingColumn(error)) ({ data, error } = await write(withoutLateColumns(table, payload)));

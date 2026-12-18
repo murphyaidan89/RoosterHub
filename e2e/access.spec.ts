@@ -43,12 +43,13 @@ test.describe("what each role can reach", () => {
   test("Leadership & Ops can open every section", async ({ page }) => {
     await signInAs(page, "leadership");
     const nav = page.getByRole("navigation", { name: "Main" });
-    for (const section of SECTIONS) {
+    for (const section of SECTIONS.filter((row) => row.inNav !== false)) {
       await expect(nav.getByRole("link", { name: section.title, exact: true })).toBeVisible();
     }
     for (const section of SECTIONS) {
       await page.goto(section.href);
-      await expect(page.getByRole("heading", { level: 1, name: section.title })).toBeVisible();
+      // Client reviews sit under Post & reviews in the menu, so that page carries its heading.
+      await expect(page.getByRole("heading", { level: 1, name: section.inNav === false ? "Post & reviews" : section.title })).toBeVisible();
       await expect(page.getByTestId("no-access")).toHaveCount(0);
       if (section.id === "home") await expect(page.getByTestId("leadership-dashboard")).toBeVisible();
     }

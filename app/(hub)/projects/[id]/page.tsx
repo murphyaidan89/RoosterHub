@@ -7,7 +7,11 @@ import { notFound } from "next/navigation";
 import { ExternalLink, FolderOpen } from "lucide-react";
 
 import { createProjectDriveFolder } from "@/app/actions/project-files";
-import { deleteProject } from "@/app/actions/projects";
+import { archiveProject, deleteProject } from "@/app/actions/projects";
+import { JourneyStrip } from "@/components/projects/journey-strip";
+import { WrapReport } from "@/components/projects/wrap-report";
+import { SignaturesPanel } from "@/components/projects/signatures-panel";
+import { projectJourney, type JourneyInput } from "@/lib/projects/journey";
 import { AttachFiles } from "@/components/projects/attach-files";
 import { ProjectCode } from "@/components/projects/project-code";
 import { driveStatus, driveStatusHint } from "@/integrations/google/drive";
@@ -17,7 +21,7 @@ import { CrewSearch } from "@/components/crew/crew-search";
 import { ReleaseDownloads } from "@/components/production/release-downloads";
 import { Meter, Panel, StatTile, StatRow, List, ListRow, Empty } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/data/action-button";
-import { StatusPill } from "@/components/data/pill";
+import { StatusPill, TonePill } from "@/components/data/pill";
 import { RecordFields } from "@/components/data/record-fields";
 import { TableBlock } from "@/components/data/table-block";
 import { DeckView } from "@/components/deck/deck-view";
@@ -98,6 +102,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     { id: "deliverables", label: "Deliverables", count: dels.length },
     { id: "files", label: "Files & links", count: links.length + files.length },
     ...(hub.isLeadership ? [{ id: "budget", label: "Budget" }] : []),
+    { id: "wrap", label: "Wrap report" },
     { id: "activity", label: "Activity" },
   ];
 
@@ -110,6 +115,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         description={
           <span className="flex flex-wrap items-center gap-2">
             {project.code && <ProjectCode code={project.code} />}
+            {project.archivedAt && <TonePill tone="muted">Archived</TonePill>}
             <StatusPill set="projectStage" value={project.stage} />
             {project.health && <StatusPill set="health" value={project.health} />}
             <span>
@@ -142,15 +148,26 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 </a>
               </Button>
             )}
-            {hub.isLeadership && (
-              <ActionButton
-                action={deleteProject.bind(null, project.id)}
-                label="Delete project"
-                variant="ghost"
-                then="/projects"
-                confirm={`Delete ${project.name} for everyone, with its tasks, shoot days, crew bookings, deliverables and budget? This can't be undone. Files already in Google Drive stay there.`}
-              />
-            )}
+            {hub.isLeadership &&
+              (project.archivedAt ? (
+                <>
+                  <ActionButton action={archiveProject.bind(null, project.id, false)} label="Restore project" />
+                  <ActionButton
+                    action={deleteProject.bind(null, project.id)}
+                    label="Delete for good"
+                    variant="ghost"
+                    then="/projects?tab=archived"
+                    confirm={`Delete ${project.name} for everyone, with its tasks, shoot days, crew bookings, deliverables and budget? This can't be undone. Files already in Google Drive stay there.`}
+                  />
+                </>
+              ) : (
+                <ActionButton
+                  action={archiveProject.bind(null, project.id, true)}
+                  label="Archive project"
+                  variant="ghost"
+                  confirm={`Archive ${project.name}? It leaves the project lists, dashboards and the client and crew portals. Everything on it is kept, and you can restore it from Projects → Archived.`}
+                />
+              ))}
           </>
         }
       >
@@ -159,6 +176,24 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {tab === "overview" && (
         <div className="flex flex-col gap-4">
+          <JourneyStrip
+            steps={projectJourney({
+              project,
+              today: isoInDays(0),
+              money: hub.isLeadership,
+              leads: hub.isLeadership ? await hub.load("leads").catch(() => []) : [],
+              briefs,
+              estimates: hub.isLeadership ? await hub.load("estimates").catch(() => []) : [],
+              tasks,
+              shootDays,
+              callSheets: await hub.load("callSheets").catch(() => []),
+              bookings,
+              deliverables,
+              invoices: hub.isLeadership ? await hub.load("invoices").catch(() => []) : [],
+              milestones: hub.isLeadership ? await hub.load("billingMilestones").catch(() => []) : [],
+              signatures: await hub.load("signatureRequests").catch(() => []),
+            } as unknown as JourneyInput)}
+          />
           <Panel title="Project details" description="Click any value to change it. Changes save straight away.">
             <RecordFields
               table="projects"
@@ -361,6 +396,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <AttachFiles projectId={project.id} toDrive={Boolean(project.driveUrl) || canMakeFolder} />
             </div>
           </Panel>
+          <SignaturesPanel hub={hub} project={project} />
           <Panel title="Decks" description="The pre-production and shoot day decks. Edit opens the Google Slides file; PDF and PowerPoint are exports." testId="files-decks">
             <DeckDecks hub={hub} projectId={id} compact />
           </Panel>
@@ -464,6 +500,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         />
       )}
 
+      {tab === "wrap" && <WrapReport hub={hub} project={project} clientName={names.clients[project.clientId] ?? ""} />}
+
       {tab === "activity" && (
         <Panel title="Activity" description="Every change to this project, by people and agents.">
           <List>
@@ -541,6 +579,7 @@ async function BudgetTab({
         timeLabel: row.timeLabel ?? null,
         rate: row.rate ?? null,
         notes: row.notes ?? null,
+        final: row.final ?? null,
         createdAt: row.createdAt,
       }))}
       feePct={fin?.feePct ?? null}

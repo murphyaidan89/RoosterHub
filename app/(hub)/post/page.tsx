@@ -9,8 +9,9 @@ import { PageBody, PageHeader, Tabs } from "@/components/page/page-header";
 import { formatDate } from "@/lib/dates";
 import { deliverableFields } from "@/lib/field-sets";
 import { lookups, plain, staffHub } from "@/lib/hub";
+import { REVIEW_TABS } from "@/lib/nav/post-tabs";
 
-export const metadata: Metadata = { title: "Post & deliverables" };
+export const metadata: Metadata = { title: "Post & reviews" };
 
 export default async function PostPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const hub = await staffHub();
@@ -22,7 +23,7 @@ export default async function PostPage({ searchParams }: { searchParams: Promise
 
   return (
     <PageBody wide>
-      <PageHeader title="Post & deliverables" description="The edit board, the internal review gate and every deliverable across projects.">
+      <PageHeader title="Post & reviews" description="The edit board, the internal review gate, every deliverable across projects and the client review rounds.">
         <Tabs
           base="/post"
           active={tab}
@@ -30,6 +31,7 @@ export default async function PostPage({ searchParams }: { searchParams: Promise
             { id: "board", label: "Edit board", count: open.length },
             { id: "gate", label: "Internal review", count: gate.length },
             { id: "matrix", label: "Deliverables matrix" },
+            ...REVIEW_TABS,
           ]}
         />
       </PageHeader>

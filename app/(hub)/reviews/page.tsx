@@ -14,8 +14,9 @@ import { formatDate } from "@/lib/dates";
 import { reviewRoundFields } from "@/lib/field-sets";
 import { f } from "@/lib/fields";
 import { lookups, plain, staffHub } from "@/lib/hub";
+import { POST_TABS } from "@/lib/nav/post-tabs";
 
-export const metadata: Metadata = { title: "Reviews" };
+export const metadata: Metadata = { title: "Client reviews · Post & reviews" };
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const hub = await staffHub();
@@ -27,14 +28,15 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
 
   return (
     <PageBody wide>
-      <PageHeader title="Reviews" description="Client review rounds in Frame.io. When a client asks for changes, the review agent turns their comments into editor tasks for you to approve.">
+      <PageHeader title="Post & reviews" description="Client review rounds in Frame.io. When a client asks for changes, the review agent turns their comments into editor tasks for you to approve.">
         <Tabs
           base="/reviews"
           active={tab}
           tabs={[
-            { id: "active", label: "Open rounds", count: active.length },
+            ...POST_TABS,
+            { id: "active", label: "Client reviews", count: active.length },
             { id: "all", label: "All rounds" },
-            { id: "comments", label: "Comments", count: comments.filter((row) => !row.resolved).length },
+            { id: "comments", label: "Review comments", count: comments.filter((row) => !row.resolved).length },
           ]}
         />
       </PageHeader>
